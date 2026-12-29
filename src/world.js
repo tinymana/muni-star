@@ -1,6 +1,6 @@
 // The world: atmosphere, terrain, forest, water, grass, props and the final image.
 import * as THREE from 'three';
-import { clamp, lerp, makeRng } from './util.js';
+import { clamp, lerp, makeRng, fetchBin } from './util.js';
 import { BALL_R, CUP_R } from './physics.js';
 import { sunView, sunShade } from './human.js';
 
@@ -162,7 +162,7 @@ export class World {
       T(W + 'sky.webp', { mips: false }), T(W + 'horizon.webp', { aniso: 4 }),
       T(W + 'foliage.webp', { srgb: true, flip: false }), T(W + 'foliage_n.webp', { flip: false }),
       T(W + 'rough_c.webp', { srgb: true, repeat: true }), T(W + 'rough_n.webp', { repeat: true }), T(W + 'fair_c.webp', { srgb: true, repeat: true }), T(W + 'fair_n.webp', { repeat: true }), T(W + 'sand_n.webp', { repeat: true }),
-      fetch(W + 'plants.bin').then((r) => r.arrayBuffer()), fetch(W + 'props.bin').then((r) => r.arrayBuffer()),
+      fetchBin(W + 'plants.bin'), fetchBin(W + 'props.bin'),
     ]);
     onStep(0.5);
     this.tex = { sky, hor, fol, foln, rc, rn, fc, fn, sn };

@@ -47,12 +47,15 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--lime); outl
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #hud > * { position: absolute; }
 #hud button { pointer-events: auto; }
-#watch { left: calc(var(--l) + 10px); top: calc(var(--t) + 10px); width: 118px; height: 118px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
-#watch canvas { width: 118px; height: 118px; display: block; }
+#wrist { left: calc(var(--l) + 12px); top: calc(var(--t) + 12px); width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line); transition: opacity 0.2s; }
+.up #wrist { opacity: 0; pointer-events: none; }
+#watch { left: calc(var(--l) + 10px); top: calc(var(--t) + 10px); width: 164px; height: 164px; transform: translateY(-125%) rotate(-14deg); transition: transform 0.28s cubic-bezier(0.2, 0.9, 0.3, 1); visibility: hidden; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.45)); }
+#watch canvas { width: 100%; height: 100%; display: block; }
+.up #watch { transform: none; visibility: visible; }
 #card { right: calc(var(--r) + 12px); top: calc(var(--t) + 14px); text-align: right; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.75); font-size: 17px; }
 #card b { display: block; font: italic 800 30px/1 var(--display); }
 #card em { font-style: normal; color: var(--lime); }
-#say { left: 0; right: 0; top: calc(var(--t) + 160px); text-align: center; font-size: 21px; padding: 0 28px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.35s; }
+#say { left: 0; right: 0; top: calc(var(--t) + 190px); text-align: center; font-size: 21px; padding: 0 28px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.35s; }
 #say.on { opacity: 1; }
 #shout { left: 0; right: 0; top: 24%; text-align: center; font: italic 800 clamp(40px, 13vw, 84px)/0.95 var(--display); color: var(--lime); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 3px 5px 0 var(--ink); opacity: 0; transform: scale(0.92); transition: opacity 0.25s, transform 0.25s; }
 #shout.on { opacity: 1; transform: none; }
@@ -146,7 +149,7 @@ tr.me td, tr.me th { color: var(--lime); }
   #pad { height: 196px; }
   #pad b { width: 62px; height: 62px; margin-left: -31px; }
   #say { top: calc(var(--t) + 16px); padding: 0 150px; }
-  #watch, #watch canvas { width: 96px; height: 96px; }
+  #watch { width: 128px; height: 128px; }
   #face { flex-direction: row; }
   #face canvas { width: 84vh; height: 84vh; }
   #face .row { max-width: 300px; }

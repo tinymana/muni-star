@@ -2,7 +2,7 @@
 // Model space: +X = toward the target, +Y = up, +Z = toward the ball. Right-handed golfer.
 
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep } from './util.js';
+import { clamp, lerp, smoothstep, fetchBin } from './util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const Q = () => new THREE.Quaternion();
@@ -29,10 +29,7 @@ export async function loadBody(sex, base = 'assets/golfer/') {
   return (cache[key] = (async () => {
     const names = ['polo', 'pants', 'shorts'];
     const [buf, h0, h1, b0, hair, eye, ...nm] = await Promise.all([
-      fetch(`${base}${sex}.bin`).then((r) => {
-        if (!r.ok) throw new Error('golfer model missing');
-        return r.arrayBuffer();
-      }),
+      fetchBin(`${base}${sex}.bin`),
       tex(`${base}${sex}_head0.webp`),
       tex(`${base}${sex}_head1.webp`),
       tex(`${base}${sex}_body0.webp`),
@@ -312,6 +309,7 @@ export class Human {
     this.meshes = {};
     this.ground = -(data.parts.soles.lo[2]);
     this.prep();
+    this.strapWatch();
     this.setLook(look);
     this.v = new Array(20).fill(0);
     this.clubDir = V(0, -1, 0);
@@ -350,6 +348,30 @@ export class Human {
     }
     this.shoulderC = V().addVectors(R.upperarm_l.h, R.upperarm_r.h).multiplyScalar(0.5);
     this.legLen = R.pelvis.h.y + this.ground;
+  }
+
+  strapWatch() {
+    const R = this.rest, r = this.R.l, ax = V().subVectors(R.hand_l.h, R.lowerarm_l.h).normalize();
+    const k = r.k.clone().addScaledVector(ax, -r.k.dot(ax)).normalize(), n = V().crossVectors(k, ax).normalize(), g = new THREE.Group();
+    const dark = plain('#17191c', 0.45), rim = plain('#3a3f44', 0.3, 0.9), lit = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.75, 0.02) });
+    const add = (geo, m, y) => {
+      const e = new THREE.Mesh(geo, m);
+      e.position.y = y;
+      e.castShadow = true;
+      g.add(e);
+      return e;
+    };
+    // band around the forearm (z), face on the back of the wrist (y)
+    const band = new THREE.CylinderGeometry(1, 1, 0.021, 24, 1, true).rotateX(Math.PI / 2).scale(0.0335, 0.0275, 1);
+    dark.side = THREE.DoubleSide;
+    add(band, dark, 0);
+    add(new THREE.CylinderGeometry(0.0205, 0.022, 0.0095, 24), rim, 0.0295);
+    add(new THREE.CylinderGeometry(0.018, 0.018, 0.0012, 24), dark, 0.0348);
+    add(new THREE.BoxGeometry(0.019, 0.0008, 0.0065), lit, 0.0356);
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(k, n, V().crossVectors(k, n)));
+    g.position.copy(R.hand_l.h).addScaledVector(ax, -0.022).sub(R.lowerarm_l.h);
+    this.B.lowerarm_l.add(g);
+    this.watch = g;
   }
 
   setLook(look) {
@@ -679,11 +701,32 @@ export class Human {
     T.head.q.copy(qh);
   }
 
+  // ease out of whatever pose the body is in now
+  fade(sec = 0.3) {
+    this.from = this.from || {};
+    for (const n in this.B) {
+      const f = this.from[n] || (this.from[n] = { p: V(), q: Q() });
+      f.p.copy(this.B[n].position);
+      f.q.copy(this.B[n].quaternion);
+    }
+    this.fadeT = this.fadeL = sec;
+  }
+  tick(dt, look) {
+    this.fadeT = Math.max(0, (this.fadeT || 0) - dt);
+    this.wrist = clamp((this.wrist || 0) + (look ? dt / 0.35 : -dt / 0.3), 0, 1);
+  }
+
   commit() {
+    const k = this.fadeT > 0 ? 1 - smoothstep(0, 1, this.fadeT / this.fadeL) : 1;
     for (const n in this.T) {
-      const b = this.B[n];
-      b.position.copy(this.T[n].p);
-      b.quaternion.copy(this.T[n].q);
+      const b = this.B[n], t = this.T[n];
+      if (k < 1) {
+        b.position.lerpVectors(this.from[n].p, t.p, k);
+        b.quaternion.slerpQuaternions(this.from[n].q, t.q, k);
+      } else {
+        b.position.copy(t.p);
+        b.quaternion.copy(t.q);
+      }
     }
     if (this.tail) {
       const g = this.tail.uG.value.set(0, -1, 0).applyQuaternion(_q.copy(this.T.head.q).invert());
@@ -695,16 +738,23 @@ export class Human {
   relaxed(o) {
     // o: hands {l:[x,y,z], r:[...]} in model space, body as in body()
     this.body(o);
-    this.lookAt(o.look || V(0, 1.4, 20));
+    // checking the watch: left forearm comes up across the chest and the eyes go to it
+    const wk = smoothstep(0, 1, this.wrist || 0), wt = V(-0.13, -0.10, 0.29).applyQuaternion(this.qChest).add(this.T.upperarm_l.p), lk = o.look || V(0, 1.4, 20);
+    if (wk > 0) {
+      const e = V().addVectors(this.T.neck_01.p, V(0, 0.1, 0)), far = lk.clone().sub(e).normalize(), near = wt.clone().add(V(0.05, 0, 0)).sub(e).normalize();
+      this.lookAt(far.lerp(near, wk).normalize().multiplyScalar(2).add(e));
+    } else this.lookAt(lk);
     for (const s of ['l', 'r']) {
       const h = o.hands[s], sg = s === 'l' ? 1 : -1;
-      const w = V(h[0], h[1], h[2]);
+      const w = V(h[0], h[1], h[2]), wr = s === 'l' ? wk : 0;
+      if (wr) w.lerp(wt, wr).add(V(0.1, 0, 0.12).multiplyScalar(Math.sin(wr * Math.PI)));
       const sh = this.T['upperarm_' + s].p;
       const el = V();
-      const pole = V(...(o.pole || [0.25, -0.2, -1])).multiply(V(sg, 1, 1));
+      const pole = V(...(o.pole || [0.25, -0.2, -1])).multiply(V(sg, 1, 1)).lerp(V(0.75, -0.75, -0.1), wr);
       const c = this.bend(sh, w, this.R[s].up, this.R[s].lo, pole.clone().applyQuaternion(this.qChest), el);
       const fore = V().subVectors(c || w, el).normalize();
       const thumb = o.thumbs ? V(...o.thumbs).multiply(V(sg, 1, 1)) : V(-sg * 0.35, 0.1, 1).applyQuaternion(this.qChest);
+      if (wr) thumb.lerp(V(0.1, 0.5, -0.86).applyQuaternion(this.qChest), wr);
       const m = fore.clone();
       thumb.addScaledVector(m, -thumb.dot(m)).normalize();
       const q = basisQ(m, thumb, Q()).multiply(this.R[s].qHand);

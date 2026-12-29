@@ -149,9 +149,13 @@ class Game {
     r.rotation.set(0, this.me.yaw, 0);
   }
 
+  hudIs(k) {
+    $('#hud').classList.remove('range', 'shot');
+    if (k) $('#hud').classList.add(k);
+  }
   hud(on) {
     $('#hud').hidden = !on;
-    $('#hud').className = this.mode === 'range' ? 'range' : '';
+    this.hudIs(this.mode === 'range' ? 'range' : '');
     if (on) return;
     this.pad.show(false);
     this.stick.show(false);
@@ -237,7 +241,16 @@ class Game {
     $('#tagBag').addEventListener('click', () => this.openBag());
     $('#tagFix').addEventListener('click', () => this.fix());
     $('#watch').addEventListener('click', () => this.raiseWatch());
-    this.pad.start = () => { if (this.state === 'aim') this.state = 'back'; };
+    $('#wrist').addEventListener('click', () => this.glance());
+    addEventListener('keydown', (e) => {
+      if (e.key !== 'Tab' || $('#hud').hidden) return;
+      e.preventDefault();
+      if (e.repeat) return;
+      if (!$('#face').hidden) this.lowerWatch();
+      else if (this.upT > 0) this.upT = 0;
+      else this.glance();
+    });
+    this.pad.start = () => { if (this.state === 'aim') { this.state = 'back'; this.upT = 0; } };
     this.pad.cancel = () => { if (this.state === 'back') this.state = 'aim'; };
     this.pad.fire = (top) => { if (this.state === 'back') this.down(top); };
   }
@@ -342,7 +355,7 @@ class Game {
   // ---------- on foot and in the cart ----------
   toWalk() {
     this.state = 'walk';
-    $('#hud').className = '';
+    this.hudIs('');
     if (this.man.root.parent !== this.world.scene) this.world.scene.add(this.man.root);
     this.man.root.scale.setScalar(this.man.look.height || 1);
     this.stand();
@@ -482,7 +495,7 @@ class Game {
     this.pose = 'golf';
     this.sw = { pull: 0, top: 0, t: 0, thru: 0 };
     this.setClub(ci);
-    $('#hud').className = this.mode === 'range' ? 'range' : 'shot';
+    this.hudIs(this.mode === 'range' ? 'range' : 'shot');
     this.stick.show(false);
     this.action();
     this.pad.reset();
@@ -576,6 +589,15 @@ class Game {
     g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, z));
   }
 
+  // club propped in the right hand while you check the watch over the ball
+  lean() {
+    const g = this.clubMesh, r = this.man.root, a = r.rotation.y, d = V(Math.sin(a) * 0.42 - Math.cos(a) * 0.1, -0.9, Math.cos(a) * 0.42 + Math.sin(a) * 0.1).normalize(), up = d.clone().negate(), x = V().crossVectors(V(0, 1, 0), d).normalize();
+    r.updateMatrixWorld(true);
+    this.man.B.middle_01_r.getWorldPosition(g.position);
+    g.position.addScaledVector(d, -0.1);
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, V().crossVectors(x, up)));
+  }
+
   // ---------- divots and ball marks ----------
   scar(x, z, a, kind) {
     const L = this.career.d.scars;
@@ -638,7 +660,7 @@ class Game {
       const w = innerWidth, k = innerHeight;
       let x = (q.x * 0.5 + 0.5) * w, z = (0.5 - q.y * 0.5) * k;
       if (q.z > 1) [x, z] = [w - x, k * 0.6];
-      e.style.transform = `translate(${clamp(x, 62, w - 62)}px, ${clamp(z - y, 150, k - 250)}px) translate(-50%, -100%)`;
+      e.style.transform = `translate(${clamp(x, 62, w - 62)}px, ${clamp(z - y, this.upT > 0 ? 232 : 150, k - 250)}px) translate(-50%, -100%)`;
     };
     B.hidden = !(on && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 5);
     if (!B.hidden) {
@@ -799,7 +821,7 @@ class Game {
     this.toWalk();
     if (this.career.has('eagle')) this.showBall(1e9);
     this.card();
-    this.hint('find', 'Your watch has the yardage. The ball you have to find yourself.', 6500);
+    this.hint('find', 'Check your watch for the yardage. The ball you have to find yourself.', 6500);
   }
 
   tooMany() {
@@ -934,11 +956,21 @@ class Game {
   }
 
   // ---------- watch ----------
+  // it stays down until you look at it
+  glance() {
+    this.upT = 5;
+    this.sfx.tick();
+  }
+  lowerWatch() {
+    this.upT = 0;
+    $('#face').hidden = true;
+    $('#face').replaceChildren();
+  }
   raiseWatch() {
     if (this.mode === 'range' || !this.round || !['aim', 'walk', 'drive'].includes(this.state)) return;
     const f = $('#face'), p = this.spot(), g = this.career.g, cv = h('canvas', { width: 640, height: 640 }), near = Math.hypot(p.x - this.hole.green[0], p.z - this.hole.green[1]) < 45, green = near && g.gear.watch === 2;
     this.watch.drawBig(cv, this.hole, p, { green });
-    const close = () => { f.hidden = true; f.replaceChildren(); }, b = (t, fn) => h('button', { class: 'btn', onclick: () => { close(); fn && fn(); } }, t), look = this.teed && this.state !== 'aim';
+    const close = () => this.lowerWatch(), b = (t, fn) => h('button', { class: 'btn', onclick: () => { close(); fn && fn(); } }, t), look = this.teed && this.state !== 'aim';
     const row = h('div', { class: 'row' });
     if (look) row.append(b('Ask the marshal', () => { this.showBall(7); this.say('The marshal waves you over.'); }), b('Ride to the ball', () => this.jump(this.ball)), b('Lost ball, take a stroke', () => { this.strokes++; this.card(); if (!this.tooMany()) this.jump(this.ball); }));
     if (!this.teed) row.append(b('Ride to the next tee', () => this.jump({ x: this.hole.cart[0], z: this.hole.cart[1] }, true)));
@@ -1026,8 +1058,20 @@ class Game {
   frame(dt) {
     const m = this.man, sw = this.sw, st = this.state, golf = this.pose === 'golf';
     this.t = (this.t || 0) + dt;
+    const looking = this.upT > 0 && !$('#hud').hidden && ['aim', 'walk', 'drive'].includes(st), stood = golf && st === 'aim' && looking;
+    // ease between poses rather than snapping
+    const pk = this.pose + (stood ? 'w' : '') + (st === 'back' ? '' : '');
+    if (pk !== this.posed) {
+      if (this.posed && this.state !== 'create' && !this.snap) m.fade(golf && st === 'back' ? 0.12 : 0.32);
+      this.posed = pk;
+    }
+    m.tick(dt, looking);
     if (golf) {
-      if (st === 'aim') {
+      if (stood) {
+        this.placeAddress();
+        m.idle(this.t);
+        if (this.lineDirty) this.readLine();
+      } else if (st === 'aim') {
         sw.pull = damp(sw.pull, 0, 12, dt);
         this.placeAddress();
         m.swing('back', sw.pull + (0.5 + 0.5 * Math.sin(this.t * 1.5)) * 0.008);
@@ -1049,7 +1093,8 @@ class Game {
         sw.thru = Math.min(1, sw.thru + dt / (putt ? 0.55 : 0.85));
         m.swing('thru', easeOutCubic(sw.thru), sw.F);
       }
-      this.placeClub();
+      if (stood) this.lean();
+      else this.placeClub();
     } else if (this.pose === 'walk') {
       m.walk(this.phase, this.vel);
       this.carry();
@@ -1074,7 +1119,9 @@ class Game {
     // flag comes out for short putts
     if (this.round) this.world.pinFlags[this.round.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
     this.prompts();
-    if (!$('#hud').hidden) this.drawWatch();
+    this.upT = Math.max(0, (this.upT || 0) - dt);
+    $('#hud').classList.toggle('up', this.upT > 0);
+    if (!$('#hud').hidden && this.upT > 0) this.drawWatch();
     if (this.beacon.visible && this.ball) {
       this.beaconT -= dt;
       this.beacon.position.set(this.ball.x, this.course.heightAt(this.ball.x, this.ball.z) + 1.9 + Math.sin(this.t * 4) * 0.12, this.ball.z);
@@ -1137,7 +1184,8 @@ class Game {
       if (this.orbitT > 3 && mv) this.tilt = damp(this.tilt, 0, 1.2, dt);
       const yaw = st === 'walk' ? this.me.yaw : this.cart.yaw + (this.cart.v < -0.5 ? 0 : 0), px = st === 'walk' ? this.me : this.cart;
       if (mv) this.camYaw += wrap(yaw - this.camYaw) * (1 - Math.exp(-(st === 'walk' ? 1.7 : 3.4) * dt));
-      const a = this.camYaw + this.orbit, y = c.heightAt(px.x, px.z), r = st === 'walk' ? 3.7 : 5.4 + Math.abs(this.cart.v) * 0.07, up = (st === 'walk' ? 1.75 : 2.35) + this.tilt * 2.4;
+      this.peek = damp(this.peek || 0, this.upT > 0 && !mv && st === 'walk' ? 0.62 : 0, 5, dt);
+      const a = this.camYaw + this.orbit - this.peek, y = c.heightAt(px.x, px.z), r = st === 'walk' ? 3.7 - this.peek * 1.1 : 5.4 + Math.abs(this.cart.v) * 0.07, up = (st === 'walk' ? 1.75 : 2.35) + this.tilt * 2.4;
       pos.set(px.x - Math.sin(a) * r + (st === 'walk' ? -Math.cos(a) * 0.35 : 0), y + up, pos.z);
       pos.z = px.z - Math.cos(a) * r + (st === 'walk' ? Math.sin(a) * 0.35 : 0);
       look.set(px.x + Math.sin(a) * 6, y + (st === 'walk' ? 1.05 : 1.0) - this.tilt * 2.6 - T * 0.35, px.z + Math.cos(a) * 6);
@@ -1220,6 +1268,7 @@ class Game {
   }
   test(power, dev = 0) {
     if (this.state !== 'aim') return false;
+    this.upT = 0;
     this.auto = { power, dev, go: true };
     return true;
   }

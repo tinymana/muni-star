@@ -93,3 +93,18 @@ export function toPar(n) {
   if (n === 0) return 'E';
   return n > 0 ? `+${n}` : `${n}`;
 }
+
+// Some hosts will not hand out raw binary files, so fall back to a base64 text copy beside it.
+export async function fetchBin(url) {
+  try {
+    const r = await fetch(url);
+    if (r.ok && !/html/.test(r.headers.get('content-type') || '')) return await r.arrayBuffer();
+  } catch (e) {
+    /* try the text copy */
+  }
+  const r = await fetch(url + '.txt');
+  if (!r.ok) throw new Error(`Could not load ${url}`);
+  const t = atob((await r.text()).trim()), b = new Uint8Array(t.length);
+  for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i);
+  return b.buffer;
+}

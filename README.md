@@ -5,7 +5,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 ## How it plays
 
 - **One golfer.** Build a body, face and outfit, then roll the DNA: 300 points spread at random over five stats, plus one random skill. Retire to roll again.
-- **No numbers.** A yardage watch gives front, middle and back. Everything else you learn.
+- **No numbers.** A yardage watch gives front, middle and back, and it stays down until you check it: tap the wrist button, or press Tab. Your golfer looks at the wrist too. Tap the raised watch for the hole map.
 - **The range** fills in your yardage book. Until you hit a club there, it says "not dialed in".
 - **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
 - **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.

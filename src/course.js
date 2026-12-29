@@ -1,5 +1,5 @@
 // Loads a baked course and answers every question the game asks about the ground.
-import { clamp, lerp } from './util.js';
+import { clamp, lerp, fetchBin } from './util.js';
 
 export const S = { ROUGH: 0, FAIRWAY: 1, FRINGE: 2, GREEN: 3, SAND: 4, WATER: 5, TEE: 6, OB: 7, PATH: 8 };
 export const SURFACE_NAMES = ['Rough', 'Fairway', 'Fringe', 'Green', 'Bunker', 'Water', 'Tee box', 'Out of bounds', 'Cart path'];
@@ -37,7 +37,7 @@ export async function loadCourse(id) {
   const base = `assets/courses/${id}/`;
   const [data, hb, p0, p1, p2] = await Promise.all([
     fetch(base + 'course.json').then((r) => r.json()),
-    fetch(base + 'height.bin').then((r) => r.arrayBuffer()),
+    fetchBin(base + 'height.bin'),
     pixels(base + 'surf0.png'),
     pixels(base + 'surf1.png'),
     pixels(base + 'surf2.png'),
