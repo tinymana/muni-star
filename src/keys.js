@@ -1,0 +1,72 @@
+// Keyboard shortcuts for a computer. E does the obvious next thing, Q is the other button, C is clubs, F fixes, Tab is the watch.
+import { $ } from './ui.js';
+
+const vis = (e) => e && !e.hidden && !e.disabled && e.getClientRects().length > 0;
+const typing = () => document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text';
+
+export function bindKeys(G) {
+  const pc = () => document.body.classList.add('pc');
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) pc();
+  const scr = $('#screen');
+  const buttons = () => [...scr.querySelectorAll('button')].filter(vis);
+  const focused = () => (scr.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null);
+
+  const press = () => {
+    if (!$('#load').classList.contains('gone')) return void ($('#load .btn.go') && $('#load .btn.go').click());
+    if (!$('#face').hidden) return G.lowerWatch();
+    if ($('#hud').hidden) {
+      const b = focused() || [...scr.querySelectorAll('.btn.go:not([data-noe]), button.item.mine')].find(vis);
+      return void (b && b.click());
+    }
+    if (G.state === 'walk') return void (G.eFn && G.eFn());
+    if (G.state === 'drive') return G.hopOut();
+    if (G.state === 'aim' && G.mode === 'range') G.openBag();
+  };
+  const other = () => {
+    if (!$('#face').hidden) return G.lowerWatch();
+    if ($('#hud').hidden) return void (vis($('#screen [data-back]')) && $('#screen [data-back]').click());
+    const b = [$('#act2'), $('#act')].find((e) => vis(e) && e.dataset.k === 'Q');
+    if (b) b.click();
+  };
+  const move = (dx, dy) => {
+    const L = buttons();
+    if (!L.length) return;
+    const grid = [...scr.querySelectorAll('.bag .btn')], cur = focused(), g = grid.indexOf(cur);
+    let n;
+    if (g >= 0 && dy) n = grid[g + dy * 4] || (dy > 0 ? L[L.length - 1] : cur);
+    else n = L[Math.min(L.length - 1, Math.max(0, L.indexOf(cur) + (dx || dy)))];
+    n.focus();
+    n.scrollIntoView({ block: 'nearest' });
+  };
+
+  addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey || typing()) return;
+    const k = e.key.toLowerCase(), hud = !$('#hud').hidden;
+    if (!hud && $('#load').classList.contains('gone')) {
+      const slide = document.activeElement && document.activeElement.type === 'range';
+      const d = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] }[k];
+      if (d && !slide) {
+        pc();
+        e.preventDefault();
+        return move(...d);
+      }
+    }
+    if (e.repeat) return;
+    const f = { e: press, q: other, escape: hud && $('#face').hidden ? null : other, c: hud ? () => (vis($('#tagBag')) || (G.state === 'aim' && G.mode === 'range')) && $('#face').hidden && G.openBag() : null, f: hud ? () => G.fix() : null }[k];
+    if (!f) return;
+    pc();
+    e.preventDefault();
+    G.sfx.unlock();
+    f();
+  });
+  // letting go of a key in another window never reaches us
+  addEventListener('blur', () => (G.stick.keys = {}));
+}
+
+// put the badge on whichever button E will press
+export function badge(walkBag) {
+  const set = (id, k) => { const e = $(id); if ((e.dataset.k || '') !== k) e.dataset.k = k; };
+  set('#act', walkBag ? 'Q' : 'E');
+  set('#act2', walkBag && !$('#act').hidden ? '' : 'Q');
+  set('#tagBag', walkBag ? 'E' : 'C');
+}

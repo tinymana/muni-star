@@ -313,7 +313,7 @@ export class Menus {
     };
     const tabs = h('div', { class: 'tabs' }, Object.keys(pages).map((t) => h('button', { 'aria-pressed': String(t === tab), onclick: () => { tab = t; [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === t))); box.replaceChildren(...pages[t]().filter(Boolean)); G.preview(L, tab); } }, t)));
     box.replaceChildren(...pages[tab]().filter(Boolean));
-    this.put(h('div', { class: 'sheet mk' }, inp, h('div', { style: 'height:10px' }), tabs, box, h('button', { class: 'btn go wide pin', style: 'margin-top:18px', onclick: () => this.roll(name || 'No Name', L) }, 'Roll the DNA')));
+    this.put(h('div', { class: 'sheet mk' }, inp, h('div', { style: 'height:10px' }), tabs, box, h('button', { class: 'btn go wide pin', style: 'margin-top:18px', 'data-noe': true, onclick: () => this.roll(name || 'No Name', L) }, 'Roll the DNA')));
     G.preview(L, tab);
   }
 
@@ -340,16 +340,18 @@ export class Menus {
   }
 
   page(title, ...k) {
-    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, title), ...k.filter(Boolean), h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.home() }, 'Back to the clubhouse'))));
+    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, title), ...k.filter(Boolean), h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.home(), 'data-back': true }, 'Back to the clubhouse'))));
   }
 
   // what is in the bag, and what your own book says about it
-  bag(done) {
+  bag(done, last = 0) {
     const G = this.g, g = G.career.g;
     this.put(h('div', { class: 'sheet' }, h('h2', {}, 'Take a club'), h('div', { class: 'bag' }, G.clubs.filter((c) => c.head !== 'putter').map((c) => {
       const y = G.career.yardage(c.id);
       return h('button', { class: 'btn', onclick: () => done(G.clubs.indexOf(c)) }, h('b', {}, c.short.toUpperCase()), h('small', {}, y ? String(y) : '--'));
-    })), h('button', { class: 'btn wide', onclick: () => done(null) }, 'Leave them')));
+    })), h('button', { class: 'btn wide', onclick: () => done(null), 'data-back': true }, 'Leave them')));
+    const b = this.el.querySelectorAll('.bag .btn');
+    if (document.body.classList.contains('pc')) (b[last] || b[0]).focus();
   }
 
   play() {
@@ -369,7 +371,7 @@ export class Menus {
         h('button', { class: 'btn go', onclick: () => go('casual') }, 'Play for the record'),
         h('button', { class: 'btn', disabled: m < skin, onclick: () => go('skins') }, `Skins with two locals, $${skin} a hole`),
         h('button', { class: 'btn', disabled: m < fee, onclick: () => go('open') }, `City Open, $${fee} entry, $${600 * c.k} to win`),
-        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => this.play() }, 'Other courses'))),
+        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => this.play(), 'data-back': true }, 'Other courses'))),
       m < fee && h('p', { style: 'margin:12px 0 0' }, `You have $${m}.`)));
   }
 

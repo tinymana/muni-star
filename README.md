@@ -13,7 +13,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Money.** Skins against two locals, or the City Open. Spend it in the pro shop.
 - **Records.** Low round, longest drive, longest putt and two closest-to-the-pins.
 
-Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and drive, mouse for the rest.
+Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and drive, mouse to aim and swing, and E for the obvious next thing (get a club, tee up, play it, drive, brake and get out). Q is the other button, C the clubs, F fixes a divot, Tab the watch.
 
 ## Courses
 
@@ -37,6 +37,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | File | What it does |
 | --- | --- |
 | `src/main.js` | Game flow, cameras, shots, cart and bag, divots |
+| `src/keys.js` | Keyboard shortcuts |
 | `src/ui.js` | Watch, swing pad, stick, menus |
 | `src/world.js` | Rendering: terrain, grass, trees, water, sky, props, post |
 | `src/human.js` | Golfer: looks, swing, walk, sit, kneel |

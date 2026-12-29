@@ -86,6 +86,14 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--lime); outl
 .lefty #stick { left: auto; right: calc(var(--r) + 22px); }
 .lefty #act, .lefty #act2 { right: auto; left: calc(var(--l) + 16px); }
 .lefty #hud.range #act2, .lefty #hud.shot #act2 { left: auto; right: calc(var(--r) + 16px); }
+/* which key does it, on a computer */
+.pc #hud [data-k]:not([data-k=''])::before, .pc #screen .btn.go:not([data-noe])::before, .pc #screen .btn[data-back]::before { content: attr(data-k); display: inline-grid; place-items: center; min-width: 25px; height: 25px; box-sizing: border-box; padding: 0 6px; margin-right: 10px; border-radius: 6px; background: rgba(4, 23, 12, 0.88); color: var(--cream); font: 700 16px/1 'Barlow Condensed', sans-serif; vertical-align: 2px; }
+.pc #screen .btn.go:not([data-noe])::before { content: 'E'; }
+.pc #screen .btn[data-back]::before { content: 'Q'; }
+.pc #wrist::before { position: absolute; left: 34px; top: 38px; margin: 0; }
+.pc #hud #club[data-k]::before { display: none; }
+.pc #hud.range #club[data-k]::before { display: inline-grid; margin: 0 0 4px; }
+.pc #screen button:focus { outline: 3px solid var(--lime); outline-offset: 2px; }
 #act:active, #act2:active { transform: translateY(2px); }
 
 /* ---- watch, held up close ---- */

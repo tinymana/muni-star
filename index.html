@@ -14,18 +14,18 @@
   <body>
     <canvas id="c"></canvas>
     <div id="hud" hidden>
-      <button id="wrist" aria-label="Check your watch"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6.6 9 2.5h6l.5 4.1M8.5 17.4 9 21.5h6l.5-4.1"/><circle cx="12" cy="12" r="6.4"/><path d="M12 8.8V12l2 1.5"/></svg></button>
+      <button id="wrist" data-k="Tab" aria-label="Check your watch"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6.6 9 2.5h6l.5 4.1M8.5 17.4 9 21.5h6l.5-4.1"/><circle cx="12" cy="12" r="6.4"/><path d="M12 8.8V12l2 1.5"/></svg></button>
       <button id="watch" aria-label="Yardage watch, open the hole map"><canvas width="340" height="340"></canvas></button>
       <div id="card"></div>
       <div id="say" role="status"></div>
       <div id="shout"></div>
-      <button id="club"><b></b><span></span><em>Change</em></button>
+      <button id="club" data-k="E"><b></b><span></span><em>Change</em></button>
       <button id="tagBag" class="tag">Clubs</button>
-      <button id="tagFix" class="tag"></button>
+      <button id="tagFix" data-k="F" class="tag"></button>
       <div id="pad"><i></i><b></b></div>
       <div id="stick"><b></b></div>
       <button id="act"></button>
-      <button id="act2"></button>
+      <button id="act2" data-k="Q"></button>
     </div>
     <div id="face" hidden></div>
     <div id="screen"></div>
@@ -38,7 +38,7 @@
           if (sessionStorage.getItem('muni.fresh')) return;
           sessionStorage.setItem('muni.fresh', '1');
         } catch (x) { return; }
-        Promise.all('main util world human course physics cart career ui audio'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
+        Promise.all('main util world human course physics cart career ui audio keys'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
           .then(function () { location.reload(); });
       });
     </script>

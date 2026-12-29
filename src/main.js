@@ -8,6 +8,7 @@ import { Cart } from './cart.js';
 import { Career, LOCALS, localScore } from './career.js';
 import { $, h, Pad, Stick, Watch, Menus } from './ui.js';
 import { Sfx, LINES } from './audio.js';
+import { bindKeys, badge } from './keys.js';
 import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName, LITE, LoadError, reloadLite, started, wait } from './util.js';
 
 const MPH = 0.44704, PUTT_MAX = 18.3;
@@ -336,6 +337,7 @@ class Game {
       else if (this.upT > 0) this.upT = 0;
       else this.glance();
     });
+    bindKeys(this);
     this.pad.start = () => { if (this.state === 'aim') { this.state = 'back'; this.upT = 0; } };
     this.pad.cancel = () => { if (this.state === 'back') this.state = 'aim'; };
     this.pad.fire = (top) => { if (this.state === 'back') this.down(top); };
@@ -468,6 +470,7 @@ class Game {
   }
   getIn() {
     this.state = 'drive';
+    this.hop = false;
     this.held = null; // back in the bag
     this.clubMesh.visible = false;
     this.cart.seat.add(this.man.root);
@@ -524,6 +527,17 @@ class Game {
     if (this.moon && this.vel > 0.6) this.man.root.position.y += Math.abs(Math.sin(this.phase * 0.5)) * 0.1 * Math.min(this.vel, 4);
   }
 
+  wantClub() {
+    if (this.held !== null) return false;
+    const b = this.ball, q = this.hole, p = this.me;
+    if (!this.teed) return Math.hypot(p.x - q.tee[0], p.z - q.tee[1]) < 30;
+    return !!b && this.course.surfaceAt(b.x, b.z) !== S.GREEN && Math.hypot(p.x - b.x, p.z - b.z) < 9;
+  }
+  // stand on the brake, then step out
+  hopOut() {
+    if (Math.abs(this.cart.v) < 2.2) this.getOut();
+    else this.hop = !this.hop;
+  }
   prompts() {
     const st = this.state, c = this.course;
     if (st !== 'walk' && st !== 'drive') return;
@@ -538,10 +552,14 @@ class Game {
         if (Math.hypot(p.x - this.ball.x, p.z - this.ball.z) < (putt ? 5 : have ? 9 : 2.6)) [a, fa] = [putt ? 'Putt it' : 'Play it', have || putt ? () => this.address() : no];
       }
     }
-    if (st === 'walk' && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 3.6) [b, fb] = ['Drive', () => this.getIn()];
+    if (st === 'walk' && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 22) [b, fb] = ['Drive', () => this.getIn()];
     else if (st === 'drive' && Math.abs(this.cart.v) < 2.2) [b, fb] = ['Get out', () => this.getOut()];
     if (!a && b) [a, fa, b, fb] = [b, fb, null, null];
     this.action(a, fa, b, fb);
+    // on a keyboard, E takes the next step: a club if you still need one, then the ball, then the cart
+    const bag = st === 'walk' && this.wantClub() && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 8;
+    this.eFn = bag ? () => this.openBag() : fa;
+    badge(bag);
     if (st === 'drive' && c.surfaceAt(this.cart.x, this.cart.z) === S.GREEN && !this.scold) {
       this.scold = true;
       this.talk('carts');
@@ -655,13 +673,13 @@ class Game {
         if (i !== null) this.rangeClub = i;
         return this.address();
       }
-      if (i !== null) this.held = i;
+      if (i !== null) this.held = this.lastClub = i;
       this.toWalk();
       if (this.held === null) return;
       const b = this.teed ? this.ball : { x: this.hole.tee[0], z: this.hole.tee[1] };
       if (Math.hypot(b.x - this.me.x, b.z - this.me.z) < 22) this.me.yaw = this.camYaw = Math.atan2(b.x - this.me.x, b.z - this.me.z);
       this.say(`${this.clubName(this.held)} in hand.`, 2200);
-    });
+    }, back === 'aim' ? this.ci : this.teed ? this.lastClub : 0);
   }
   clubName(i) {
     const n = CLUBS[i].name;
@@ -760,7 +778,7 @@ class Game {
       if (q.z > 1) [x, z] = [w - x, k * 0.6];
       e.style.transform = `translate(${clamp(x, 62, w - 62)}px, ${clamp(z - y, this.upT > 0 ? 232 : 150, k - 250)}px) translate(-50%, -100%)`;
     };
-    B.hidden = !(on && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 5);
+    B.hidden = !(on && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 8);
     if (!B.hidden) {
       this.bagAt(q);
       put(B, 10);
@@ -1234,9 +1252,14 @@ class Game {
 
     if (st === 'walk') this.walkStep(dt);
     else if (st === 'drive') {
-      const s = this.stick.read(), hit = this.cart.update(dt, Math.abs(s.y) < 0.1 && Math.abs(s.x) > 0.3 ? 0.25 : s.y, s.x);
+      const s = this.stick.read(), v = this.cart.v;
+      if (this.hop) [s.x, s.y] = [s.x * 0.5, v > 0 ? -1 : 1]; // E at speed: brake first
+      const hit = this.cart.update(dt, Math.abs(s.y) < 0.1 && Math.abs(s.x) > 0.3 ? 0.25 : s.y, s.x);
       if (hit > 1.2) this.sfx.bump(hit / 6);
-      this.sfx.motor(this.cart.v, true, this.cart.surface === S.PATH ? 0.5 : 1);
+      if (this.hop && Math.abs(this.cart.v) < 1.3) {
+        this.hop = false;
+        this.getOut();
+      } else this.sfx.motor(this.cart.v, true, this.cart.surface === S.PATH ? 0.5 : 1);
     } else if (st === 'create' || st === 'menu' || st === 'title') this.stand();
     if (st === 'fly') this.flight(dt);
     else if (st === 'done') {
