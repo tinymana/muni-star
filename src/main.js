@@ -431,6 +431,7 @@ class Game {
   getIn() {
     this.state = 'drive';
     this.held = null; // back in the bag
+    this.clubMesh.visible = false;
     this.cart.seat.add(this.man.root);
     this.man.root.position.set(0, 0, 0);
     this.man.root.rotation.set(0, 0, 0);
@@ -1186,7 +1187,10 @@ class Game {
       m.walk(this.phase, this.vel);
       this.carry();
     } else if (this.pose === 'fix') this.fixStep(dt);
-    else if (this.pose === 'drive') m.drive(this.cart.steer);
+    else if (this.pose === 'drive') {
+      m.drive(this.cart.steer);
+      this.clubMesh.visible = false;
+    }
     else m.idle(this.t);
 
     if (st === 'walk') this.walkStep(dt);
@@ -1223,7 +1227,9 @@ class Game {
     const f = this.focus || (this.focus = V());
     if (st === 'fly' && this.fly.near) f.set(this.sim.x, this.sim.y, this.sim.z);
     else m.root.getWorldPosition(f);
-    this.world.shadowBox(this.pose === 'drive' || st === 'walk' || st === 'menu' || st === 'title' ? 6.5 : 3.4);
+    const face = st === 'create' && (this.pvTab === 'Face' || this.pvTab === 'Hair');
+    this.world.dir.shadow.radius = face ? 1.3 : 2.5;
+    this.world.shadowBox(face ? 1.5 : this.pose === 'drive' || st === 'walk' || st === 'menu' || st === 'title' ? 6.5 : 3.4);
     sunShade.value = damp(sunShade.value, this.course.sunAt(f.x, f.y + 1, f.z, this.world.sun), 8, dt || 1);
     this.world.render(dt, this.cam, f);
   }

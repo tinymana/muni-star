@@ -167,7 +167,9 @@ function skinMaterial(maps, look, headUv) {
   };
   return patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.56, metalness: 0 }), {
     uniforms: u,
-    pars: `uniform vec3 uTone; uniform vec3 uHair; uniform float uBeard; uniform float uBuzz; uniform sampler2D uS0; uniform sampler2D uS1;`,
+    pars: `uniform vec3 uTone; uniform vec3 uHair; uniform float uBeard; uniform float uBuzz; uniform sampler2D uS0; uniform sampler2D uS1;
+      float bh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float bn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bh(i), bh(i + vec2(1.0, 0.0)), f.x), mix(bh(i + vec2(0.0, 1.0)), bh(i + vec2(1.0, 1.0)), f.x), f.y); }`,
     color: `${headUv ? 'vec2 suv = vec2((vUv0.x - 0.625) / 0.375, (vUv0.y - 0.14) / 0.70);' : 'vec2 suv = vUv0;'}
       vec3 s0 = texture2D(uS0, suv).rgb;
       float lum = dot(uTone, vec3(0.33));
@@ -175,7 +177,17 @@ function skinMaterial(maps, look, headUv) {
       skin = mix(skin, skin * vec3(1.12, 0.70, 0.66), s0.g * mix(0.55, 0.85, lum));
       ${headUv ? `vec3 s1 = texture2D(uS1, suv).rgb;
       skin = mix(skin, uTone * vec3(0.82, 0.50, 0.50) * 0.92, s1.b * 0.75);
-      skin = mix(skin, uHair * 0.7, clamp(s1.r * uBeard, 0.0, 0.9));
+      if (s1.r * uBeard > 0.004) {
+        // whiskers: thin strands running down and slightly forward, fading to an even tone when they get too small to see
+        vec2 bu = vec2(atan(vRest.x, vRest.z + 0.02) * 0.085, vRest.y); float side = sign(bu.x), px = length(fwidth(bu));
+        float a1 = bn(vec2((bu.x + side * bu.y * 0.30) / 0.00062, bu.y / 0.0052 + bn(bu * 900.0))), a2 = bn(vec2((bu.x + side * bu.y * 0.16) / 0.00045 + 40.0, bu.y / 0.0040));
+        float far = smoothstep(0.00025, 0.0011, px), st = mix(max(a1, a2 * 0.92), 0.58, far), full = smoothstep(0.3, 1.0, uBeard), d = s1.r;
+        float dots = mix(bn(vec2(bu.x / 0.00055, bu.y / 0.0008)), 0.5, far * 0.7);
+        float clump = bn(bu * 260.0) * 0.5 + bn(bu * 90.0) * 0.5;
+        float stub = (0.16 + 0.34 * smoothstep(0.35, 0.8, dots)) * smoothstep(0.05, 0.85, d);
+        float thick = smoothstep(0.18, 0.62, d * 0.85 + st * 0.40 + clump * 0.18 - 0.30) * 0.94;
+        skin = mix(skin, uHair * mix(0.7, 0.36 + 0.55 * st + 0.28 * clump, full), mix(stub, thick, full));
+      }
       skin = mix(skin, uHair * 0.75, s1.g * uBuzz);
       skin = mix(skin, uHair * 0.45, clamp(s0.b * 1.1, 0.0, 0.94));` : ''}
       diffuseColor.rgb = skin;`,
