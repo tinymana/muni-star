@@ -9,6 +9,8 @@ export const BALL_R = 0.02135;
 export const CUP_R = 0.058;
 const G = 9.81;
 const KAIR = 0.01872; // air density * ball area / (2 * mass)
+// where we are playing. The clubs are calibrated on Earth; other places change what happens after impact
+const env = { g: G, air: KAIR, gk: 1 };
 const DT = 1 / 180;
 
 // Bounce and roll behaviour per surface.
@@ -22,7 +24,14 @@ SURF[S.WATER] = SURF[S.ROUGH];
 SURF[S.TEE] = SURF[S.FAIRWAY];
 SURF[S.OB] = SURF[S.ROUGH];
 SURF[S.PATH] = { e: 0.62, tf: 0.86, grip: 0.05, mu: 0.1 };
-export const GREEN_DECEL = SURF[S.GREEN].mu * G;
+const GREEN_MU = SURF[S.GREEN].mu;
+export const GREEN_DECEL = GREEN_MU * G;
+export function setPlace({ g = 1, air = 1 } = {}, stimp = 8.5) {
+  env.gk = g;
+  env.g = G * g;
+  env.air = KAIR * air;
+  SURF[S.GREEN].mu = (GREEN_MU * 8.5) / stimp;
+}
 
 const y2m = (y) => y * YD;
 export const CLUBS = [
@@ -101,7 +110,7 @@ export function clubSpeed(club, power) {
 }
 
 export function puttSpeed(power, rangeM) {
-  return Math.sqrt(2 * GREEN_DECEL * clamp(power, 0, 1.2) * rangeM);
+  return Math.sqrt(2 * GREEN_DECEL * env.gk * clamp(power, 0, 1.2) * rangeM);
 }
 
 // Turn a swing (power, thumb deviation) into a launch.
@@ -269,11 +278,11 @@ export class BallSim {
     const sp = Math.hypot(rvx, rvy, rvz);
     const wm = Math.hypot(this.wx, this.wy, this.wz);
     const { cl, cd } = liftDrag(wm, sp);
-    let ax = -KAIR * cd * sp * rvx;
-    let ay = -G - KAIR * cd * sp * rvy;
-    let az = -KAIR * cd * sp * rvz;
+    let ax = -env.air * cd * sp * rvx;
+    let ay = -env.g - env.air * cd * sp * rvy;
+    let az = -env.air * cd * sp * rvz;
     if (wm > 1) {
-      const k = (KAIR * cl * sp) / wm;
+      const k = (env.air * cl * sp) / wm;
       ax += k * (this.wy * rvz - this.wz * rvy);
       ay += k * (this.wz * rvx - this.wx * rvz);
       az += k * (this.wx * rvy - this.wy * rvx);
@@ -431,10 +440,10 @@ export class BallSim {
     }
     const sv = SURF[this.surface];
     hole.gradAt(this.x, this.z, grad);
-    let ax = -G * grad.x;
-    let az = -G * grad.z;
+    let ax = -env.g * grad.x;
+    let az = -env.g * grad.z;
     const sp = Math.hypot(this.vx, this.vz);
-    const fr = sv.mu * G;
+    const fr = sv.mu * env.g;
     if (sp < fr * DT * 1.5 + 0.02) {
       if (Math.hypot(ax, az) < fr * 1.1) {
         // the cup also grabs a ball that dies at the edge

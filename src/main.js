@@ -1,13 +1,13 @@
 // MUNI STAR: the round. Address, swing, find it, drive, putt, get paid.
 import * as THREE from 'three';
-import { loadCourse, S, SURFACE_NAMES } from './course.js';
+import { loadCourse, S, courseInfo } from './course.js';
 import { World, isIOS } from './world.js';
 import { loadBody, Human, sunShade } from './human.js';
-import { BallSim, simulate, makeLaunch, CLUBS, BALL_R } from './physics.js';
+import { BallSim, setPlace, simulate, makeLaunch, CLUBS, BALL_R } from './physics.js';
 import { Cart } from './cart.js';
 import { Career, LOCALS, localScore } from './career.js';
 import { $, h, Pad, Stick, Watch, Menus } from './ui.js';
-import { Sfx } from './audio.js';
+import { Sfx, LINES } from './audio.js';
 import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName } from './util.js';
 
 const MPH = 0.44704, PUTT_MAX = 18.3;
@@ -30,59 +30,100 @@ class Game {
     this.clubs = CLUBS;
     this.cam = new THREE.PerspectiveCamera(50, 1, 0.12, 3000);
     this.look = V();
-    this.world = new World(r);
-    this.course = await loadCourse('mulligan');
-    bar.style.width = '30%';
-    const g = this.career.g;
-    this.bodies = loadBody(g ? g.look.sex : 'male');
-    await Promise.all([this.world.load(this.course, (p) => (bar.style.width = `${30 + p * 60}%`)), this.bodies]);
-    this.cart = new Cart(this.world, this.course);
-    this.watch = new Watch(this.course);
+    this.sfx.muted = this.career.d.muted;
     this.pad = new Pad();
     this.stick = new Stick();
     this.menus = new Menus(this);
+    this.held = null;
+    this.state = 'title';
+    this.scale = Math.min(devicePixelRatio || 1, isIOS ? 1.7 : 1.75);
+    this.ms = 16;
+    this.bind();
+    await this.level(this.career.d.course);
+    this.menus.title();
+    this.loading(false);
+    r.setAnimationLoop(() => this.tick());
+  }
+
+  loading(k, text) {
+    const e = $('#load');
+    if (k === false) {
+      $('i', e).style.width = '100%';
+      e.classList.add('gone');
+      return;
+    }
+    e.classList.remove('gone');
+    if (text) $('p', e).textContent = text;
+    $('i', e).style.width = `${8 + k * 90}%`;
+  }
+
+  // everything that belongs to one course: land, light, props, cart
+  async level(id) {
+    const g = this.career.g, look = g ? g.look : this.man ? this.man.look : {};
+    this.busy = true;
+    if (this.world) {
+      this.man.root.removeFromParent();
+      this.man.dispose();
+      this.man = null;
+      this.world.dispose();
+      this.r.renderLists.dispose();
+    }
+    this.career.d.course = id;
+    this.career.save();
+    const w = (this.world = new World(this.r)), c = (this.course = await loadCourse(id));
+    this.loading(0.3);
+    setPlace(c.data.phys, c.data.stimp);
+    this.moon = (c.data.phys && c.data.phys.g < 1 && c.data.phys.g) || 0;
+    this.bodies = loadBody(look.sex || 'male');
+    await Promise.all([w.load(c, (p) => this.loading(0.3 + p * 0.6)), this.bodies]);
+    this.cart = new Cart(w, c);
+    this.watch = new Watch(c);
     this.clubMesh = new THREE.Group();
     this.clubParts = {};
-    for (const n in LEN) {
-      const m = (this.clubParts[n] = this.world.prop(n));
-      this.clubMesh.add(m);
-    }
-    this.world.scene.add(this.clubMesh);
+    for (const n in LEN) this.clubMesh.add((this.clubParts[n] = w.prop(n)));
     // putt line for golfers who can see it
     const lg = new THREE.BufferGeometry();
     lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(240 * 3), 3));
     this.line = new THREE.Points(lg, new THREE.PointsMaterial({ color: new THREE.Color(1.6, 2.0, 0.1), size: 0.022, fog: false, transparent: true, opacity: 0.85 }));
     this.line.frustumCulled = false;
-    this.line.visible = false;
-    this.world.scene.add(this.line);
     // marker used by the marshal and by Eagle Eye
     this.beacon = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.9, 0.1), fog: false }));
     this.beacon.rotation.x = Math.PI;
-    this.beacon.visible = false;
-    this.world.scene.add(this.beacon);
-    this.held = null;
-    this.world.scars(this.career.d.scars);
-    this.state = 'title';
-    this.lobbyAt = [-52, 250, -2.45];
-    this.scale = Math.min(devicePixelRatio || 1, isIOS ? 1.7 : 1.75);
-    this.ms = 16;
-    this.bind();
+    this.line.visible = this.beacon.visible = false;
+    w.scene.add(this.clubMesh, this.line, this.beacon);
+    w.scars(this.career.scars);
+    const L = c.data.lobby || [-52, 250];
+    this.lobbyAt = [L[0], L[1], Math.atan2(w.sun.x, w.sun.z) - 0.5];
     this.resize();
     this.newDay();
-    this.sim = new BallSim(this.course, { x: 0, z: 0 });
-    this.world.ball.visible = this.world.tee.visible = false;
-    const st = this.course.data.start;
-    this.cart.place(st[0], st[1], (st[2] * Math.PI) / 180);
-    await this.setGolfer(g ? g.look : {});
+    this.sim = new BallSim(c, { x: 0, z: 0 });
+    this.round = null;
+    this.mode = null;
+    this.posed = null;
+    await this.setGolfer(look);
     this.pose = 'idle';
     this.lobby();
-    this.menus.title();
     this.last = performance.now();
+    this.busy = false;
     this.frame(0.016);
-    bar.style.width = '100%';
-    $('#load').style.opacity = 0;
-    setTimeout(() => $('#load').remove(), 700);
-    r.setAnimationLoop(() => this.tick());
+  }
+  // pick a course from the menu
+  async go(id) {
+    if (id !== this.course.id) {
+      this.menus.clear();
+      this.state = 'menu';
+      this.loading(0.05, `Driving to ${courseInfo(id).name}`);
+      await new Promise((ok) => setTimeout(ok, 60));
+      try {
+        await this.level(id);
+      } catch (e) {
+        console.error(e);
+        location.reload();
+        return;
+      }
+      this.loading(false);
+    }
+    this.menus.games();
   }
 
   // ---------- set-up ----------
@@ -110,6 +151,7 @@ class Game {
       this.man = new Human(d, look);
       this.world.scene.add(this.man.root);
     }
+    this.man.bubble(!!this.moon);
     if (this.club) this.gripClub(this.club);
   }
 
@@ -125,13 +167,14 @@ class Game {
     if (this.state !== 'title' && this.state !== 'create') this.state = 'menu';
     this.hud(false);
     this.sfx.motor(0, false);
+    this.sfx.setScene('menu', this.course.id);
     const m = this.man;
     if (m.root.parent !== this.world.scene) this.world.scene.add(m.root);
     const L = this.lobbyAt;
     this.me = { x: L[0], z: L[1], yaw: L[2] };
     this.stand();
     this.pose = 'idle';
-    this.cart.place(-49.2, 253.4, 2.3);
+    this.cart.place(L[0] + 2.8, L[1] + 3.4, 2.3);
     this.world.ball.visible = this.world.tee.visible = this.line.visible = this.beacon.visible = false;
     this.clubMesh.visible = false;
     this.snap = true;
@@ -161,6 +204,11 @@ class Game {
     this.stick.show(false);
     this.action();
     $('#tagBag').hidden = $('#tagFix').hidden = true;
+  }
+  // a line the starter actually says, with its caption
+  talk(k, ms) {
+    this.sfx.voice(k);
+    this.say(LINES[k], ms || 1400 + LINES[k].length * 55);
   }
   say(t, ms = 3200) {
     const e = $('#say');
@@ -267,32 +315,37 @@ class Game {
 
   // ---------- rounds ----------
   startRound(mode) {
-    const C = this.career;
+    const C = this.career, k = courseInfo(this.course.id).k;
+    this.mode = null;
     this.menus.clear();
     this.newDay();
     const n = [...LOCALS].sort(() => Math.random() - 0.5);
-    this.round = { mode, i: 0, me: [], opp: mode === 'skins' ? n.slice(0, 2).map((p) => ({ ...p, scores: [] })) : [], pot: 20, skins: 0, net: 0, news: [] };
-    if (mode === 'open') C.g.money -= 100;
+    this.round = { mode, i: 0, me: [], opp: mode === 'skins' ? n.slice(0, 2).map((p) => ({ ...p, scores: [] })) : [], stake: 20 * k, pot: 20 * k, skins: 0, net: 0, news: [] };
+    if (mode === 'open') C.g.money -= 100 * k;
     C.g.rounds++;
     C.save();
     const q = this.course.holes[0];
     this.cart.place(q.cart[0], q.cart[1], Math.PI);
     this.hud(true);
     this.beginHole(0, true);
+    this.sfx.setScene('play');
+    this.talk(mode === 'casual' ? `hello_${this.course.id}` : mode, mode === 'casual' ? 5200 : 3200);
   }
 
   // the round is saved after every shot, so a phone call does not cost you a record
   keep() {
     const r = this.round;
-    if (r) this.career.d.round = { r, pins: this.pins, wind: this.wind, strokes: this.strokes, ball: this.teed ? this.ball : null, lie: this.lie };
+    if (r) this.career.d.round = { course: this.course.id, r, pins: this.pins, wind: this.wind, strokes: this.strokes, ball: this.teed ? this.ball : null, lie: this.lie };
     this.career.save();
   }
   dropRound() {
     this.career.d.round = null;
     this.career.save();
   }
-  resume() {
-    const d = this.career.d.round, c = this.course;
+  async resume() {
+    const d = this.career.d.round;
+    if ((d.course || 'mulligan') !== this.course.id) await this.go(d.course || 'mulligan');
+    this.sfx.setScene('play');
     this.menus.clear();
     this.mode = null;
     this.newDay();
@@ -305,7 +358,7 @@ class Game {
     this.hud(true);
     const { strokes, ball } = d;
     this.beginHole(d.r.i, !ball || !strokes);
-    if (!ball || !strokes) return this.cart.place(this.hole.cart[0], this.hole.cart[1], Math.PI);
+    if (!ball || !strokes) return;
     this.strokes = strokes;
     this.teed = true;
     this.ball = ball;
@@ -428,6 +481,7 @@ class Game {
       }
     }
     this.stand();
+    if (this.moon && this.vel > 0.6) this.man.root.position.y += Math.abs(Math.sin(this.phase * 0.5)) * 0.1 * Math.min(this.vel, 4);
   }
 
   prompts() {
@@ -436,7 +490,7 @@ class Game {
     const p = st === 'walk' ? this.me : this.cart, q = this.hole;
     let a = null, fa = null, b = null, fb = null;
     if (st === 'walk') {
-      const have = this.held !== null, no = () => this.say('Your clubs are on the cart.');
+      const have = this.held !== null, no = () => this.talk('noclub');
       if (!this.teed) {
         if (Math.hypot(p.x - q.tee[0], p.z - q.tee[1]) < (have ? 30 : 5)) [a, fa] = ['Tee up', have ? () => this.teeUp() : no];
       } else if (this.ball) {
@@ -450,7 +504,7 @@ class Game {
     this.action(a, fa, b, fb);
     if (st === 'drive' && c.surfaceAt(this.cart.x, this.cart.z) === S.GREEN && !this.scold) {
       this.scold = true;
-      this.say('Hey! Carts off the greens!');
+      this.talk('carts');
     }
   }
 
@@ -481,9 +535,9 @@ class Game {
       for (let i = CLUBS.length - 2; i >= first; i--) if (far(CLUBS[i]) >= w * 0.98) { ci = i; break; }
     }
     this.lineDirty = true;
-    if (this.lie === S.FAIRWAY && this.career.d.scars.some((s) => !s.ok && Math.hypot(s.x - b.x, s.z - b.z) < 0.45) && this.strokes && this.mode !== 'range') {
+    if (this.lie === S.FAIRWAY && this.career.scars.some((s) => !s.ok && Math.hypot(s.x - b.x, s.z - b.z) < 0.45) && this.strokes && this.mode !== 'range') {
       this.lie = S.ROUGH;
-      this.say('It rolled into a divot nobody fixed. It will come out heavy.', 4500);
+      this.talk('divot', 4500);
     }
     if (!pin) this.aim = 0;
     else {
@@ -549,7 +603,7 @@ class Game {
     this.state = 'bag';
     this.hud(false);
     this.man.root.visible = this.clubMesh.visible = false;
-    this.sfx.bump(0.25);
+    this.sfx.clubs();
     this.snap = true;
     this.menus.bag((i) => {
       this.menus.clear();
@@ -600,7 +654,7 @@ class Game {
 
   // ---------- divots and ball marks ----------
   scar(x, z, a, kind) {
-    const L = this.career.d.scars;
+    const L = this.career.scars;
     L.push({ x: +x.toFixed(2), z: +z.toFixed(2), a: +a.toFixed(2), k: kind });
     if (L.length > 40) L.shift();
     this.career.save();
@@ -608,7 +662,7 @@ class Game {
   }
   nearScar(x, z, r) {
     let best = null, bd = r;
-    for (const s of this.career.d.scars) {
+    for (const s of this.career.scars) {
       const d = Math.hypot(s.x - x, s.z - z);
       if (!s.ok && d < bd) [best, bd] = [s, d];
     }
@@ -634,16 +688,20 @@ class Game {
     const f = this.fixing;
     f.t += dt;
     this.man.kneel(smoothstep(0, 0.45, f.t) * (1 - smoothstep(1.5, 1.95, f.t)), f.t);
+    if (f.t > 0.4 && !f.pat) {
+      f.pat = true;
+      this.sfx.pat();
+    }
     if (f.t > 0.95 && !f.done) {
       f.done = true;
-      const L = this.career.d.scars, g = this.career.g;
+      const L = this.career.scars, g = this.career.g;
       if (f.s.k === 'mark') L.splice(L.indexOf(f.s), 1);
       else f.s.ok = 1;
       g.fixed = (g.fixed || 0) + 1;
       g.money += 2;
       this.career.save();
       this.world.scars(L);
-      this.sfx.step('sand');
+      this.sfx.voice('fixed');
       this.say(g.fixed === 1 ? 'Good as new. The superintendent slips you $2.' : `Good as new. $2 from the superintendent, ${g.fixed} fixed.`);
     }
     if (f.t > 2) {
@@ -728,7 +786,7 @@ class Game {
     this.state = 'fly';
     this.sw.thru = 0;
     this.sw.F = putt ? clamp(this.sw.top, 0.12, 1) : clamp(power * 1.12, 0.2, 1);
-    this.sfx.impact(this.club.head, Math.min(power, 1));
+    this.sfx.impact(this.club.head, Math.min(putt ? power * 1.4 : power, 1), this.club.id, this.lie === S.SAND);
     const y = c.heightAt(b.x, b.z);
     if (this.lie === S.SAND) this.world.burst(b.x, y, b.z, this.fly.dir, 'sand');
     else if (!putt && !this.fly.fromTee && power > 0.35) this.world.burst(b.x, y, b.z, this.fly.dir, 'turf');
@@ -753,9 +811,9 @@ class Game {
   onBall(t, d) {
     const s = this.sim, far = V(s.x, s.y, s.z).distanceTo(this.cam.position), k = clamp(40 / Math.max(far, 1), 0.05, 1);
     if (t === 'bounce') {
-      if (far < 90) this.sfx.land(d.surface === S.SAND ? 'sand' : d.surface === S.GREEN || d.surface === S.FRINGE ? 'green' : 'turf', (d.impact / 16) * k);
+      if (far < 90 && d.surface !== S.PATH) this.sfx.land(d.surface === S.SAND ? 'sand' : d.surface === S.GREEN || d.surface === S.FRINGE ? 'green' : 'turf', (d.impact / 16) * k);
       if (d.surface === S.SAND && d.first) this.world.burst(s.x, s.y, s.z, { x: 0, z: 0 }, 'sand');
-      if (d.surface === S.PATH) this.sfx.lip();
+      if (d.surface === S.PATH) this.sfx.clack((d.impact / 12) * k);
       if (d.surface === S.GREEN && d.first && d.impact > 7 && this.mode !== 'range') this.scar(s.x, s.z, 0, 'mark');
     } else if (t === 'water') {
       this.sfx.splash();
@@ -764,20 +822,22 @@ class Game {
       this.sfx.tree();
       this.fly.tree = true;
     } else if (t === 'holed') this.sfx.cup();
-    else if (t === 'lip') this.sfx.lip();
+    else if (t === 'lip') {
+      this.sfx.lip();
+      if (this.fly.putt) this.lipped = true;
+    }
   }
 
   // What you could honestly say from where you stood
   callIt(surf, off) {
     const f = this.fly, side = off > 0 ? 'right' : 'left', a = Math.abs(off);
-    if (f.tree) return pick(['You heard wood.', 'That found a tree.', 'Timber.']);
+    if (f.tree) return pick(['wood', 'timber']);
     if (f.near) return null;
-    if (surf === S.GREEN) return pick(['That might be on the dance floor.', 'Looked good all the way.', 'Go see how close.']);
-    if (surf === S.SAND) return `Puff of sand, ${side}.`;
-    if (surf === S.FAIRWAY || surf === S.FRINGE) return a < 0.05 ? pick(['Right down Main Street.', 'Never left the flag.']) : `Good. A little ${side} of the middle.`;
-    if (surf === S.OB) return `Gone. Way ${side}, over the fence.`;
-    if (surf === S.PATH) return 'Cart path. That took a big hop.';
-    return a > 0.2 ? `A long way ${side}. Good luck.` : `Drifted ${side}, into the rough.`;
+    if (surf === S.GREEN) return pick(['dance', 'good']);
+    if (surf === S.SAND) return ['sand', `Puff of sand, ${side}.`];
+    if (surf === S.FAIRWAY || surf === S.FRINGE) return a < 0.05 ? pick(['main', 'flag']) : ['play', `Good. A little ${side} of the middle.`];
+    if (surf === S.PATH) return 'path';
+    return a > 0.2 ? ['long', `Long way ${side}. Good luck.`] : ['rough', `Drifted ${side}, into the rough.`];
   }
 
   settle() {
@@ -793,11 +853,12 @@ class Game {
       this.ball = { x, z };
       this.shout('Wet', 'One stroke. Drop where it crossed.');
       this.sfx.groan();
+      this.sfx.voice('wet');
     } else if (c.surfaceAt(s.x, s.z) === S.OB) {
       this.strokes++;
       this.ball = { ...b };
       this.shout('Out of bounds', 'One stroke. Hit it again.');
-      this.sfx.groan();
+      this.sfx.voice(this.moon ? 'houston' : 'ob') || this.sfx.groan();
       this.putBall(f.fromTee);
       if (this.tooMany()) return;
       return this.address();
@@ -805,7 +866,12 @@ class Game {
       this.ball = { x: s.x, z: s.z };
       const surf = c.surfaceAt(s.x, s.z), yds = Math.round(toYards(Math.hypot(s.x - b.x, s.z - b.z))), d = Math.hypot(s.x - c.pin.x, s.z - c.pin.z);
       const line = this.callIt(surf, off);
-      if (line) this.say(line, 4200);
+      if (Array.isArray(line)) {
+        this.sfx.voice(line[0]);
+        this.say(line[1], 4200);
+      } else if (line) this.talk(line, 4200);
+      else if (this.lipped) this.talk('lip');
+      this.lipped = false;
       if (f.fromTee && this.hole.par > 3 && surf === S.FAIRWAY) this.tryRecord('drive', yds, false, `${yds} yards`);
       if (f.fromTee && this.hole.par === 3 && surf === S.GREEN) this.tryRecord(`pin${this.hole.n}`, Math.max(1, Math.round(toFeet(d))), true, `${Math.max(1, Math.round(toFeet(d)))} feet`);
       if (surf === S.GREEN && d < 3 && !f.putt) this.sfx.applause(0.5);
@@ -829,6 +895,7 @@ class Game {
     if (this.strokes < m) return false;
     this.strokes = m;
     this.shout('Pick it up', `${m} is the most you can take here`);
+    this.sfx.voice('pickup');
     this.holed(true);
     return true;
   }
@@ -837,7 +904,7 @@ class Game {
     const o = this.career.record(k, v, lower);
     if (!o) return;
     this.round.news.push(`${o.label}: ${text}, beating ${o.who}.`);
-    setTimeout(() => { this.shout('Course record', `${o.label}: ${text}`, 3800); this.sfx.applause(1); }, 900);
+    setTimeout(() => { this.shout('Course record', `${o.label}: ${text}`, 3800); this.sfx.voice('record'); this.sfx.applause(1); }, 2300);
   }
 
   showBall(sec) {
@@ -852,17 +919,19 @@ class Game {
       this.world.ball.visible = false;
       this.shout(scoreName(s, q.par).replace(/^./, (x) => x).toLowerCase().replace(/^./, (x) => x.toUpperCase()), '', 2600);
       if (s <= q.par) this.sfx.applause(s < q.par ? 1 : 0.45);
+      const vk = s === 1 ? 'ace' : ['eagle', 'birdie', 'par', 'bogey', 'double'][clamp(s - q.par, -2, 2) + 2];
+      setTimeout(() => this.sfx.voice(vk), 500);
       if (f.putt) {
         const ft = Math.round(toFeet(f.d0));
         this.tryRecord('putt', ft, false, `${ft} feet`);
       }
     }
     if (r.mode === 'skins') {
-      r.opp.forEach((o) => o.scores.push(localScore(q.par, o.skill)));
+      r.opp.forEach((o) => o.scores.push(localScore(q.par, o.skill - this.tough())));
       const best = Math.min(s, ...r.opp.map((o) => o.scores.at(-1))), who = [s, ...r.opp.map((o) => o.scores.at(-1))].filter((x) => x === best).length;
       let t;
       if (who > 1) {
-        r.pot += 20;
+        r.pot += r.stake;
         t = `Tied at ${best}. The skin carries, $${r.pot} next.`;
       } else if (s === best) {
         const v = this.career.earn(r.pot);
@@ -870,13 +939,13 @@ class Game {
         r.skins++;
         t = `Your skin. You take $${v}.`;
         this.sfx.cash();
-        r.pot = 20;
+        r.pot = r.stake;
       } else {
         const o = r.opp.find((x) => x.scores.at(-1) === best), v = Math.min(this.career.g.money, Math.round(r.pot / 2));
         this.career.earn(-v);
         r.net -= v;
         t = `${o.name} makes ${best} and takes $${v} off you.`;
-        r.pot = 20;
+        r.pot = r.stake;
       }
       setTimeout(() => this.say(t, 4500), 1300);
     }
@@ -886,6 +955,11 @@ class Game {
     $('#club').hidden = true;
     this.action();
     this.card();
+  }
+
+  // locals find the harder courses harder too
+  tough() {
+    return { mulligan: 0, coyote: 0.12, harbor: 0.3, quarry: 0.4, lagoon: 0.62, moon: 0.62 }[this.course.id] || 0;
   }
 
   after() {
@@ -902,11 +976,13 @@ class Game {
     const old = C.record('low', tot, true), lines = [...r.news];
     if (old) lines.unshift(`Course record. ${old.who} had it at ${old.v}.`);
     if (!C.g.best || tot < C.g.best) C.g.best = tot;
-    let text = `${toPar(tot - par)} at Mulligan Municipal.`, head = `You shot ${tot}`;
+    const info = courseInfo(this.course.id), opened = C.unlock(info.id, tot - par);
+    opened.forEach((c) => lines.push(`New course open: ${c.name}.`));
+    let text = `${toPar(tot - par)} at ${info.name}.`, head = `You shot ${tot}`;
     if (r.mode === 'skins') text = `${r.skins} skin${r.skins === 1 ? '' : 's'}. You ${r.net >= 0 ? 'won' : 'lost'} $${Math.abs(r.net)}.`;
     if (r.mode === 'open') {
-      r.opp = LOCALS.map((p) => ({ name: p.name, scores: pars.map((x) => localScore(x, p.skill + 0.12)) }));
-      const s = r.opp.map((o) => o.scores.reduce((a, b) => a + b, 0)), pos = 1 + s.filter((x) => x < tot).length, prize = [600, 300, 150][pos - 1] || 0;
+      r.opp = LOCALS.map((p) => ({ name: p.name, scores: pars.map((x) => localScore(x, p.skill + 0.12 - this.tough())) }));
+      const s = r.opp.map((o) => o.scores.reduce((a, b) => a + b, 0)), pos = 1 + s.filter((x) => x < tot).length, prize = ([600, 300, 150][pos - 1] || 0) * info.k;
       const v = prize ? C.earn(prize) : 0;
       head = pos === 1 ? 'City champion' : `You finished ${['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'][pos]}`;
       text = v ? `${tot} strokes. The city owes you $${v}.` : `${tot} strokes. No check this time.`;
@@ -914,8 +990,16 @@ class Game {
     this.dropRound();
     this.state = 'card';
     this.hud(false);
+    this.sfx.setScene('menu');
+    if (r.mode === 'open' && head === 'City champion') {
+      this.sfx.win();
+      this.sfx.voice('champ');
+    } else if (opened.length) this.sfx.win();
     this.menus.results({ head, text, me: r.me, opp: r.opp, pars, lines });
-    if (old) this.sfx.applause(1);
+    if (old) {
+      this.sfx.applause(1);
+      this.sfx.voice('record');
+    }
   }
 
   // ---------- range ----------
@@ -923,6 +1007,7 @@ class Game {
     this.menus.clear();
     this.mode = 'range';
     this.round = null;
+    this.sfx.setScene('play');
     this.newDay();
     this.wind.mph = 0;
     this.world.windMph = 1;
@@ -935,7 +1020,7 @@ class Game {
     this.lastCarry = null;
     this.putBall(true);
     this.address();
-    this.say('Every club you hit goes in your yardage book.', 4500);
+    this.talk('range', 4500);
     setTimeout(() => this.state === 'aim' && this.hint('swing', 'Pull the ball down to take it back. Flick up to swing.', 8000), 4700);
   }
   rangeShot() {
@@ -972,7 +1057,7 @@ class Game {
     this.watch.drawBig(cv, this.hole, p, { green });
     const close = () => this.lowerWatch(), b = (t, fn) => h('button', { class: 'btn', onclick: () => { close(); fn && fn(); } }, t), look = this.teed && this.state !== 'aim';
     const row = h('div', { class: 'row' });
-    if (look) row.append(b('Ask the marshal', () => { this.showBall(7); this.say('The marshal waves you over.'); }), b('Ride to the ball', () => this.jump(this.ball)), b('Lost ball, take a stroke', () => { this.strokes++; this.card(); if (!this.tooMany()) this.jump(this.ball); }));
+    if (look) row.append(b('Ask the marshal', () => { this.showBall(7); this.talk('marshal'); }), b('Ride to the ball', () => this.jump(this.ball)), b('Lost ball, take a stroke', () => { this.strokes++; this.card(); if (!this.tooMany()) this.jump(this.ball); }));
     if (!this.teed) row.append(b('Ride to the next tee', () => this.jump({ x: this.hole.cart[0], z: this.hole.cart[1] }, true)));
     let sure = false;
     row.append(h('button', { class: 'btn', onclick: (e) => { if (!sure) { sure = true; e.currentTarget.textContent = 'Quit for real?'; return; } close(); this.mode = null; this.dropRound(); this.menus.home(); } }, 'Quit round'), b('Lower the watch'));
@@ -1038,6 +1123,7 @@ class Game {
 
   // ---------- frame ----------
   tick() {
+    if (this.busy) return;
     const now = performance.now(), raw = (now - this.last) / 1000;
     this.last = now;
     const dt = Math.min(raw, 0.05);
@@ -1145,6 +1231,10 @@ class Game {
     const s = this.sim, f = this.fly;
     f.t += dt;
     s.advance(dt);
+    if (this.moon && !f.near && !f.hang && f.t > 4.2 && s.mode === 'air' && this.mode !== 'range') {
+      f.hang = true;
+      if (Math.random() < 0.45) this.talk('going');
+    }
     this.world.ball.position.set(s.x, s.y, s.z);
     this.world.ball.rotation.x -= dt * 30;
     const land = this.mode === 'range' && s.firstLand && !f.putt;

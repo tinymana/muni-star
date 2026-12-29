@@ -1,6 +1,6 @@
 // Everything drawn in HTML: the watch, the swing pad, the stick and the menus.
 import { clamp, toYards, toPar } from './util.js';
-import { COURSES, S } from './course.js';
+import { COURSES, S, courseInfo } from './course.js';
 import { STATS, SKILLS, GEAR, Career, LOCALS } from './career.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
 
@@ -318,10 +318,11 @@ export class Menus {
   roll(name, look) {
     const G = this.g, r = Career.roll();
     G.career.create(name, look, r);
+    const magic = /^mulligan$/i.test(name.trim());
     G.preview(look, 'Body');
     G.sfx.applause(0.4);
     const st = this.stats(r.dna, true);
-    this.put(h('div', { class: 'sheet' }, h('h1', {}, name), h('p', {}, 'This is who you are. You get one golfer at a time, and these numbers never change. Retire to roll again.'), st, this.skill(r.skill), h('button', { class: 'btn go wide', onclick: () => G.toRange() }, 'Find your yardages'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.home() }, 'Go to the clubhouse')));
+    this.put(h('div', { class: 'sheet' }, ...[h('h1', {}, name), h('p', {}, 'This is who you are. You get one golfer at a time, and these numbers never change. Retire to roll again.'), st, this.skill(r.skill), magic ? h('p', { style: 'color:var(--lime)' }, 'With a name like that, every gate in the city is open.') : null, h('button', { class: 'btn go wide', onclick: () => G.toRange() }, 'Find your yardages'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.home() }, 'Go to the clubhouse')].filter(Boolean)));
     requestAnimationFrame(() => setTimeout(() => st.forEach((s) => ($('i', s).style.cssText = `--v:${$('i', s).dataset.v}`)), 60));
   }
 
@@ -332,7 +333,8 @@ export class Menus {
     const known = Object.keys(g.book).length;
     this.put(h('div', { class: 'sheet' }, h('div', { class: 'who' }, h('div', {}, h('h1', {}, g.name), h('span', {}, SKILLS.find((s) => s.id === g.skill).name, g.best ? `, best ${g.best}` : '')), h('b', {}, `$${g.money}`)),
       h('div', { class: 'stack' }, G.career.d.round ? h('button', { class: 'btn go', onclick: () => G.resume() }, `Back to hole ${G.career.d.round.r.i + 1}`) : null, h('button', { class: G.career.d.round ? 'btn' : 'btn go', onclick: () => this.play() }, G.career.d.round ? 'Start a new round' : 'Play nine'),
-        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, known ? 'Range' : 'Range: start here'), h('button', { class: 'btn', onclick: () => this.shop() }, 'Pro shop'), h('button', { class: 'btn', onclick: () => this.records() }, 'Records'), h('button', { class: 'btn', onclick: () => this.golfer() }, 'Your golfer')))));
+        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, known ? 'Range' : 'Range: start here'), h('button', { class: 'btn', onclick: () => this.shop() }, 'Pro shop'), h('button', { class: 'btn', onclick: () => this.records() }, 'Records'), h('button', { class: 'btn', onclick: () => this.golfer() }, 'Your golfer')),
+        h('button', { class: 'btn quiet', onclick: (e) => { const m = (G.career.d.muted = !G.career.d.muted); G.sfx.setMuted(m); G.career.save(); e.currentTarget.textContent = m ? 'Sound is off' : 'Sound is on'; } }, G.career.d.muted ? 'Sound is off' : 'Sound is on'))));
   }
 
   page(title, ...k) {
@@ -349,15 +351,24 @@ export class Menus {
   }
 
   play() {
-    const G = this.g, g = G.career.g, m = g.money, go = (mode) => G.startRound(mode);
-    this.page('Mulligan', h('p', {}, 'Six courses, easy to ridiculous. One is open so far.'),
-      COURSES.map((c) => h('div', { class: 'item' }, h('div', {}, h('b', {}, c.name || c.tier), h('small', {}, c.open ? `${c.tier}, slope ${c.slope}, 9 holes, par 36` : `Slope ${c.slope}. Not built yet.`)), h('div', { class: 'v' }, c.open ? 'Open' : ''))),
-      h('h2', { style: 'margin-top:22px' }, 'Pick a game'),
-      h('div', { class: 'stack', style: 'margin-top:10px' },
+    const G = this.g, C = G.career;
+    this.page('Where to?', COURSES.map((c) => {
+      const open = C.isOpen(c), b = C.d.boards[c.id], low = b && b.low.mine ? `Your record: ${b.low.v}` : null;
+      if (!open) return h('div', { class: 'item shut' }, h('div', {}, h('b', {}, c.tier === 'WTF' ? '???' : c.name), h('small', {}, c.need.text)), h('div', { class: 'v' }, c.tier));
+      return h('button', { class: 'item' + (c.id === G.course.id ? ' mine' : ''), onclick: () => { G.sfx.tick(); G.go(c.id); } }, h('div', {}, h('b', {}, c.name), h('small', {}, c.about), h('small', {}, [`Slope ${c.slope}`, low].filter(Boolean).join('. '))), h('div', { class: 'v' }, c.tier));
+    }));
+  }
+
+  // which game to play, once you are standing on the course
+  games() {
+    const G = this.g, m = G.career.g.money, c = courseInfo(G.course.id), go = (mode) => G.startRound(mode), skin = 20 * c.k, fee = 100 * c.k;
+    this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about),
+      h('div', { class: 'stack' },
         h('button', { class: 'btn go', onclick: () => go('casual') }, 'Play for the record'),
-        h('button', { class: 'btn', disabled: m < 20, onclick: () => go('skins') }, 'Skins with two locals, $20 a hole'),
-        h('button', { class: 'btn', disabled: m < 100, onclick: () => go('open') }, 'Mulligan City Open, $100 entry, $600 to win')),
-      m < 100 && h('p', { style: 'margin-top:10px' }, `You have $${m}. Win skins to afford the Open.`));
+        h('button', { class: 'btn', disabled: m < skin, onclick: () => go('skins') }, `Skins with two locals, $${skin} a hole`),
+        h('button', { class: 'btn', disabled: m < fee, onclick: () => go('open') }, `City Open, $${fee} entry, $${600 * c.k} to win`),
+        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => this.play() }, 'Other courses'))),
+      m < fee && h('p', { style: 'margin:12px 0 0' }, `You have $${m}.`)));
   }
 
   shop() {
@@ -370,14 +381,14 @@ export class Menus {
 
   records() {
     const C = this.g.career, b = C.board, f = { low: (v) => v, drive: (v) => `${v} yds`, putt: (v) => `${v} ft`, pin2: (v) => `${v} ft`, pin6: (v) => `${v} ft` };
-    this.page('Course records', h('p', {}, 'Mulligan Municipal, par 36.'), Object.keys(b).map((k) => h('div', { class: 'item' + (b[k].mine ? ' mine' : '') }, h('div', {}, h('b', {}, b[k].who), h('small', {}, b[k].label)), h('div', { class: 'v' }, String(f[k](b[k].v))))),
+    this.page('Course records', h('p', {}, `${courseInfo(this.g.course.id).name}, par 36.`), Object.keys(b).map((k) => h('div', { class: 'item' + (b[k].mine ? ' mine' : '') }, h('div', {}, h('b', {}, b[k].who), h('small', {}, b[k].label)), h('div', { class: 'v' }, String(f[k](b[k].v))))),
       C.d.retired.length ? [h('h2', { style: 'margin-top:24px' }, 'Retired'), C.d.retired.map((r) => h('div', { class: 'item' }, h('div', {}, h('b', {}, r.name), h('small', {}, `${r.rounds} rounds, $${r.won} won`)), h('div', { class: 'v' }, r.best ? String(r.best) : '')))] : null);
   }
 
   golfer() {
     const G = this.g, g = G.career.g, ids = Object.keys(g.book);
     let sure = false;
-    this.page(g.name, this.stats(g.dna), this.skill(g.skill), g.fixed ? h('p', {}, `${g.fixed} divots and ball marks fixed.`) : null, h('h2', {}, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => g.book[c.id]).map((c) => h('div', { class: 'item' }, h('b', {}, c.name), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
+    this.page(g.name, this.stats(g.dna), this.skill(g.skill), g.fixed ? h('p', {}, `${g.fixed} divots and ball marks fixed.`) : null, h('h2', {}, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('b', {}, c.name), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
       h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: (e) => { if (!sure) { sure = true; e.currentTarget.textContent = `Retire ${g.name} for good?`; return; } G.career.retire(); this.creator(); } }, 'Retire and start over'));
   }
 

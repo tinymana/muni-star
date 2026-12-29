@@ -17,7 +17,20 @@ Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and
 
 ## Courses
 
-Mulligan Municipal (easy, 9 holes, par 36, 3,087 yards) is built. Medium, Hard, Very hard, Insane and WTF are listed in `src/course.js` and not built yet.
+All nine holes, par 36.
+
+| Course | Tier | Yards | Opens when |
+| --- | --- | --- | --- |
+| Mulligan Municipal | Easy | 3,087 | Always |
+| Coyote Wash | Medium | 3,208 | Always |
+| Fog Harbor Links | Hard | 3,462 | Always |
+| The Old Quarry | Very hard | 3,514 | Par or better at Coyote Wash or Fog Harbor |
+| Lost Ball Lagoon | Insane | 3,153 | +5 or better at The Old Quarry |
+| Tranquility Muni | WTF | 4,588 | +10 or better at Lost Ball Lagoon |
+
+Tranquility Muni is on the moon: 60% gravity, no air, so no curve and no wind. It keeps its own yardage book. Unlocks stay when you retire a golfer. Naming a golfer "Mulligan" opens every course.
+
+Each course has its own records, divots, stakes (harder courses pay more), light and sound.
 
 ## Code
 
@@ -30,7 +43,8 @@ Mulligan Municipal (easy, 9 holes, par 36, 3,087 yards) is built. Medium, Hard, 
 | `src/physics.js` | Ball flight, bounce, roll, clubs |
 | `src/course.js` | Loads a baked course and answers what is underfoot |
 | `src/career.js` | Golfer DNA, money, gear, yardage book, records |
-| `src/cart.js`, `src/audio.js` | Cart physics, synthesized sound |
+| `src/cart.js` | Cart physics |
+| `src/audio.js` | Effects, the starter's voice, ambience and music. `LINES` holds what he says |
 
 `dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.
 
@@ -40,8 +54,10 @@ Python 3 with `bpy numpy scipy pillow numba`.
 
 - `tools/blender/build_golfers.sh` builds both golfers. Needs a clone of [MPFB](https://github.com/makehumancommunity/mpfb2) for the base mesh.
 - `tools/blender/props.py <out>` and `plants.py <out>` build the cart, clubs, buildings and plants.
-- `tools/course/bake.py mulligan assets/courses/mulligan` bakes a course from its definition in `tools/course/mulligan.py`.
+- `tools/course/bake.py <course> assets/courses/<course>` bakes a course from its definition in `tools/course/<course>.py`. New courses describe holes by length, turns and hazards; `layout.py` finds room for them and draws the cart paths.
+- `tools/course/pano.py assets/courses/<course> @<course>` paints its sky and horizon.
+- `tools/audio.py all.wav tools/audio_index.txt assets/audio` cuts a joined recording into the effects and voice sprites and the loops.
 
 ## Credits
 
-Golfer base mesh and rig: MakeHuman / MPFB, CC0. three.js: MIT. Fonts: Kanit and Barlow Condensed, OFL. Logo and key art: Tiny Mana Studios.
+Golfer base mesh and rig: MakeHuman / MPFB, CC0. three.js: MIT. Fonts: Kanit and Barlow Condensed, OFL. Sound effects, voice and music: made with ElevenLabs. Logo and key art: Tiny Mana Studios.

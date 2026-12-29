@@ -5,13 +5,14 @@ export const S = { ROUGH: 0, FAIRWAY: 1, FRINGE: 2, GREEN: 3, SAND: 4, WATER: 5,
 export const SURFACE_NAMES = ['Rough', 'Fairway', 'Fringe', 'Green', 'Bunker', 'Water', 'Tee box', 'Out of bounds', 'Cart path'];
 
 export const COURSES = [
-  { id: 'mulligan', name: 'Mulligan Municipal', tier: 'Easy', slope: 105, open: true },
-  { id: 'c2', tier: 'Medium', slope: 120 },
-  { id: 'c3', tier: 'Hard', slope: 135 },
-  { id: 'c4', tier: 'Very hard', slope: 145 },
-  { id: 'c5', tier: 'Insane', slope: 155 },
-  { id: 'c6', tier: 'WTF', slope: '???' },
+  { id: 'mulligan', name: 'Mulligan Municipal', tier: 'Easy', slope: 105, k: 1, about: 'Wide fairways, one lake, golden hour all day.' },
+  { id: 'coyote', name: 'Coyote Wash', tier: 'Medium', slope: 120, k: 1.5, about: 'Desert hills with a dry riverbed through the middle of everything.' },
+  { id: 'harbor', name: 'Fog Harbor Links', tier: 'Hard', slope: 135, k: 2, about: 'Pot bunkers, tall grass, and wind off the water that never quits.' },
+  { id: 'quarry', name: 'The Old Quarry', tier: 'Very hard', slope: 145, k: 3, about: 'Cliffs for rough, a lake at the bottom, fast greens.', need: { on: ['coyote', 'harbor'], par: 0, text: 'Shoot par or better at Coyote Wash or Fog Harbor.' } },
+  { id: 'lagoon', name: 'Lost Ball Lagoon', tier: 'Insane', slope: 155, k: 4, about: 'Nine holes of islands. Miss the grass and it is gone.', need: { on: ['quarry'], par: 5, text: 'Finish The Old Quarry at 5 over or better.' } },
+  { id: 'moon', name: 'Tranquility Muni', tier: 'WTF', slope: '???', k: 5, about: 'Low gravity. No air. Nothing curves, nothing slows down.', need: { on: ['lagoon'], par: 10, text: 'Finish Lost Ball Lagoon at 10 over or better.' } },
 ];
+export const courseInfo = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 async function pixels(url) {
   const im = new Image();
@@ -70,6 +71,7 @@ export class Course {
       this.B[o + 2] = p2[o];
       this.B[o + 3] = 255;
     }
+    this.id = d.id;
     this.waterLevel = d.water;
     this.hasWater = d.water > -90;
     this.holes = d.holes;

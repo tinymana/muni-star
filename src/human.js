@@ -350,6 +350,26 @@ export class Human {
     this.legLen = R.pelvis.h.y + this.ground;
   }
 
+  // a fishbowl for places without air
+  bubble(on) {
+    if (this.bowl) {
+      this.bowl.removeFromParent();
+      this.bowl = null;
+    }
+    if (!on) return;
+    const R = this.rest, g = (this.bowl = new THREE.Group());
+    const glass = new THREE.MeshStandardMaterial({ color: 0xdfefff, transparent: true, opacity: 0.13, roughness: 0.04, metalness: 0, depthWrite: false }), rim = plain('#d9d6cc', 0.4, 0.2);
+    const ball = new THREE.Mesh(new THREE.SphereGeometry(0.215, 32, 24), glass), ring = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.016, 10, 32), rim);
+    ball.position.set(0, 0.075, 0.03);
+    ball.scale.set(1, 1.02, 1.06);
+    ball.renderOrder = 5;
+    ring.position.set(0, -0.128, 0.012);
+    ring.rotation.x = Math.PI / 2;
+    ring.castShadow = true;
+    g.add(ball, ring);
+    this.B.head.add(g);
+  }
+
   strapWatch() {
     const R = this.rest, r = this.R.l, ax = V().subVectors(R.hand_l.h, R.lowerarm_l.h).normalize();
     const k = r.k.clone().addScaledVector(ax, -r.k.dot(ax)).normalize(), n = V().crossVectors(k, ax).normalize(), g = new THREE.Group();

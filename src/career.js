@@ -1,6 +1,7 @@
 // Your one golfer: random DNA, the bag, the yardage book, money and the record board. Saved on this device.
 import { makeRng } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
+import { COURSES } from './course.js';
 
 const KEY = 'munistar.v2';
 export const STATS = [
@@ -39,14 +40,21 @@ export const LOCALS = [
   { name: 'Tiny Morales', skill: 0.25 },
   { name: 'Walt the Starter', skill: 0.55 },
 ];
-const BOARD = () => ({
-  low: { label: 'Low round', who: 'Mrs. Pak', v: 29 },
-  drive: { label: 'Longest drive', who: 'Tiny Morales', v: 305 },
-  putt: { label: 'Longest putt holed', who: 'Walt the Starter', v: 44 },
-  pin2: { label: 'Closest to the pin, 2nd', who: 'Lupe Ortega', v: 5 },
-  pin6: { label: 'Closest to the pin, 6th', who: 'Coach Renfro', v: 6 },
-});
-const fresh = () => ({ golfer: null, retired: [], boards: { mulligan: BOARD() }, hints: {}, muted: false, round: null, scars: [] });
+// who holds what, and where. low round, longest drive, longest putt, then closest to the pin on two par threes
+const HOLD = {
+  mulligan: [['Mrs. Pak', 29], ['Tiny Morales', 305], ['Walt the Starter', 44], [2, 'Lupe Ortega', 5], [6, 'Coach Renfro', 6]],
+  coyote: [['Lupe Ortega', 30], ['Tiny Morales', 318], ['Duck Delgado', 47], [3, 'Mrs. Pak', 6], [6, 'Walt the Starter', 7]],
+  harbor: [['Mrs. Pak', 32], ['Tiny Morales', 334], ['Coach Renfro', 52], [4, 'Lupe Ortega', 7], [7, 'Walt the Starter', 4]],
+  quarry: [['Coach Renfro', 33], ['Tiny Morales', 326], ['Lupe Ortega', 49], [2, 'Mrs. Pak', 7], [6, 'Duck Delgado', 8]],
+  lagoon: [['Mrs. Pak', 34], ['Tiny Morales', 312], ['Walt the Starter', 46], [2, 'Coach Renfro', 7], [5, 'Lupe Ortega', 5]],
+  moon: [['Duck Delgado', 33], ['Tiny Morales', 545], ['Mrs. Pak', 61], [2, 'Walt the Starter', 11], [5, 'Lupe Ortega', 14]],
+};
+const nth = (n) => n + (['', 'st', 'nd', 'rd'][n] || 'th');
+const BOARD = (id) => {
+  const [l, d, p, a, b] = HOLD[id], pin = ([n, who, v]) => ({ [`pin${n}`]: { label: `Closest to the pin, ${nth(n)}`, who, v } });
+  return { low: { label: 'Low round', who: l[0], v: l[1] }, drive: { label: 'Longest drive', who: d[0], v: d[1] }, putt: { label: 'Longest putt holed', who: p[0], v: p[1] }, ...pin(a), ...pin(b) };
+};
+const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {} });
 
 export class Career {
   constructor() {
@@ -57,6 +65,7 @@ export class Career {
       /* storage may be unavailable */
     }
     this.d = { ...fresh(), ...(d || {}) };
+    if (!HOLD[this.d.course]) this.d.course = 'mulligan';
   }
   save() {
     try {
@@ -69,7 +78,25 @@ export class Career {
     return this.d.golfer;
   }
   get board() {
-    return this.d.boards.mulligan;
+    return this.boardOf(this.d.course);
+  }
+  boardOf(id) {
+    return this.d.boards[id] || (this.d.boards[id] = BOARD(id));
+  }
+  // divots and ball marks belong to the course they were made on
+  get scars() {
+    const m = this.d.marks, id = this.d.course;
+    return m[id] || (m[id] = []);
+  }
+  // open to everyone, opened by playing well, or opened by the right name
+  isOpen(c) {
+    return !c.need || !!this.d.open[c.id];
+  }
+  unlock(id, over) {
+    const n = COURSES.filter((c) => c.need && !this.d.open[c.id] && c.need.on.includes(id) && over <= c.need.par);
+    n.forEach((c) => (this.d.open[c.id] = 1));
+    if (n.length) this.save();
+    return n;
   }
 
   static roll(seed = (Math.random() * 1e9) | 0) {
@@ -88,6 +115,7 @@ export class Career {
   }
 
   create(name, look, roll) {
+    if (/^mulligan$/i.test(name.trim())) COURSES.forEach((c) => c.need && (this.d.open[c.id] = 1));
     this.d.golfer = { name: name.trim().slice(0, 18) || 'No Name', look: { ...DEFAULT_LOOK, ...look }, ...roll, money: 60, gear: { driver: 0, irons: 0, wedges: 0, putter: 0, ball: 0, watch: 0 }, book: {}, rounds: 0, best: null, won: 0 };
     this.save();
   }
@@ -126,7 +154,12 @@ export class Career {
   }
 
   // yardage book: average of your last five full swings on the range
+  // the moon gets its own pages
+  page(id) {
+    return this.d.course === 'moon' ? `moon${id}` : id;
+  }
   logRange(id, yards) {
+    id = this.page(id);
     const b = (this.g.book[id] = this.g.book[id] || []);
     b.push(Math.round(yards));
     if (b.length > 5) b.shift();
@@ -134,7 +167,7 @@ export class Career {
     return b;
   }
   yardage(id) {
-    const b = this.g.book[id];
+    const b = this.g.book[this.page(id)];
     return b && b.length ? Math.round(b.reduce((a, c) => a + c, 0) / b.length) : null;
   }
 
@@ -150,7 +183,10 @@ export class Career {
     if (!t || g.money < t[1]) return false;
     g.money -= t[1];
     g.gear[k]++;
-    if (k === 'driver') delete g.book.DR;
+    if (k === 'driver') {
+      delete g.book.DR;
+      delete g.book.moonDR;
+    }
     this.save();
     return true;
   }
