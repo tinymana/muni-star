@@ -1,0 +1,831 @@
+@font-face {
+  font-family: 'Kanit';
+  font-style: italic;
+  font-weight: 800;
+  font-display: swap;
+  src: url('../assets/fonts/kanit-latin-800-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Kanit';
+  font-style: italic;
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/kanit-latin-600-italic.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 500;
+  font-display: swap;
+  src: url('../assets/fonts/barlow-condensed-latin-500-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 600;
+  font-display: swap;
+  src: url('../assets/fonts/barlow-condensed-latin-600-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Barlow Condensed';
+  font-weight: 700;
+  font-display: swap;
+  src: url('../assets/fonts/barlow-condensed-latin-700-normal.woff2') format('woff2');
+}
+
+:root {
+  --cream: #f8edd0;
+  --lime: #dfff00;
+  --forest: #0a3a1f;
+  --ink: #04170c;
+  --glass: rgba(4, 23, 12, 0.66);
+  --line: rgba(248, 237, 208, 0.18);
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
+  --display: 'Kanit', 'Arial Black', Impact, sans-serif;
+  --ui: 'Barlow Condensed', 'Arial Narrow', system-ui, sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--ink);
+  color: var(--cream);
+  font-family: var(--ui);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: none;
+  overscroll-behavior: none;
+}
+button {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.hidden {
+  display: none !important;
+}
+
+#c {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+#vignette {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  background: radial-gradient(ellipse at 50% 45%, rgba(0, 0, 0, 0) 55%, rgba(10, 4, 0, 0.34) 100%);
+}
+
+/* ---------- HUD ---------- */
+#hud {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+}
+.chip {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 6px 11px 7px;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  line-height: 1;
+}
+.chip .big {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 21px;
+  letter-spacing: 0.01em;
+  color: var(--cream);
+  white-space: nowrap;
+}
+.chip .small,
+.small {
+  font-size: 12.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  color: rgba(248, 237, 208, 0.72);
+  margin-top: 3px;
+  white-space: nowrap;
+}
+.chip.right {
+  text-align: right;
+}
+
+#topbar {
+  position: absolute;
+  top: calc(var(--sat) + 10px);
+  left: calc(var(--sal) + 10px);
+  right: calc(var(--sar) + 10px);
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+}
+#holeChip .big {
+  color: var(--lime);
+}
+#scoreChip .big {
+  font-size: 26px;
+}
+
+#wind {
+  position: absolute;
+  top: calc(var(--sat) + 68px);
+  right: calc(var(--sar) + 10px);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px 5px 7px;
+  font-size: 14px;
+  letter-spacing: 0.1em;
+}
+#windArrow {
+  width: 22px;
+  height: 22px;
+  color: var(--lime);
+  transition: transform 0.2s;
+}
+#windArrow svg {
+  display: block;
+}
+
+#minimap {
+  position: absolute;
+  top: calc(var(--sat) + 68px);
+  left: calc(var(--sal) + 10px);
+  width: 74px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: var(--glass);
+  opacity: 0.94;
+}
+.iconBtn {
+  pointer-events: auto;
+  position: absolute;
+  top: calc(var(--sat) + 108px);
+  right: calc(var(--sar) + 10px);
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  font-size: 17px;
+}
+.iconBtn.off {
+  opacity: 0.45;
+  text-decoration: line-through;
+}
+
+#controls {
+  position: absolute;
+  left: calc(var(--sal) + 10px);
+  right: calc(var(--sar) + 10px);
+  bottom: calc(var(--sab) + 12px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: end;
+  gap: 10px;
+}
+#leftCol,
+#rightCol {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  pointer-events: auto;
+}
+#leftCol {
+  align-items: flex-start;
+}
+#rightCol {
+  align-items: flex-end;
+}
+#pinInfo .big {
+  font-size: 23px;
+  color: var(--lime);
+}
+#clubBox {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0;
+  min-width: 100px;
+  max-width: 100%;
+  overflow: hidden;
+}
+#clubBox button {
+  height: 34px;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 22px;
+  color: var(--lime);
+  background: rgba(248, 237, 208, 0.07);
+}
+#clubBox button:active {
+  background: rgba(223, 255, 0, 0.25);
+}
+#clubMid {
+  padding: 7px 10px 8px;
+  text-align: center;
+}
+#clubMid .big {
+  font-size: 18px;
+}
+#lieChip {
+  text-align: right;
+}
+#lieChip .big {
+  font-size: 17px;
+}
+#aimBox {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#aimBox .small {
+  display: none;
+}
+#aimBox button {
+  width: 48px;
+  height: 46px;
+  border-radius: 12px;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  color: var(--lime);
+  font-size: 17px;
+}
+#aimBox button:active {
+  background: rgba(223, 255, 0, 0.25);
+}
+#aimBox .small {
+  margin: 0;
+}
+
+/* swing stick */
+#pad {
+  pointer-events: auto;
+  width: 132px;
+  height: 236px;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 8px;
+  border-radius: 26px;
+  background: radial-gradient(ellipse at 50% 30%, rgba(4, 23, 12, 0.5), rgba(4, 23, 12, 0.28));
+  border: 1px solid var(--line);
+  touch-action: none;
+  position: relative;
+}
+#track {
+  position: relative;
+  width: 62px;
+  height: 218px;
+  border-radius: 31px;
+  background: rgba(4, 23, 12, 0.78);
+  border: 2px solid rgba(248, 237, 208, 0.35);
+  overflow: visible;
+}
+#over {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 26px;
+  border-radius: 0 0 29px 29px;
+  background: repeating-linear-gradient(-45deg, rgba(255, 90, 50, 0.55) 0 5px, rgba(255, 90, 50, 0.2) 5px 10px);
+}
+#fill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+  border-radius: 29px;
+  background: linear-gradient(180deg, rgba(223, 255, 0, 0.15), rgba(223, 255, 0, 0.75));
+}
+#fill.hot {
+  background: linear-gradient(180deg, rgba(255, 170, 60, 0.2), rgba(255, 90, 50, 0.85));
+}
+#pinTick {
+  position: absolute;
+  left: -12px;
+  right: -12px;
+  height: 3px;
+  background: var(--cream);
+  border-radius: 2px;
+  box-shadow: 0 0 6px rgba(0, 0, 0, 0.7);
+  top: 100px;
+}
+#pinTick span {
+  position: absolute;
+  right: -3px;
+  top: -17px;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  color: var(--cream);
+  text-shadow: 0 1px 3px #000;
+}
+#knob {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 58px;
+  height: 58px;
+  margin-left: -29px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f6ffb0, var(--lime) 45%, #9fb800 100%);
+  border: 3px solid var(--ink);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0;
+}
+#pad.live #knob {
+  box-shadow: 0 0 0 5px rgba(223, 255, 0, 0.3), 0 4px 12px rgba(0, 0, 0, 0.55);
+}
+
+#flightInfo {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--sab) + 34px);
+  text-align: center;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+}
+#flightInfo .big {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 40px;
+  color: var(--cream);
+}
+#flightInfo .small {
+  color: var(--lime);
+  font-size: 14px;
+}
+#hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(var(--sab) + 262px);
+  text-align: center;
+  font-size: 15px;
+  letter-spacing: 0.12em;
+  color: var(--cream);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+#hint.show {
+  opacity: 1;
+}
+
+/* big callouts in the logo's lettering style */
+#callout,
+#swingTag {
+  position: fixed;
+  left: 0;
+  right: 0;
+  text-align: center;
+  pointer-events: none;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  line-height: 0.95;
+  opacity: 0;
+  transform: translateY(8px) scale(0.96);
+  transition: opacity 0.25s, transform 0.25s;
+}
+#callout {
+  top: 23%;
+  font-size: clamp(30px, 9vw, 58px);
+  color: var(--cream);
+  -webkit-text-stroke: 2px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 3px 4px 0 var(--ink);
+  padding: 0 12px;
+}
+#callout .sub {
+  display: block;
+  font-size: 0.5em;
+  color: var(--lime);
+  margin-top: 6px;
+}
+#callout.good {
+  color: var(--lime);
+}
+#callout.good .sub {
+  color: var(--cream);
+}
+#callout.show,
+#swingTag.show {
+  opacity: 1;
+  transform: none;
+}
+#swingTag {
+  top: 38%;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--lime);
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+}
+
+#introCard {
+  position: fixed;
+  left: calc(var(--sal) + 18px);
+  bottom: calc(var(--sab) + 40px);
+  pointer-events: none;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.8);
+}
+.k {
+  font-size: 15px;
+  letter-spacing: 0.22em;
+  color: var(--lime);
+}
+.h {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: clamp(44px, 13vw, 84px);
+  line-height: 0.95;
+  color: var(--cream);
+  -webkit-text-stroke: 2px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 3px 4px 0 var(--ink);
+}
+.s {
+  font-size: 20px;
+  letter-spacing: 0.14em;
+  margin-top: 6px;
+}
+#introCard .t {
+  margin-top: 14px;
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  opacity: 0.7;
+}
+
+/* ---------- overlays ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: calc(var(--sat) + 18px) calc(var(--sar) + 18px) calc(var(--sab) + 24px) calc(var(--sal) + 18px);
+  background: var(--ink);
+  z-index: 10;
+}
+.overlay .bg {
+  position: absolute;
+  inset: 0;
+  background-size: cover;
+  background-position: 82% 50%;
+}
+.overlay .shade {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(4, 23, 12, 0.25) 0%, rgba(4, 23, 12, 0) 35%, rgba(4, 23, 12, 0.2) 60%, rgba(4, 23, 12, 0.9) 100%);
+}
+.overlay > *:not(.bg):not(.shade) {
+  position: relative;
+}
+#title .bg {
+  background-image: url('../assets/art/teeshot.jpg');
+  background-position: 63% 50%;
+}
+#titleLogo {
+  position: absolute !important;
+  top: calc(var(--sat) + 7vh);
+  left: 50%;
+  width: min(84vw, 520px);
+  transform: translateX(-50%);
+  filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.55));
+}
+#titleBottom {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+#titleTag {
+  font-size: 16px;
+  letter-spacing: 0.24em;
+  color: var(--cream);
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.8);
+  text-align: center;
+}
+.cta {
+  pointer-events: auto;
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 30px;
+  color: var(--ink);
+  background: var(--lime);
+  padding: 10px 44px 12px;
+  border-radius: 14px;
+  border: 3px solid var(--ink);
+  box-shadow: 0 6px 0 var(--ink), 0 14px 28px rgba(0, 0, 0, 0.5);
+  transform: skewX(-6deg);
+}
+.cta:active {
+  transform: skewX(-6deg) translateY(4px);
+  box-shadow: 0 2px 0 var(--ink), 0 6px 14px rgba(0, 0, 0, 0.5);
+}
+#titleBest {
+  min-height: 18px;
+  font-size: 15px;
+  letter-spacing: 0.16em;
+  color: var(--lime);
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+#titleFoot {
+  font-size: 12px;
+  letter-spacing: 0.2em;
+  opacity: 0.75;
+}
+/* wide screens: use the full key art, which already carries the logo */
+@media (min-aspect-ratio: 13/10) {
+  #title .bg {
+    background-image: url('../assets/art/title.jpg');
+    background-position: 50% 50%;
+  }
+  #titleLogo {
+    display: none;
+  }
+  #titleBottom {
+    align-items: flex-start;
+    padding-left: 5vw;
+    padding-bottom: 2vh;
+  }
+}
+
+#pick {
+  justify-content: center;
+  gap: 18px;
+  background: radial-gradient(ellipse at 50% 20%, #0f4a28, var(--ink) 75%);
+}
+.panelTitle {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: clamp(26px, 8vw, 44px);
+  color: var(--cream);
+  -webkit-text-stroke: 2px var(--ink);
+  paint-order: stroke fill;
+  text-shadow: 3px 3px 0 var(--ink);
+}
+#pickRow {
+  display: flex;
+  gap: 14px;
+  width: min(100%, 620px);
+}
+.pickCard {
+  flex: 1;
+  border-radius: 18px;
+  overflow: hidden;
+  border: 3px solid var(--ink);
+  box-shadow: 0 0 0 2px var(--line), 0 14px 30px rgba(0, 0, 0, 0.5);
+  background: var(--ink);
+}
+.pickCard:active {
+  box-shadow: 0 0 0 3px var(--lime);
+}
+.pickCard .img {
+  height: min(46vh, 380px);
+  background-size: cover;
+}
+.pickCard .img.a {
+  background-image: url('../assets/art/bunker.jpg');
+  background-position: 22% 40%;
+}
+.pickCard .img.b {
+  background-image: url('../assets/art/teeshot.jpg');
+  background-position: 21% 40%;
+}
+.pickCard .lbl {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 22px;
+  color: var(--ink);
+  background: var(--lime);
+  padding: 8px 0 10px;
+}
+.how {
+  max-width: 560px;
+  font-weight: 500;
+  font-size: 16px;
+  letter-spacing: 0.03em;
+  line-height: 1.35;
+  text-align: center;
+  color: rgba(248, 237, 208, 0.86);
+}
+.how b {
+  display: block;
+  color: var(--lime);
+  letter-spacing: 0.2em;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+#loading .bg {
+  background-image: url('../assets/art/peninsula.jpg');
+  background-position: 60% 50%;
+}
+#loading.h2 .bg {
+  background-image: url('../assets/art/putt.jpg');
+  background-position: 70% 50%;
+}
+#loading.h3 .bg {
+  background-image: url('../assets/art/bunker.jpg');
+  background-position: 30% 50%;
+}
+#loadBox {
+  width: 100%;
+  max-width: 640px;
+}
+#loadBar {
+  margin-top: 16px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(248, 237, 208, 0.2);
+  overflow: hidden;
+}
+#loadBar i {
+  display: block;
+  height: 100%;
+  width: 40%;
+  background: var(--lime);
+  border-radius: 3px;
+  animation: load 1.1s ease-in-out infinite;
+}
+@keyframes load {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(260%);
+  }
+}
+
+#card {
+  justify-content: center;
+}
+#card .bg {
+  background-image: url('../assets/art/putt.jpg');
+  background-position: 70% 50%;
+}
+#card .shade {
+  background: rgba(4, 23, 12, 0.72);
+}
+#cardBox {
+  width: min(100%, 520px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+#cardBox .h {
+  font-size: clamp(34px, 10vw, 60px);
+}
+#cardTable {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--glass);
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  overflow: hidden;
+  font-size: 19px;
+}
+#cardTable th,
+#cardTable td {
+  padding: 9px 6px;
+  border-bottom: 1px solid var(--line);
+}
+#cardTable tr:last-child td,
+#cardTable tr:last-child th {
+  border-bottom: 0;
+}
+#cardTable th {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.16em;
+  color: rgba(248, 237, 208, 0.7);
+  text-align: left;
+  padding-left: 14px;
+}
+#cardTable td {
+  font-family: var(--display);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 22px;
+}
+#cardTable td.tot {
+  color: var(--lime);
+}
+#cardTable td span {
+  display: inline-block;
+  min-width: 34px;
+  height: 34px;
+  line-height: 31px;
+}
+#cardTable td span.under {
+  border: 2px solid var(--lime);
+  border-radius: 50%;
+  color: var(--lime);
+}
+#cardTable td span.over {
+  border: 2px solid rgba(248, 237, 208, 0.6);
+}
+#cardNote {
+  font-size: 16px;
+  letter-spacing: 0.14em;
+  color: var(--lime);
+  min-height: 20px;
+}
+
+#fatal {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: var(--ink);
+  color: var(--cream);
+  padding: 30px;
+  font-size: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+
+/* ---------- landscape: stick on the right, info on the left ---------- */
+@media (orientation: landscape) {
+  #controls {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  #controls #pad {
+    order: 3;
+    justify-self: end;
+  }
+  #controls #rightCol {
+    order: 2;
+    align-items: flex-end;
+    justify-self: end;
+  }
+  #leftCol {
+    flex-direction: row;
+    align-items: flex-end;
+  }
+  #hint {
+    bottom: calc(var(--sab) + 14px);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #pad {
+    height: 188px;
+    width: 120px;
+  }
+  #track {
+    height: 172px;
+  }
+  .pickCard .img {
+    height: 40vh;
+  }
+  .how {
+    font-size: 14px;
+  }
+  #titleLogo {
+    width: min(46vw, 420px);
+    top: calc(var(--sat) + 5vh);
+  }
+}
