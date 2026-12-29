@@ -18,6 +18,9 @@ const LEN = { driver: 1.02, wood: 0.97, iron: 0.85, wedge: 0.82, putter: 0.8 };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
+// mending the ground: when each move lands, its sound, and where around the mark
+const MEND = [[0.62, 'mend', -0.045, 0], [0.88, 'mend', 0.03, 0.04], [1.14, 'mend', 0.03, -0.04], [1.62, 'tamp', 0, 0], [1.86, 'tamp', 0, 0]];
+const PRESS = [[0.62, 'turf', 0, 0.02], [1.02, 'turf', 0.02, -0.02], [1.32, 'tamp', 0, 0]];
 class Game {
   async boot() {
     const bar = $('#load i');
@@ -732,8 +735,8 @@ class Game {
     const dx = s.x - this.me.x, dz = s.z - this.me.z, d = Math.hypot(dx, dz) || 1;
     // step up to it
     this.fixing = { s, t: 0, done: false, yaw: this.me.yaw };
-    this.me.x = s.x - (dx / d) * 0.42;
-    this.me.z = s.z - (dz / d) * 0.42;
+    this.me.x = s.x - (dx / d) * 0.4;
+    this.me.z = s.z - (dz / d) * 0.4;
     this.me.yaw = Math.atan2(dx, dz);
     this.stand();
     this.state = 'fix';
@@ -742,15 +745,47 @@ class Game {
     this.action();
     this.stick.show(false);
   }
+  // two prongs and a grip, held point down
+  holdTool(on) {
+    let g = this.tool;
+    if (!g || g.parent !== this.world.scene) {
+      if (!on) return;
+      g = this.tool = new THREE.Group();
+      const steel = new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: 0.3, metalness: 0.9, envMap: this.world.env, envMapIntensity: 0.6 }), grip = new THREE.MeshStandardMaterial({ color: 0xdfff00, roughness: 0.5 });
+      const add = (geo, m, x, y) => { const e = new THREE.Mesh(geo, m); e.position.set(x, y, 0); e.castShadow = true; g.add(e); };
+      add(new THREE.CylinderGeometry(0.0022, 0.0008, 0.05, 8), steel, -0.007, 0.025);
+      add(new THREE.CylinderGeometry(0.0022, 0.0008, 0.05, 8), steel, 0.007, 0.025);
+      add(new THREE.BoxGeometry(0.021, 0.012, 0.005), steel, 0, 0.055);
+      add(new THREE.CapsuleGeometry(0.0095, 0.045, 4, 10), grip, 0, 0.09);
+      this.world.scene.add(g);
+    }
+    g.visible = on;
+    if (!on) return;
+    this.man.root.updateMatrixWorld(true);
+    const p = this.man.B.middle_01_r.getWorldPosition(this.tv || (this.tv = V())), a = this.me.yaw;
+    g.position.set(p.x + Math.sin(a) * 0.035, p.y - 0.105, p.z + Math.cos(a) * 0.035);
+    g.rotation.set(0.28, a, 0, 'YXZ');
+  }
   fixStep(dt) {
     const f = this.fixing;
     f.t += dt;
-    this.man.kneel(smoothstep(0, 0.45, f.t) * (1 - smoothstep(1.5, 1.95, f.t)), f.t);
-    if (f.t > 0.4 && !f.pat) {
-      f.pat = true;
-      this.sfx.pat();
-    }
-    if (f.t > 0.95 && !f.done) {
+    // a green gets worked in from the edges with a divot tool, then tapped flat. Fairway turf is just pressed back
+    const mark = f.s.k === 'mark', J = mark ? MEND : PRESS, end = J[J.length - 1][0];
+    let dip = 0, ax = 0, az = 0;
+    J.forEach(([t, kind, x, z], i) => {
+      dip = Math.max(dip, 1 - Math.min(1, Math.abs(f.t - t) / 0.11));
+      const w = smoothstep(t - 0.24, t - 0.1, f.t);
+      ax = lerp(ax, x, w);
+      az = lerp(az, z, w);
+      if (f.t >= t && (f.n || 0) === i) {
+        f.n = i + 1;
+        this.sfx.mend(kind);
+      }
+    });
+    const down = smoothstep(0, 0.45, f.t) * (1 - smoothstep(end + 0.3, end + 0.75, f.t));
+    this.man.kneel(down, dip, ax, az);
+    this.holdTool(mark && down > 0.35 && f.t < end + 0.45);
+    if (f.t > end + 0.05 && !f.done) {
       f.done = true;
       const L = this.career.scars, g = this.career.g;
       if (f.s.k === 'mark') L.splice(L.indexOf(f.s), 1);
@@ -762,7 +797,8 @@ class Game {
       this.sfx.voice('fixed');
       this.say(g.fixed === 1 ? 'Good as new. The superintendent slips you $2.' : `Good as new. $2 from the superintendent, ${g.fixed} fixed.`);
     }
-    if (f.t > 2) {
+    if (f.t > end + 0.8) {
+      this.holdTool(false);
       this.me.yaw = f.yaw;
       this.toWalk();
     }
@@ -1332,9 +1368,9 @@ class Game {
       look.set(b.x, b.y - lerp(0.1, 0.78, T), b.z);
       fov = lerp(44, 56, T);
     } else if (st === 'fix') {
-      const a = this.me.yaw + 1.9 * this.man.side, y = c.heightAt(this.me.x, this.me.z);
-      pos.set(this.me.x + Math.sin(a) * 2.9, y + 1.3, this.me.z + Math.cos(a) * 2.9);
-      look.set((this.me.x + this.fixing.s.x) / 2 - Math.sin(this.me.yaw) * 0.25, y + lerp(0.5, 0.15, T), (this.me.z + this.fixing.s.z) / 2 - Math.cos(this.me.yaw) * 0.25);
+      const a = this.me.yaw + (this.fixing.s.k === 'mark' ? 0.8 : 1.1) * -this.man.side, y = c.heightAt(this.me.x, this.me.z), r = lerp(2.1, 2.7, T);
+      pos.set(this.me.x + Math.sin(a) * r, y + 1.05, this.me.z + Math.cos(a) * r);
+      look.set((this.me.x + this.fixing.s.x) / 2, y + lerp(0.34, 0.2, T), (this.me.z + this.fixing.s.z) / 2);
       k = kl = 4;
     } else if (st === 'walk' || st === 'drive') {
       this.orbitT += dt;

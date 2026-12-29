@@ -15,7 +15,7 @@ def sprite(items, name, rate):  # starts with a click at 0.1 s so the game can m
 sfx = []
 for n in sorted(I):
     if n.startswith(('amb', 'voice')) or n in ('theme', 'win', 'motor', 'driver_c', 'land_b'): continue
-    hit = n.split('_')[0] in ('driver', 'iron', 'wedge', 'putt', 'land', 'clack', 'stepgrass', 'steppath', 'blast', 'splash', 'tree', 'cup'); x = trim(clip(n), thr=.85 if hit else .05, lead=.007 if hit else .004, tail=.012 if n != 'splash_a' and n != 'blast_b' else .001); sfx.append((n, x*.9/np.abs(x).max())); e = env(x, 12); pk = np.argmax(e)/sr; print(f'{n:13s} {len(x)/sr:.2f}s peak at {pk:.3f}s')
+    hit = n.split('_')[0] in ('driver', 'iron', 'wedge', 'putt', 'land', 'clack', 'stepgrass', 'steppath', 'blast', 'splash', 'tree', 'cup', 'mend', 'tamp', 'turf'); x = trim(clip(n), thr=.85 if hit else .05, lead=.007 if hit else .004, tail=.012 if n != 'splash_a' and n != 'blast_b' else .001); sfx.append((n, x*.9/np.abs(x).max())); e = env(x, 12); pk = np.argmax(e)/sr; print(f'{n:13s} {len(x)/sr:.2f}s peak at {pk:.3f}s')
 w = trim(clip('win'), thr=.02, tail=.004); sfx.append(('win', w*.85/np.abs(w).max())); M = dict(sfx=sprite(sfx, 'sfx', '112k'))
 LINES = [['hello_mulligan', 'hello_coyote', 'hello_harbor', 'hello_quarry', 'hello_lagoon', 'hello_moon', 'skins', 'open', 'range', 'noclub', 'marshal', 'carts', 'fixed'], ['ace', 'eagle', 'birdie', 'par', 'bogey', 'double', 'record', 'champ', 'pickup', 'lip', 'divot'], ['main', 'flag', 'dance', 'good', 'play', 'wood', 'timber', 'path', 'sand', 'long', 'rough', 'ob', 'wet', 'going', 'houston']]; vo = []
 for k, names in enumerate(LINES, 1):

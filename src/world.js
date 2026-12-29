@@ -962,7 +962,7 @@ export class World {
       const al = (r, n) => 255 * Math.max(0, Math.min(1, (1.02 - r + (n - 0.5) * 0.22) * 6));
       this.scarTex = {
         divot: mk((r, n) => [70 + n * 30, 56 + n * 24, 36 + n * 16, al(r, n)]),
-        ok: mk((r, n) => (n > 0.45 ? [168 + n * 30, 152 + n * 26, 108 + n * 20, al(r, n) * 0.8] : [66, 96, 38, al(r, n) * 0.6])),
+        ok: mk((r, n) => (r > 0.78 ? [64 + n * 20, 62 + n * 22, 34 + n * 10, al(r, n) * 0.75] : [62 + n * 26, 88 + n * 30, 34 + n * 14, al(r, n) * 0.55])), // turf back in its hole, only the seam showing
         mark: mk((r, n) => { const d = r < 0.5 ? 1 : 0.55; return [60 * d + n * 22, 74 * d + n * 22, 34 * d + n * 12, al(r, n) * (r < 0.5 ? 0.95 : 0.6)]; }),
       };
       this.scarG = new THREE.Group();

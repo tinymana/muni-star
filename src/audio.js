@@ -217,8 +217,9 @@ export class Sfx {
   clubs() {
     this.play('clubs', 0.5) || this.bump(0.25);
   }
-  pat() {
-    this.play('pat', 0.6) || this.noise(0.2, { f0: 700, gain: 0.1 });
+  // fixing the ground: 'mend' is a divot tool going into the green, 'tamp' taps it flat, 'turf' is sod pressed back down
+  mend(kind) {
+    this.play(kind, kind === 'mend' ? 0.5 : 0.6, { rate: 0.94 + Math.random() * 0.12 }) || this.tone(150, 0.08, { gain: 0.2, f1: 70 });
   }
   cash() {
     this.play('cash', 0.5) || this.tone(1175, 0.2, { type: 'triangle', gain: 0.1 });
