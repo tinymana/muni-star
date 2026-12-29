@@ -1,6 +1,6 @@
 // The world: atmosphere, terrain, forest, water, grass, props and the final image.
 import * as THREE from 'three';
-import { clamp, lerp, makeRng, fetchBin } from './util.js';
+import { clamp, lerp, makeRng, fetchBin, loadImage, LITE } from './util.js';
 import { BALL_R, CUP_R } from './physics.js';
 import { sunView, sunShade } from './human.js';
 
@@ -64,10 +64,19 @@ THREE.ShaderChunk.fog_fragment = `#ifdef USE_FOG
   gl_FragColor.rgb = mix(gl_FragColor.rgb, hazeColor(vFogW, fogColor.xy * 2.0 - 1.0) * 0.86, fa);
 #endif`;
 
-export const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent);
-const loader = new THREE.TextureLoader();
+export const isIOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+function half(im) {
+  const c = document.createElement('canvas');
+  c.width = im.naturalWidth >> 1;
+  c.height = im.naturalHeight >> 1;
+  const g = c.getContext('2d');
+  if (!g) return im;
+  g.drawImage(im, 0, 0, c.width, c.height);
+  return c;
+}
 const T = async (url, { srgb = false, repeat = false, flip = true, aniso = 8, mips = true } = {}) => {
-  const t = await loader.loadAsync(url);
+  const im = await loadImage(url), t = new THREE.Texture(LITE && im.naturalWidth > 1024 ? half(im) : im);
+  t.needsUpdate = true;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.flipY = flip;
@@ -137,7 +146,7 @@ class Post {
   size(w, h) {
     const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
     [this.main, this.a, this.b, this.c, this.d].forEach((t) => t && t.dispose());
-    this.main = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: 4 });
+    this.main = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: LITE ? 2 : 4 });
     const a = Math.max(1, w >> 2), b = Math.max(1, h >> 2), e = Math.max(1, w >> 4), f = Math.max(1, h >> 4);
     this.a = new THREE.WebGLRenderTarget(a, b, o);
     this.b = new THREE.WebGLRenderTarget(a, b, o);
@@ -179,7 +188,7 @@ class Post {
 
 // ---------- world ----------
 const SPECIES = ['oak0', 'oak1', 'euc0', 'euc1', 'palm0', 'palm1'];
-const VIEWS = 8, NEAR = isIOS ? 66 : 78;
+const VIEWS = 8, NEAR = LITE ? 54 : isIOS ? 66 : 78;
 
 export class World {
   constructor(renderer) {
@@ -491,7 +500,7 @@ export class World {
 
   // Tree shadows for the whole property, cast once along the sun
   bakeShade() {
-    const c = this.course, W = c.x1 - c.x0, L = c.z1 - c.z0, max = Math.min(this.r.capabilities.maxTextureSize, isIOS ? 3072 : 4096), k = max / Math.max(W, L);
+    const c = this.course, W = c.x1 - c.x0, L = c.z1 - c.z0, max = Math.min(this.r.capabilities.maxTextureSize, LITE ? 2048 : isIOS ? 3072 : 4096), k = max / Math.max(W, L);
     const rt = (this.shade = new THREE.WebGLRenderTarget(Math.round(W * k), Math.round(L * k), { format: THREE.RedFormat, depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }));
     const s = new THREE.Scene(), cam = new THREE.OrthographicCamera(0, 1, 0, 1, -1, 1);
     const m = new THREE.ShaderMaterial({

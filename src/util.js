@@ -94,17 +94,61 @@ export function toPar(n) {
   return n > 0 ? `+${n}` : `${n}`;
 }
 
-// Some hosts will not hand out raw binary files, so fall back to a base64 text copy beside it.
-export async function fetchBin(url) {
-  try {
-    const r = await fetch(url);
-    if (r.ok && !/html/.test(r.headers.get('content-type') || '')) return await r.arrayBuffer();
-  } catch (e) {
-    /* try the text copy */
-  }
-  const r = await fetch(url + '.txt');
-  if (!r.ok) throw new Error(`Could not load ${url}`);
-  const t = atob((await r.text()).trim()), b = new Uint8Array(t.length);
-  for (let i = 0; i < t.length; i++) b[i] = t.charCodeAt(i);
-  return b.buffer;
+// ---------- starting up on phones that are short on memory or signal ----------
+const store = {
+  get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); return true; } catch (e) { return false; } },
+};
+export const LITE = store.get('muni.lite') === '1'; // smaller pictures, after a start that failed
+// Reload once or twice in the lighter mode. False when that has been tried already.
+export function reloadLite() {
+  const n = +(store.get('muni.tries') || 0);
+  if (n >= 2 || !store.set('muni.tries', n + 1) || !store.set('muni.lite', '1')) return false;
+  setTimeout(() => location.reload(), 500);
+  return true;
 }
+export const started = () => store.set('muni.tries', 0);
+
+export const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+export class LoadError extends Error {}
+const again = async (url, once) => {
+  for (let i = 0; ; i++) {
+    try {
+      return await once(i);
+    } catch (e) {
+      if (i >= 3) throw new LoadError(`${url.split('/').slice(-2).join('/')}: ${e.message || e}`);
+      await wait(300 * 3 ** i);
+    }
+  }
+};
+
+export const fetchJson = (url) => again(url, async (i) => {
+  const r = await fetch(url, i ? { cache: 'reload' } : undefined);
+  if (!r.ok) throw new Error(`status ${r.status}`);
+  return r.json();
+});
+
+// Image.decode() can reject for no good reason on iPhones, so wait for onload instead and try again when it fails.
+export const loadImage = (url) => again(url, (i) => new Promise((ok, no) => {
+  const im = new Image(), t = setTimeout(() => no(new Error('timed out')), 45000);
+  im.onload = () => { clearTimeout(t); im.naturalWidth ? ok(im) : no(new Error('empty picture')); };
+  im.onerror = () => { clearTimeout(t); no(new Error('picture did not load')); };
+  im.src = i ? `${url}?r=${i}` : url;
+}));
+
+// Some hosts will not hand out raw binary files, so fall back to a base64 text copy beside it.
+export const fetchBin = (url) => again(url, async (i) => {
+  let why = '';
+  try {
+    const r = await fetch(url, i ? { cache: 'reload' } : undefined);
+    if (r.ok && !/html/.test(r.headers.get('content-type') || '')) return await r.arrayBuffer();
+    why = `status ${r.status}`;
+  } catch (e) {
+    why = e.message;
+  }
+  const r = await fetch(url + '.txt').catch(() => null);
+  if (!r || !r.ok) throw new Error(why);
+  const t = atob((await r.text()).trim()), b = new Uint8Array(t.length);
+  for (let k = 0; k < t.length; k++) b[k] = t.charCodeAt(k);
+  return b.buffer;
+});

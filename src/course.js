@@ -1,5 +1,5 @@
 // Loads a baked course and answers every question the game asks about the ground.
-import { clamp, lerp, fetchBin } from './util.js';
+import { clamp, lerp, fetchBin, fetchJson, loadImage, LoadError, wait } from './util.js';
 
 export const S = { ROUGH: 0, FAIRWAY: 1, FRINGE: 2, GREEN: 3, SAND: 4, WATER: 5, TEE: 6, OB: 7, PATH: 8 };
 export const SURFACE_NAMES = ['Rough', 'Fairway', 'Fringe', 'Green', 'Bunker', 'Water', 'Tee box', 'Out of bounds', 'Cart path'];
@@ -15,17 +15,27 @@ export const COURSES = [
 export const courseInfo = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
 async function pixels(url) {
-  const im = new Image();
-  im.src = url;
-  await im.decode();
+  const im = await loadImage(url);
+  for (let i = 0; i < 3; i++) {
+    const d = readPixels(im);
+    if (d) return d;
+    await wait(400);
+  }
+  throw new LoadError(`${url.split('/').pop()}: not enough memory to read the map`);
+}
+function readPixels(im) {
   const c = document.createElement('canvas');
   c.width = im.naturalWidth;
   c.height = im.naturalHeight;
   const g = c.getContext('2d', { willReadFrequently: true, colorSpace: 'srgb' });
+  if (!g) return null;
   g.drawImage(im, 0, 0);
   const d = g.getImageData(0, 0, c.width, c.height).data;
+  // an exhausted canvas comes back blank instead of failing
+  let sum = 0;
+  for (let i = 3; i < d.length; i += 40004) sum += d[i];
   c.width = c.height = 1;
-  return d;
+  return sum ? d : null;
 }
 
 const TREE = {
@@ -37,7 +47,7 @@ const TREE = {
 export async function loadCourse(id) {
   const base = `assets/courses/${id}/`;
   const [data, hb, p0, p1, p2] = await Promise.all([
-    fetch(base + 'course.json').then((r) => r.json()),
+    fetchJson(base + 'course.json'),
     fetchBin(base + 'height.bin'),
     pixels(base + 'surf0.png'),
     pixels(base + 'surf1.png'),

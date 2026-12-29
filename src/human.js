@@ -2,7 +2,7 @@
 // Model space: +X = toward the target, +Y = up, +Z = toward the ball. Right-handed golfer.
 
 import * as THREE from 'three';
-import { clamp, lerp, smoothstep, fetchBin } from './util.js';
+import { clamp, lerp, smoothstep, fetchBin, loadImage } from './util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const Q = () => new THREE.Quaternion();
@@ -10,15 +10,17 @@ const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 const D = Math.PI / 180;
 
 const cache = {};
-const texLoader = new THREE.TextureLoader();
 function tex(url, srgb = false) {
   if (!cache[url]) {
-    cache[url] = texLoader.loadAsync(url).then((t) => {
+    cache[url] = loadImage(url).then((im) => {
+      const t = new THREE.Texture(im);
+      t.needsUpdate = true;
       t.flipY = true;
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       t.anisotropy = 4;
       return t;
     });
+    cache[url].catch(() => delete cache[url]);
   }
   return cache[url];
 }
@@ -26,7 +28,7 @@ function tex(url, srgb = false) {
 export async function loadBody(sex, base = 'assets/golfer/') {
   const key = 'body-' + sex;
   if (cache[key]) return cache[key];
-  return (cache[key] = (async () => {
+  cache[key] = (async () => {
     const names = ['polo', 'pants', 'shorts'];
     const [buf, h0, h1, b0, hair, eye, ...nm] = await Promise.all([
       fetchBin(`${base}${sex}.bin`),
@@ -68,7 +70,9 @@ export async function loadBody(sex, base = 'assets/golfer/') {
     const normals = {};
     names.forEach((n, i) => (normals[n] = nm[i]));
     return { sex, bones, parts, morphs: head.morphs, waist: head.waist, tex: { h0, h1, b0, hair, eye, normals } };
-  })());
+  })();
+  cache[key].catch(() => delete cache[key]);
+  return cache[key];
 }
 
 function buildGeometry(part, morphNames, shape) {

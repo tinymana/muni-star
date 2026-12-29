@@ -8,7 +8,7 @@ import { Cart } from './cart.js';
 import { Career, LOCALS, localScore } from './career.js';
 import { $, h, Pad, Stick, Watch, Menus } from './ui.js';
 import { Sfx, LINES } from './audio.js';
-import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName } from './util.js';
+import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName, LITE, LoadError, reloadLite, started, wait } from './util.js';
 
 const MPH = 0.44704, PUTT_MAX = 18.3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -20,7 +20,7 @@ const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 class Game {
   async boot() {
     const bar = $('#load i');
-    const r = (this.r = new THREE.WebGLRenderer({ canvas: $('#c'), powerPreference: 'high-performance', antialias: false }));
+    const r = (this.r = await renderer());
     r.toneMapping = THREE.NoToneMapping;
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.PCFShadowMap;
@@ -36,13 +36,16 @@ class Game {
     this.menus = new Menus(this);
     this.held = null;
     this.state = 'title';
-    this.scale = Math.min(devicePixelRatio || 1, isIOS ? 1.7 : 1.75);
+    this.scale = Math.min(devicePixelRatio || 1, LITE ? 1.25 : isIOS ? 1.7 : 1.75);
     this.ms = 16;
     this.bind();
     await this.level(this.career.d.course);
+    if (r.getContext().isContextLost()) throw new Error('3D graphics stopped');
     this.menus.title();
     this.loading(false);
     r.setAnimationLoop(() => this.tick());
+    this.live = true;
+    setTimeout(started, 20000); // it has settled, so a later crash gets its own retries
   }
 
   loading(k, text) {
@@ -118,7 +121,7 @@ class Game {
         await this.level(id);
       } catch (e) {
         console.error(e);
-        location.reload();
+        if (!reloadLite()) failed(e);
         return;
       }
       this.loading(false);
@@ -248,7 +251,8 @@ class Game {
     });
     this.r.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
-      setTimeout(() => location.reload(), 600);
+      this.r.setAnimationLoop(null);
+      if (this.live && !reloadLite()) failed(new Error('3D graphics stopped'));
     });
     const c = this.r.domElement;
     const ptr = new Map();
@@ -1384,10 +1388,48 @@ class Game {
   }
 }
 
+// A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
+async function renderer() {
+  const opts = [{ powerPreference: 'high-performance' }, {}, { powerPreference: 'low-power' }, {}];
+  let err;
+  for (let i = LITE ? 1 : 0; i < opts.length; i++) {
+    let c = $('#c');
+    if (err) {
+      const n = c.cloneNode(false); // a canvas that failed once stays broken
+      c.replaceWith(n);
+      c = n;
+      await wait(400 * i);
+    }
+    try {
+      return new THREE.WebGLRenderer({ canvas: c, antialias: false, ...opts[i] });
+    } catch (e) {
+      err = e;
+    }
+  }
+  err.no3d = true;
+  throw err;
+}
+
+function failed(e) {
+  const gl = game.r && game.r.getContext(), no3d = e.no3d || (gl && gl.isContextLost()) || /3D graphics/.test(e.message);
+  const why = no3d
+    ? 'Your browser would not give the game 3D graphics. That usually means another 3D game is open in a different tab, or one crashed. Close those tabs, quit the browser completely, then open this again.'
+    : e instanceof LoadError
+      ? 'A file did not download. Check your signal and try again.'
+      : 'Something broke while the course was loading.';
+  const l = $('#load');
+  l.classList.remove('gone');
+  l.replaceChildren(
+    h('h2', {}, 'MUNI STAR could not start'),
+    h('p', { style: 'padding:0 30px;text-align:center;max-width:560px;line-height:1.35' }, why),
+    h('button', { class: 'btn go', style: 'width:auto;padding:14px 34px;margin-top:18px', onclick: () => { started(); location.reload(); } }, 'Try again'),
+    h('p', { style: 'padding:16px 30px 0;text-align:center;max-width:560px;font-size:13px;opacity:.6;overflow-wrap:anywhere' }, `Details: ${String(e.message || e).slice(0, 220)}`),
+  );
+}
+
 const game = new Game();
 window.game = game;
 game.boot().catch((e) => {
   console.error(e);
-  const l = $('#load');
-  if (l) l.replaceChildren(h('h2', {}, 'MUNI STAR could not start'), h('p', { style: 'padding:0 30px;text-align:center' }, 'It needs an up-to-date Safari or Chrome with 3D graphics turned on. Close other tabs and reload.'));
+  if (!reloadLite()) failed(e);
 });
