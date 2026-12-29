@@ -355,6 +355,7 @@ class Game {
     this.world.windMph = this.wind.mph;
     this.world.flagYaw = Math.PI / 2 - this.wind.a;
     this.round = d.r;
+    d.r.stake = d.r.stake || 20;
     this.hud(true);
     const { strokes, ball } = d;
     this.beginHole(d.r.i, !ball || !strokes);
@@ -978,7 +979,7 @@ class Game {
     if (!C.g.best || tot < C.g.best) C.g.best = tot;
     const info = courseInfo(this.course.id), opened = C.unlock(info.id, tot - par);
     opened.forEach((c) => lines.push(`New course open: ${c.name}.`));
-    let text = `${toPar(tot - par)} at ${info.name}.`, head = `You shot ${tot}`;
+    let text = `${tot === par ? 'Even par' : toPar(tot - par)} at ${info.name}.`, head = `You shot ${tot}`;
     if (r.mode === 'skins') text = `${r.skins} skin${r.skins === 1 ? '' : 's'}. You ${r.net >= 0 ? 'won' : 'lost'} $${Math.abs(r.net)}.`;
     if (r.mode === 'open') {
       r.opp = LOCALS.map((p) => ({ name: p.name, scores: pars.map((x) => localScore(x, p.skill + 0.12 - this.tough())) }));
