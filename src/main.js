@@ -333,6 +333,10 @@ class Game {
     this.puttRange = PUTT_RANGES.find((r) => r >= this.distPin * 1.45) || PUTT_RANGES[PUTT_RANGES.length - 1];
     this.golfer.setClub(this.club);
     this.hud.pad.label = putt ? 'PUTT' : 'PULL';
+    if (putt && !this.puttHinted && this.state !== 'loading') {
+      this.puttHinted = true;
+      this.hud.hint('AIM UNTIL THE DOTTED LINE FINDS THE HOLE', 6500);
+    }
     this.hud.pad.render();
     this.predDirty = true;
     this.refreshHud();
@@ -473,6 +477,7 @@ class Game {
     this.sw.through = 0;
     this.sw.F = putt ? clamp(this.sw.top, 0.1, 1.1) : clamp(power * 1.15, 0.22, 1);
     this.sfx.impact(club.head, Math.min(power, 1));
+    this.kick = putt ? 0 : 0.5 + 0.5 * Math.min(power, 1);
     this.world.trailReset();
     this.world.setGuide([], 0);
     this.world.setMarker(null);
@@ -628,6 +633,19 @@ class Game {
     const up = putt ? (this.portrait ? 2.5 : 1.7) : this.portrait ? 3.1 : 2.1;
     const side = putt ? 0.0 : this.portrait ? 0.25 : 0.95;
     pos.set(this.ball.x - dx * back + rx * side, by + up, this.ball.z - dz * back + rz * side);
+    const near = hole.treesNear(pos.x, pos.z);
+    for (let i = 0; i < near.length; i++) {
+      const t = near[i];
+      const ox = pos.x - t.x;
+      const oz = pos.z - t.z;
+      const d = Math.hypot(ox, oz);
+      if (d < 2.2) {
+        // slide sideways, away from the trunk
+        const s = ox * rx + oz * rz >= 0 ? 1 : -1;
+        pos.x += rx * s * (2.2 - d);
+        pos.z += rz * s * (2.2 - d);
+      }
+    }
     const gy = hole.heightAt(pos.x, pos.z);
     if (pos.y < gy + 0.9) pos.y = gy + 0.9;
     if (putt) {
@@ -729,6 +747,11 @@ class Game {
       this.camLook.lerp(look, kl);
     }
     cam.lookAt(this.camLook);
+    if (this.kick > 0.001) {
+      this.kick *= Math.exp(-7 * dt);
+      cam.fov = (this.portrait ? 60 : 44) - this.kick * 2.4;
+      cam.updateProjectionMatrix();
+    }
   }
 
   // ---------- main loop ----------

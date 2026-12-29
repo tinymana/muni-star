@@ -1232,6 +1232,11 @@ tcol *= 1.0 - 0.45 * lip;
 float inSand = smoothstep(aa, -aa, dS);
 tcol = mix(tcol, sand * (0.78 + 0.22 * smoothstep(0.0, -1.6, dS)), inSand);
 tcol = mix(tcol, vec3(0.1, 0.085, 0.05), smoothstep(1.6, -0.6, dWt) * 0.85);
+// blade-scale grain close to the camera
+float nearK = 1.0 - smoothstep(2.0, 38.0, length(vViewPosition));
+float nB = texture2D(uNoise, vWPos.xz * 7.3).r;
+float nB2 = texture2D(uNoise, vWPos.xz * vec2(19.0, 5.0)).g;
+tcol *= 1.0 + ((nB - 0.5) * 0.34 + (nB2 - 0.5) * 0.2) * nearK * (1.0 - inSand * 0.6);
 diffuseColor.rgb = tcol;
 float tShade = texture2D(uShade, suv).r;
 tShade = smoothstep(0.18, 0.82, tShade + (nF - 0.5) * 0.5 * (1.0 - tShade) + (nD - 0.5) * 0.25 * (1.0 - tShade));
