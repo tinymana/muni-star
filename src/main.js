@@ -155,6 +155,9 @@ class Game {
       this.world.scene.add(this.man.root);
     }
     this.man.bubble(!!this.moon);
+    this.clubMesh.scale.z = this.man.side;
+    this.lefty = this.career.thumb === 'left';
+    document.body.classList.toggle('lefty', this.lefty);
     if (this.club) this.gripClub(this.club);
   }
 
@@ -164,6 +167,37 @@ class Game {
     this.pvT = setTimeout(() => this.setGolfer({ ...look }), 60);
     this.state = 'create';
     this.pose = 'idle';
+  }
+
+  // a practice swing, so you can see which way they stand
+  demo() {
+    clearTimeout(this.demoW);
+    this.demoW = setTimeout(() => {
+      if (!['create', 'menu'].includes(this.state) || this.pose !== 'idle') return;
+      this.gripClub(CLUBS[0]);
+      this.man.fade(0.3);
+      this.clubMesh.visible = false;
+      this.demoT = 0.001;
+      this.demoHit = false;
+    }, 140);
+  }
+  demoStep(dt) {
+    const m = this.man, t = (this.demoT += dt);
+    if (this.pose !== 'idle' || !['create', 'menu'].includes(this.state) || t > 4) {
+      this.demoT = 0;
+      this.clubMesh.visible = false;
+      m.fade(0.35);
+      return m.idle(this.t);
+    }
+    if (t < 1.7) m.swing('back', smoothstep(0.6, 1.6, t));
+    else if (t < 2.0) m.swing('down', Math.pow((t - 1.7) / 0.3, 1.25));
+    else {
+      if (!this.demoHit) this.sfx.whoosh(1);
+      this.demoHit = true;
+      m.swing('thru', easeOutCubic(clamp((t - 2) / 0.9, 0, 1)), 1);
+    }
+    this.clubMesh.visible = t > 0.3;
+    this.placeClub();
   }
 
   lobby() {
@@ -259,7 +293,7 @@ class Game {
     c.addEventListener('pointerdown', (e) => {
       this.sfx.unlock();
       const roam = this.state === 'walk' || this.state === 'drive';
-      if (roam && this.stick.id === null && e.clientX < innerWidth * 0.55 && e.clientY > innerHeight * 0.45) {
+      if (roam && this.stick.id === null && (this.lefty ? innerWidth - e.clientX : e.clientX) < innerWidth * 0.55 && e.clientY > innerHeight * 0.45) {
         this.stick.down(e);
         ptr.set(e.pointerId, 'stick');
       } else ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
@@ -641,7 +675,7 @@ class Game {
       return;
     }
     g.visible = true;
-    const r = this.man.root, a = r.rotation.y, d = V(Math.sin(a) * 0.8 - Math.cos(a) * 0.32, -0.5, Math.cos(a) * 0.8 + Math.sin(a) * 0.32).normalize(), up = d.clone().negate(), x = V().crossVectors(V(0, 1, 0), d).normalize(), z = V().crossVectors(x, up);
+    const r = this.man.root, a = r.rotation.y, L = this.man.side, d = V(Math.sin(a) * 0.8 - Math.cos(a) * 0.32 * L, -0.5, Math.cos(a) * 0.8 + Math.sin(a) * 0.32 * L).normalize(), up = d.clone().negate(), x = V().crossVectors(V(0, 1, 0), d).normalize().multiplyScalar(L), z = V().crossVectors(x, up);
     r.updateMatrixWorld(true);
     this.man.B.middle_01_r.getWorldPosition(g.position);
     g.position.addScaledVector(d, -0.2);
@@ -649,9 +683,9 @@ class Game {
     g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, z));
   }
 
-  // club propped in the right hand while you check the watch over the ball
+  // club propped in the trail hand while you check the watch over the ball
   lean() {
-    const g = this.clubMesh, r = this.man.root, a = r.rotation.y, d = V(Math.sin(a) * 0.42 - Math.cos(a) * 0.1, -0.9, Math.cos(a) * 0.42 + Math.sin(a) * 0.1).normalize(), up = d.clone().negate(), x = V().crossVectors(V(0, 1, 0), d).normalize();
+    const g = this.clubMesh, r = this.man.root, a = r.rotation.y, L = this.man.side, d = V(Math.sin(a) * 0.42 - Math.cos(a) * 0.1 * L, -0.9, Math.cos(a) * 0.42 + Math.sin(a) * 0.1 * L).normalize(), up = d.clone().negate(), x = V().crossVectors(V(0, 1, 0), d).normalize().multiplyScalar(L);
     r.updateMatrixWorld(true);
     this.man.B.middle_01_r.getWorldPosition(g.position);
     g.position.addScaledVector(d, -0.1);
@@ -742,7 +776,7 @@ class Game {
   }
 
   placeAddress() {
-    const m = this.man, a = Math.PI / 2 - this.aim, s = m.root.scale.x, bx = m.ball.x * s, bz = m.ball.z * s, C = Math.cos(a), Sn = Math.sin(a);
+    const m = this.man, a = (Math.PI / 2) * m.side - this.aim, s = m.root.scale.x, bx = m.ball.x * s * m.side, bz = m.ball.z * s, C = Math.cos(a), Sn = Math.sin(a);
     const x = this.ball.x - (bx * C + bz * Sn), z = this.ball.z - (-bx * Sn + bz * C);
     this.me = { x, z, yaw: a };
     const y0 = this.course.heightAt(x, z), yb = this.course.heightAt(this.ball.x, this.ball.z);
@@ -754,9 +788,9 @@ class Game {
     const m = this.man, g = this.clubMesh;
     if (!g.visible) return;
     m.root.updateMatrixWorld(true);
-    const up = m.clubDir.clone().negate(), fx = m.clubFace.clone(), z = V().crossVectors(fx, up);
+    const L = V(m.side, 1, 1), up = m.clubDir.clone().negate().multiply(L), fx = m.clubFace.clone().multiply(L), z = V().crossVectors(fx, up);
     g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, up, z)).premultiply(m.root.quaternion);
-    g.position.copy(m.hands).applyMatrix4(m.root.matrixWorld);
+    g.position.copy(m.hands).multiply(L).applyMatrix4(m.root.matrixWorld);
   }
 
   mods() {
@@ -1192,9 +1226,10 @@ class Game {
       this.carry();
     } else if (this.pose === 'fix') this.fixStep(dt);
     else if (this.pose === 'drive') {
-      m.drive(this.cart.steer);
+      m.drive(this.cart.steer * m.side);
       this.clubMesh.visible = false;
     }
+    else if (this.demoT > 0) this.demoStep(dt);
     else m.idle(this.t);
 
     if (st === 'walk') this.walkStep(dt);
@@ -1274,7 +1309,7 @@ class Game {
       look.set(b.x, b.y - lerp(0.1, 0.78, T), b.z);
       fov = lerp(44, 56, T);
     } else if (st === 'fix') {
-      const a = this.me.yaw + 1.9, y = c.heightAt(this.me.x, this.me.z);
+      const a = this.me.yaw + 1.9 * this.man.side, y = c.heightAt(this.me.x, this.me.z);
       pos.set(this.me.x + Math.sin(a) * 2.9, y + 1.3, this.me.z + Math.cos(a) * 2.9);
       look.set((this.me.x + this.fixing.s.x) / 2 - Math.sin(this.me.yaw) * 0.25, y + lerp(0.5, 0.15, T), (this.me.z + this.fixing.s.z) / 2 - Math.cos(this.me.yaw) * 0.25);
       k = kl = 4;
@@ -1286,7 +1321,7 @@ class Game {
       const yaw = st === 'walk' ? this.me.yaw : this.cart.yaw + (this.cart.v < -0.5 ? 0 : 0), px = st === 'walk' ? this.me : this.cart;
       if (mv) this.camYaw += wrap(yaw - this.camYaw) * (1 - Math.exp(-(st === 'walk' ? 1.7 : 3.4) * dt));
       this.peek = damp(this.peek || 0, this.upT > 0 && !mv && st === 'walk' ? 0.62 : 0, 5, dt);
-      const a = this.camYaw + this.orbit - this.peek, y = c.heightAt(px.x, px.z), r = st === 'walk' ? 3.7 - this.peek * 1.1 : 5.4 + Math.abs(this.cart.v) * 0.07, up = (st === 'walk' ? 1.75 : 2.35) + this.tilt * 2.4;
+      const a = this.camYaw + this.orbit - this.peek * this.man.side, y = c.heightAt(px.x, px.z), r = st === 'walk' ? 3.7 - this.peek * 1.1 : 5.4 + Math.abs(this.cart.v) * 0.07, up = (st === 'walk' ? 1.75 : 2.35) + this.tilt * 2.4;
       pos.set(px.x - Math.sin(a) * r + (st === 'walk' ? -Math.cos(a) * 0.35 : 0), y + up, pos.z);
       pos.z = px.z - Math.cos(a) * r + (st === 'walk' ? Math.sin(a) * 0.35 : 0);
       look.set(px.x + Math.sin(a) * 6, y + (st === 'walk' ? 1.05 : 1.0) - this.tilt * 2.6 - T * 0.35, px.z + Math.cos(a) * 6);
@@ -1295,7 +1330,7 @@ class Game {
       kl = 11;
     } else if (this.ball) {
       const [dx, dz] = dir(this.aim), rx = -dz, rz = dx, b = st === 'fly' || st === 'done' || st === 'holed' ? this.prev : this.ball, y = c.heightAt(b.x, b.z), putt = this.club.head === 'putter';
-      const back = putt ? lerp(3.1, 3.7, T) : lerp(4.6, 5.3, T), up = putt ? 1.15 : lerp(1.5, 1.7, T), sd = putt ? lerp(0.1, -0.12, T) : lerp(0.1, -0.38, T);
+      const back = putt ? lerp(3.1, 3.7, T) : lerp(4.6, 5.3, T), up = putt ? 1.15 : lerp(1.5, 1.7, T), L = this.man.side, sd = L * (putt ? lerp(0.1, -0.12, T) : lerp(0.1, -0.38, T));
       pos.set(b.x - dx * back + rx * sd, y + up, b.z - dz * back + rz * sd);
       const far = putt ? Math.max(this.toPin, 3) : 60;
       look.set(b.x + dx * far, putt ? lerp(y, c.pin.y, 0.8) + lerp(-0.12, -0.5, T) * (far / 4) : y + lerp(0.5, -5.2, T), b.z + dz * far);
@@ -1305,7 +1340,7 @@ class Game {
         if (f.near) {
           if (f.putt) {
             const q = clamp(Math.hypot(s.x - b.x, s.z - b.z) / Math.max(this.toPin, 1), 0, 1.2) * 0.55;
-            pos.lerp(V(s.x - dx * 2.2 + rx * 0.5, y + 0.95, s.z - dz * 2.2 + rz * 0.5), q);
+            pos.lerp(V(s.x - dx * 2.2 + rx * 0.5 * L, y + 0.95, s.z - dz * 2.2 + rz * 0.5 * L), q);
             look.set(lerp(s.x, c.pin.x, 0.35), lerp(s.y, c.pin.y, 0.35), lerp(s.z, c.pin.z, 0.35));
             k = 2.4;
           } else {

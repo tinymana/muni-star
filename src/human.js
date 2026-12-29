@@ -250,7 +250,7 @@ export const HAIRCOL = ['#15100d', '#2b1a10', '#4a2d18', '#7a4d26', '#b98d4f', '
 export const EYES = ['#4a2c17', '#7a5a2c', '#4f7a4a', '#4b79a8', '#6f7f88'];
 export const FABRIC = ['#f4efe2', '#17181b', '#1d4634', '#dd5a45', '#25365c', '#9cc3dd', '#e6c243', '#7b2338', '#6b7c4f', '#d9a6b4', '#c7b28d', '#5a5f66'];
 export const DEFAULT_LOOK = {
-  sex: 'male', build: 0, face: 0, age: 0, skin: SKINS[2], hair: 'short', hairColor: HAIRCOL[1], eyes: EYES[0], beard: 0,
+  sex: 'male', hand: 'right', build: 0, face: 0, age: 0, skin: SKINS[2], hair: 'short', hairColor: HAIRCOL[1], eyes: EYES[0], beard: 0,
   hat: 'cap', hatColor: FABRIC[0], shirt: FABRIC[2], shirt2: FABRIC[0], pattern: 'solid', bottom: 'pants', bottomColor: FABRIC[10], shoes: FABRIC[0], height: 1,
 };
 
@@ -486,6 +486,9 @@ export class Human {
       }
     }
     this.root.scale.setScalar(L.height || 1);
+    // everything is posed right-handed; a lefty is the same golfer in a mirror
+    this.side = L.hand === 'left' ? -1 : 1;
+    this.inner.scale.x = this.side;
   }
 
   setClub(len, putter) {

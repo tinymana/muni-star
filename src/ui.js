@@ -107,7 +107,7 @@ export class Stick {
     this.id = e.pointerId;
     this.cx = e.clientX;
     this.cy = e.clientY;
-    Object.assign(this.el.style, { left: `${e.clientX - 64}px`, bottom: `${innerHeight - e.clientY - 64}px` });
+    Object.assign(this.el.style, { left: `${e.clientX - 64}px`, right: 'auto', bottom: `${innerHeight - e.clientY - 64}px` });
   }
   move(e) {
     const dx = e.clientX - this.cx, dy = e.clientY - this.cy, l = Math.hypot(dx, dy), k = Math.min(1, l / 52);
@@ -119,7 +119,7 @@ export class Stick {
     this.id = null;
     this.x = this.y = 0;
     this.b.style.transform = '';
-    this.el.style.left = this.el.style.bottom = '';
+    this.el.style.left = this.el.style.right = this.el.style.bottom = '';
   }
   read() {
     const k = this.keys, x = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), y = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0);
@@ -266,6 +266,7 @@ const opt = (label, list, cur, set, kind) => h('div', { class: 'opt' }, h('span'
   const val = Array.isArray(v) ? v[0] : v, txt = Array.isArray(v) ? v[1] : null;
   return h('button', { class: kind === 'c' ? '' : 't', style: kind === 'c' ? `background:${val}` : '', 'aria-label': kind === 'c' ? `${label} ${list.indexOf(v) + 1}` : null, 'aria-pressed': String(cur === val), onclick: (e) => { set(val); [...e.currentTarget.parentNode.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); } }, txt || '');
 })));
+const HANDS = [['right', 'Right-handed'], ['left', 'Left-handed']];
 const NAMES = { male: ['Ray Castillo', 'Dez Whitlock', 'Hank Moreno', 'Benny Oyelaran', 'Cal Nakamura', 'Theo Marsh'], female: ['Rosa Quintero', 'Nia Brooks', 'June Takeda', 'Dani Voss', 'Maxine Boyd', 'Carla Reyes'] };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -302,6 +303,7 @@ export class Menus {
     const box = h('div', {}), inp = h('input', { type: 'text', maxlength: 18, 'aria-label': 'Name', value: name, oninput: (e) => { name = e.target.value; typed = true; } });
     const pages = {
       Body: () => [opt('Golfer', [['male', 'Man'], ['female', 'Woman']], L.sex, (v) => { L.hair = v === 'male' ? 'short' : 'tail'; L.beard = 0; if (!typed) inp.value = name = pick(NAMES[v]); upd({ sex: v }); }),
+        opt('Swings', HANDS, L.hand, (v) => { upd({ hand: v }); G.demo(); }),
         opt('Skin', SKINS, L.skin, (v) => upd({ skin: v }), 'c'),
         h('div', { class: 'opt' }, h('span', {}, 'Build'), h('input', { type: 'range', min: -1, max: 1, step: 0.1, value: L.build, 'aria-label': 'Build', oninput: (e) => upd({ build: +e.target.value }) })),
         h('div', { class: 'opt' }, h('span', {}, 'Height'), h('input', { type: 'range', min: 0.93, max: 1.07, step: 0.01, value: L.height, 'aria-label': 'Height', oninput: (e) => upd({ height: +e.target.value }) }))],
@@ -388,7 +390,7 @@ export class Menus {
   golfer() {
     const G = this.g, g = G.career.g, ids = Object.keys(g.book);
     let sure = false;
-    this.page(g.name, this.stats(g.dna), this.skill(g.skill), g.fixed ? h('p', {}, `${g.fixed} divots and ball marks fixed.`) : null, h('h2', {}, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('b', {}, c.name), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
+    this.page(g.name, this.stats(g.dna), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(g.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(g.look); }), g.fixed ? h('p', {}, `${g.fixed} divots and ball marks fixed.`) : null, h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('b', {}, c.name), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
       h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: (e) => { if (!sure) { sure = true; e.currentTarget.textContent = `Retire ${g.name} for good?`; return; } G.career.retire(); this.creator(); } }, 'Retire and start over'));
   }
 

@@ -80,6 +80,12 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--lime); outl
 #act { bottom: calc(var(--b) + 42px); }
 #act2 { bottom: calc(var(--b) + 118px); background: var(--glass); color: var(--cream); border: 1px solid var(--line); }
 #hud.range #act2, #hud.shot #act2 { bottom: auto; top: calc(var(--t) + 96px); min-width: 96px; padding: 12px 18px 13px; }
+/* left thumb: the pad, the stick and the buttons trade sides */
+.lefty #pad { right: auto; left: calc(var(--l) + 14px); }
+.lefty #club { left: auto; right: calc(var(--r) + 12px); }
+.lefty #stick { left: auto; right: calc(var(--r) + 22px); }
+.lefty #act, .lefty #act2 { right: auto; left: calc(var(--l) + 16px); }
+.lefty #hud.range #act2, .lefty #hud.shot #act2 { left: auto; right: calc(var(--r) + 16px); }
 #act:active, #act2:active { transform: translateY(2px); }
 
 /* ---- watch, held up close ---- */
