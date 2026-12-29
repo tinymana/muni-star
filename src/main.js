@@ -1,903 +1,1247 @@
-// MUNI STAR - game flow: title, hole intro, aim, swing, flight, scoring.
-
+// MUNI STAR: the round. Address, swing, find it, drive, putt, get paid.
 import * as THREE from 'three';
-import { COURSE, S, SURFACE_NAMES, buildHole, routeTarget } from './course.js';
-import { World } from './world.js';
-import { Golfer, OUTFITS, PHI_TOP, THETA_TOP, PHI_FIN, THETA_FIN, PUTT_ARC } from './golfer.js';
-import { BallSim, simulate, makeLaunch, CLUBS, PUTT_RANGES, BALL_R } from './physics.js';
-import { Hud } from './hud.js';
+import { loadCourse, S, SURFACE_NAMES } from './course.js';
+import { World, isIOS } from './world.js';
+import { loadBody, Human, sunShade } from './human.js';
+import { BallSim, simulate, makeLaunch, CLUBS, BALL_R } from './physics.js';
+import { Cart } from './cart.js';
+import { Career, LOCALS, localScore } from './career.js';
+import { $, h, Pad, Stick, Watch, Menus } from './ui.js';
 import { Sfx } from './audio.js';
-import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, formatDistance, scoreName } from './util.js';
+import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName } from './util.js';
 
-const MPH = 0.44704;
-const $ = (id) => document.getElementById(id);
-const store = {
-  get(k) {
-    try {
-      return localStorage.getItem(k);
-    } catch (e) {
-      return null;
-    }
-  },
-  set(k, v) {
-    try {
-      localStorage.setItem(k, v);
-    } catch (e) {
-      /* private mode */
-    }
-  },
-};
-const BEST_KEY = `munistar.best.${COURSE.id}.${COURSE.holes.length}`;
+const MPH = 0.44704, PUTT_MAX = 18.3;
+const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
+const MODEL = (c) => (c.id === 'DR' ? 'driver' : c.head === 'wood' ? 'wood' : c.head === 'putter' ? 'putter' : ['GW', 'SW', 'LW', 'PW'].includes(c.id) ? 'wedge' : 'iron');
+const LEN = { driver: 1.02, wood: 0.97, iron: 0.85, wedge: 0.82, putter: 0.8 };
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 class Game {
-  constructor() {
-    this.canvas = $('c');
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: 'high-performance' });
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.12;
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
-    this.pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
-    this.camera = new THREE.PerspectiveCamera(50, 1, 0.3, 9500);
-    this.camLook = new THREE.Vector3(0, 0, -50);
-    this.camSnap = true;
-    this.world = new World(this.renderer);
-    this.hud = new Hud();
+  async boot() {
+    const bar = $('#load i');
+    const r = (this.r = new THREE.WebGLRenderer({ canvas: $('#c'), powerPreference: 'high-performance', antialias: false }));
+    r.toneMapping = THREE.NoToneMapping;
+    r.shadowMap.enabled = true;
+    r.shadowMap.type = THREE.PCFShadowMap;
+    r.autoClear = false;
+    this.career = new Career();
     this.sfx = new Sfx();
-
+    this.clubs = CLUBS;
+    this.cam = new THREE.PerspectiveCamera(50, 1, 0.12, 3000);
+    this.look = V();
+    this.world = new World(r);
+    this.course = await loadCourse('mulligan');
+    bar.style.width = '30%';
+    const g = this.career.g;
+    this.bodies = loadBody(g ? g.look.sex : 'male');
+    await Promise.all([this.world.load(this.course, (p) => (bar.style.width = `${30 + p * 60}%`)), this.bodies]);
+    this.cart = new Cart(this.world, this.course);
+    this.watch = new Watch(this.course);
+    this.pad = new Pad();
+    this.stick = new Stick();
+    this.menus = new Menus(this);
+    this.clubMesh = new THREE.Group();
+    this.clubParts = {};
+    for (const n in LEN) {
+      const m = (this.clubParts[n] = this.world.prop(n));
+      this.clubMesh.add(m);
+    }
+    this.world.scene.add(this.clubMesh);
+    // putt line for golfers who can see it
+    const lg = new THREE.BufferGeometry();
+    lg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(240 * 3), 3));
+    this.line = new THREE.Points(lg, new THREE.PointsMaterial({ color: new THREE.Color(1.6, 2.0, 0.1), size: 0.022, fog: false, transparent: true, opacity: 0.85 }));
+    this.line.frustumCulled = false;
+    this.line.visible = false;
+    this.world.scene.add(this.line);
+    // marker used by the marshal and by Eagle Eye
+    this.beacon = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.42, 4), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.5, 1.9, 0.1), fog: false }));
+    this.beacon.rotation.x = Math.PI;
+    this.beacon.visible = false;
+    this.world.scene.add(this.beacon);
+    this.held = null;
+    this.world.scars(this.career.d.scars);
     this.state = 'title';
-    this.holeIndex = 0;
-    this.scores = [];
-    this.strokes = 0;
-    this.ball = { x: 0, z: 0 };
-    this.prev = { x: 0, z: 0 };
-    this.heading = 0;
-    this.clubIndex = 0;
-    this.puttRange = 6;
-    this.lie = S.TEE;
-    this.wind = { x: 0, z: 0 };
-    this.sw = { pull: 0, top: 0, tDown: 0, through: 0, F: 1 };
-    this.shotId = 0;
-    this.predDirty = false;
-    this.predClock = 0;
-    this.spinUses = 0;
-    this.auto = null;
-    this.frameMs = 16;
-    this.slowFrames = 0;
-    this.hinted = false;
-    this.tmp = new THREE.Vector3();
-    this.tmp2 = new THREE.Vector3();
-    this.focus = new THREE.Vector3();
-
+    this.lobbyAt = [-52, 250, -2.45];
+    this.scale = Math.min(devicePixelRatio || 1, isIOS ? 1.7 : 1.75);
+    this.ms = 16;
     this.bind();
     this.resize();
-    this.showBest();
+    this.newDay();
+    this.sim = new BallSim(this.course, { x: 0, z: 0 });
+    this.world.ball.visible = this.world.tee.visible = false;
+    const st = this.course.data.start;
+    this.cart.place(st[0], st[1], (st[2] * Math.PI) / 180);
+    await this.setGolfer(g ? g.look : {});
+    this.pose = 'idle';
+    this.lobby();
+    this.menus.title();
     this.last = performance.now();
-    this.renderer.setAnimationLoop(() => this.frame());
+    this.frame(0.016);
+    bar.style.width = '100%';
+    $('#load').style.opacity = 0;
+    setTimeout(() => $('#load').remove(), 700);
+    r.setAnimationLoop(() => this.tick());
   }
 
-  // ---------- setup ----------
+  // ---------- set-up ----------
+  newDay() {
+    const c = this.course, w = c.data.wind;
+    this.wind = { mph: Math.round(lerp(w.mph[0], w.mph[1], Math.random())), a: ((w.dir + (Math.random() - 0.5) * 70) * Math.PI) / 180 };
+    this.pins = c.holes.map((q) => pick(q.pins));
+    this.world.placePins(this.pins);
+    this.world.windMph = this.wind.mph;
+    this.world.flagYaw = Math.PI / 2 - this.wind.a;
+    c.setPin(this.pins[0]);
+  }
+  windVec(k = 1) {
+    return { x: Math.sin(this.wind.a) * this.wind.mph * MPH * k, z: -Math.cos(this.wind.a) * this.wind.mph * MPH * k };
+  }
+
+  async setGolfer(look) {
+    const d = await loadBody(look.sex || 'male');
+    if (this.man && this.man.data === d) this.man.setLook(look);
+    else {
+      if (this.man) {
+        this.man.root.removeFromParent();
+        this.man.dispose();
+      }
+      this.man = new Human(d, look);
+      this.world.scene.add(this.man.root);
+    }
+    if (this.club) this.gripClub(this.club);
+  }
+
+  preview(look, tab) {
+    clearTimeout(this.pvT);
+    this.pvTab = tab;
+    this.pvT = setTimeout(() => this.setGolfer({ ...look }), 60);
+    this.state = 'create';
+    this.pose = 'idle';
+  }
+
+  lobby() {
+    if (this.state !== 'title' && this.state !== 'create') this.state = 'menu';
+    this.hud(false);
+    this.sfx.motor(0, false);
+    const m = this.man;
+    if (m.root.parent !== this.world.scene) this.world.scene.add(m.root);
+    const L = this.lobbyAt;
+    this.me = { x: L[0], z: L[1], yaw: L[2] };
+    this.stand();
+    this.pose = 'idle';
+    this.cart.place(-49.2, 253.4, 2.3);
+    this.world.ball.visible = this.world.tee.visible = this.line.visible = this.beacon.visible = false;
+    this.clubMesh.visible = false;
+    this.snap = true;
+    this.round = null;
+    this.setGolfer(this.career.g ? this.career.g.look : {});
+  }
+  enter() {
+    this.state = 'menu';
+    this.menus.home();
+  }
+
+  stand() {
+    const r = this.man.root;
+    r.position.set(this.me.x, this.course.heightAt(this.me.x, this.me.z), this.me.z);
+    r.rotation.set(0, this.me.yaw, 0);
+  }
+
+  hud(on) {
+    $('#hud').hidden = !on;
+    $('#hud').className = this.mode === 'range' ? 'range' : '';
+    if (on) return;
+    this.pad.show(false);
+    this.stick.show(false);
+    this.action();
+    $('#tagBag').hidden = $('#tagFix').hidden = true;
+  }
+  say(t, ms = 3200) {
+    const e = $('#say');
+    if (!t) return e.classList.remove('on');
+    e.textContent = t;
+    e.classList.add('on');
+    clearTimeout(this.sayT);
+    this.sayT = setTimeout(() => e.classList.remove('on'), ms);
+  }
+  shout(t, sub, ms = 2600) {
+    const e = $('#shout');
+    e.replaceChildren(t, sub ? h('small', {}, sub) : '');
+    e.classList.add('on');
+    clearTimeout(this.shT);
+    this.shT = setTimeout(() => e.classList.remove('on'), ms);
+  }
+  hint(k, t, ms = 6500) {
+    if (this.career.d.hints[k]) return;
+    this.career.d.hints[k] = 1;
+    this.career.save();
+    this.say(t, ms);
+  }
+  action(a, fa, b, fb) {
+    for (const [id, t, f] of [['#act', a, fa], ['#act2', b, fb]]) {
+      const e = $(id);
+      if (e.textContent !== (t || '')) e.textContent = t || '';
+      e.hidden = !t;
+      e.onclick = f || null;
+    }
+  }
 
   bind() {
-    window.addEventListener('resize', () => this.resize());
-    window.addEventListener('orientationchange', () => setTimeout(() => this.resize(), 250));
-    $('playBtn').addEventListener('click', () => {
-      this.sfx.unlock();
-      this.sfx.tick();
-      $('title').classList.add('hidden');
-      $('pick').classList.remove('hidden');
+    addEventListener('resize', () => this.resize());
+    document.addEventListener('visibilitychange', () => {
+      this.last = performance.now();
+      if (document.hidden) this.sfx.motor(0, false);
     });
-    document.querySelectorAll('.pickCard').forEach((el) =>
-      el.addEventListener('click', () => {
-        this.sfx.unlock();
-        this.sfx.tick();
-        $('pick').classList.add('hidden');
-        this.startRound(parseInt(el.dataset.outfit, 10));
-      })
-    );
-    $('againBtn').addEventListener('click', () => {
-      this.sfx.tick();
-      $('card').classList.add('hidden');
-      this.startRound(this.outfitIndex);
+    this.r.domElement.addEventListener('webglcontextlost', (e) => {
+      e.preventDefault();
+      setTimeout(() => location.reload(), 600);
     });
-    $('muteBtn').addEventListener('click', () => {
-      this.sfx.setMuted(!this.sfx.muted);
-      $('muteBtn').classList.toggle('off', this.sfx.muted);
-    });
-    $('clubUp').addEventListener('click', () => this.changeClub(-1));
-    $('clubDown').addEventListener('click', () => this.changeClub(1));
-
-    // hold-to-repeat fine aim
-    const hold = (el, dir) => {
-      let timer = null;
-      const step = () => this.nudgeAim(dir);
-      const stop = () => {
-        clearInterval(timer);
-        timer = null;
-      };
-      el.addEventListener('pointerdown', (e) => {
-        e.preventDefault();
-        step();
-        stop();
-        timer = setInterval(step, 70);
-      });
-      el.addEventListener('pointerup', stop);
-      el.addEventListener('pointerleave', stop);
-      el.addEventListener('pointercancel', stop);
-    };
-    hold($('aimL'), -1);
-    hold($('aimR'), 1);
-
-    // drag the view to aim, tap to skip the flyover, swipe mid-flight for spin
-    const c = this.canvas;
-    let drag = null;
+    const c = this.r.domElement;
+    const ptr = new Map();
     c.addEventListener('pointerdown', (e) => {
-      if (this.state === 'intro') {
-        this.endIntro();
-        return;
-      }
-      drag = { id: e.pointerId, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
-      try {
-        c.setPointerCapture(e.pointerId);
-      } catch (err) {
-        /* ok */
-      }
+      this.sfx.unlock();
+      const roam = this.state === 'walk' || this.state === 'drive';
+      if (roam && this.stick.id === null && e.clientX < innerWidth * 0.55 && e.clientY > innerHeight * 0.45) {
+        this.stick.down(e);
+        ptr.set(e.pointerId, 'stick');
+      } else ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+      try { c.setPointerCapture(e.pointerId); } catch (x) { /* synthetic */ }
     });
     c.addEventListener('pointermove', (e) => {
-      if (!drag || drag.id !== e.pointerId) return;
+      const p = ptr.get(e.pointerId);
+      if (!p) return;
+      if (p === 'stick') return this.stick.move(e);
+      const dx = e.clientX - p.x, dy = e.clientY - p.y;
+      p.x = e.clientX;
+      p.y = e.clientY;
       if (this.state === 'aim') {
-        const putt = this.club.head === 'putter';
-        const sens = (putt ? 0.0006 : 0.002) * (420 / Math.max(window.innerWidth, 320)) ** 0.5;
-        this.heading += (e.clientX - drag.x) * sens;
-        this.predDirty = true;
-      }
-      drag.x = e.clientX;
-      drag.y = e.clientY;
+        this.aim += dx * (this.club.head === 'putter' ? 0.0011 : 0.0024);
+        this.lineDirty = true;
+      } else if (this.state === 'walk' || this.state === 'drive') {
+        this.orbit += dx * 0.006;
+        this.tilt = clamp(this.tilt + dy * 0.004, -0.35, 0.6);
+        this.orbitT = 0;
+      } else if (this.state === 'create') this.me.yaw += dx * 0.012;
     });
-    const end = (e) => {
-      if (!drag || drag.id !== e.pointerId) return;
-      if (this.state === 'flight') this.airSpin(e.clientX - drag.x0, e.clientY - drag.y0);
-      drag = null;
+    const up = (e) => {
+      const p = ptr.get(e.pointerId);
+      ptr.delete(e.pointerId);
+      if (p === 'stick') this.stick.up();
+      else if (p && this.state === 'fly') this.airSpin(e.clientX - p.x0, e.clientY - p.y0);
     };
-    c.addEventListener('pointerup', end);
-    c.addEventListener('pointercancel', end);
-
-    const pad = this.hud.pad;
-    pad.onStart = () => {
-      if (this.state !== 'aim') return;
-      this.state = 'back';
-      this.sw.pull = 0;
-    };
-    pad.onCancel = () => {
-      if (this.state === 'back') this.state = 'aim';
-    };
-    pad.onDown = (top) => {
-      if (this.state !== 'back') return;
-      this.beginDownswing(top);
-    };
+    c.addEventListener('pointerup', up);
+    c.addEventListener('pointercancel', up);
+    $('#club').addEventListener('click', () => this.mode === 'range' && this.state === 'aim' && this.openBag());
+    $('#tagBag').addEventListener('click', () => this.openBag());
+    $('#tagFix').addEventListener('click', () => this.fix());
+    $('#watch').addEventListener('click', () => this.raiseWatch());
+    this.pad.start = () => { if (this.state === 'aim') this.state = 'back'; };
+    this.pad.cancel = () => { if (this.state === 'back') this.state = 'aim'; };
+    this.pad.fire = (top) => { if (this.state === 'back') this.down(top); };
   }
 
   resize() {
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.renderer.setPixelRatio(this.pixelRatio);
-    this.renderer.setSize(w, h, false);
-    this.camera.aspect = w / h;
-    this.portrait = w < h;
-    this.camera.fov = this.portrait ? 60 : 44;
-    this.camera.updateProjectionMatrix();
-    this.hud.pad.layout();
-    this.camSnap = true;
+    const w = innerWidth, q = innerHeight;
+    this.r.setPixelRatio(this.scale);
+    this.r.setSize(w, q, false);
+    this.cam.aspect = w / q;
+    this.world.resize(w * this.scale, q * this.scale);
+    this.tall = clamp(1.25 - w / q, 0, 0.75) / 0.75; // 1 on a phone held upright, 0 on wide screens
+    this.snap = true;
   }
 
-  showBest() {
-    const best = parseInt(store.get(BEST_KEY) || '', 10);
-    const par = COURSE.holes.reduce((a, h) => a + h.par, 0);
-    $('titleBest').textContent = best ? `BEST ROUND ${best} (${best - par === 0 ? 'E' : best - par > 0 ? '+' + (best - par) : best - par})` : '';
+  // ---------- rounds ----------
+  startRound(mode) {
+    const C = this.career;
+    this.menus.clear();
+    this.newDay();
+    const n = [...LOCALS].sort(() => Math.random() - 0.5);
+    this.round = { mode, i: 0, me: [], opp: mode === 'skins' ? n.slice(0, 2).map((p) => ({ ...p, scores: [] })) : [], pot: 20, skins: 0, net: 0, news: [] };
+    if (mode === 'open') C.g.money -= 100;
+    C.g.rounds++;
+    C.save();
+    const q = this.course.holes[0];
+    this.cart.place(q.cart[0], q.cart[1], Math.PI);
+    this.hud(true);
+    this.beginHole(0, true);
   }
 
-  // ---------- round flow ----------
+  // the round is saved after every shot, so a phone call does not cost you a record
+  keep() {
+    const r = this.round;
+    if (r) this.career.d.round = { r, pins: this.pins, wind: this.wind, strokes: this.strokes, ball: this.teed ? this.ball : null, lie: this.lie };
+    this.career.save();
+  }
+  dropRound() {
+    this.career.d.round = null;
+    this.career.save();
+  }
+  resume() {
+    const d = this.career.d.round, c = this.course;
+    this.menus.clear();
+    this.mode = null;
+    this.newDay();
+    this.pins = d.pins;
+    this.wind = d.wind;
+    this.world.placePins(this.pins);
+    this.world.windMph = this.wind.mph;
+    this.world.flagYaw = Math.PI / 2 - this.wind.a;
+    this.round = d.r;
+    this.hud(true);
+    const { strokes, ball } = d;
+    this.beginHole(d.r.i, !ball || !strokes);
+    if (!ball || !strokes) return this.cart.place(this.hole.cart[0], this.hole.cart[1], Math.PI);
+    this.strokes = strokes;
+    this.teed = true;
+    this.ball = ball;
+    this.putBall(false);
+    this.me = { x: ball.x, z: ball.z, yaw: 0 };
+    this.toWalk();
+    this.jump(ball);
+    this.card();
+  }
 
-  startRound(outfitIndex) {
-    this.outfitIndex = outfitIndex;
-    this.scores = [];
-    if (this.golfer) {
-      this.world.scene.remove(this.golfer.root);
-      this.golfer.dispose();
+  beginHole(i, walkOn) {
+    const c = this.course, q = (this.hole = c.holes[i]);
+    this.round.i = i;
+    c.setPin(this.pins[i]);
+    this.strokes = 0;
+    this.teed = false;
+    this.ball = null;
+    this.world.ball.visible = this.world.tee.visible = false;
+    this.held = null;
+    if (walkOn) {
+      this.cart.place(q.cart[0], q.cart[1], Math.atan2(q.tee[0] - q.cart[0], q.tee[1] - q.cart[1]));
+      this.getOut();
+      this.snap = true;
+      this.say(`Hole ${q.n}, ${q.name}. Par ${q.par}.`, 3600);
     }
-    this.golfer = new Golfer(OUTFITS[outfitIndex] || OUTFITS[0]);
-    this.world.scene.add(this.golfer.root);
-    this.loadHole(0);
+    this.card();
   }
 
-  loadHole(i) {
-    this.state = 'loading';
-    this.holeIndex = i;
-    const def = COURSE.holes[i];
-    this.hud.show(false);
-    this.hud.loading(COURSE, def);
-    // two frames so the loading screen paints before the heavy work
-    requestAnimationFrame(() =>
-      setTimeout(() => {
-        const hole = (this.hole = buildHole(def));
-        this.world.loadHole(hole);
-        this.hud.buildMinimap(hole);
-        const wd = (def.wind.dir * Math.PI) / 180;
-        this.wind = { x: Math.sin(wd) * def.wind.mph * MPH, z: -Math.cos(wd) * def.wind.mph * MPH };
-        this.strokes = 0;
-        this.ball = { x: hole.tee.x, z: hole.tee.z };
-        this.sim = new BallSim(hole, this.wind, { onEvent: (t, d) => this.onBallEvent(t, d) });
-        this.sim.place(this.ball.x, this.ball.z);
-        this.world.setBall(this.sim.x, this.sim.y, this.sim.z);
-        this.world.trailReset();
-        this.world.setGuide([], 0);
-        this.world.setMarker(null);
-        this.clubIndex = 0;
-        this.club = CLUBS[0];
-        this.heading = Math.atan2(hole.route[1][0], -hole.route[1][1]);
-        this.placeGolfer();
-        this.golfer.setClub(this.club);
-        this.golfer.pose(0, 0, 0);
-        this.addressCam(this.tmp, this.tmp2);
-        this.camera.position.copy(this.tmp);
-        this.camera.lookAt(this.tmp2);
-        this.world.update(0, this.camera, this.golfer.root.position);
-        this.renderer.compile(this.world.scene, this.camera);
-        this.renderer.render(this.world.scene, this.camera);
-        setTimeout(() => {
-          this.hud.loading(null);
-          this.startIntro();
-        }, 350);
-      }, 40)
-    );
+  teeUp() {
+    const q = this.hole;
+    this.teed = true;
+    this.ball = { x: q.tee[0], z: q.tee[1] };
+    this.putBall(true);
+    this.address();
+    const b = this.career.board, k = `pin${q.n}`;
+    this.say(b[k] ? `${q.name}. Closest to the pin is ${b[k].v} feet, ${b[k].who}.` : `Hole ${q.n}, ${q.name}. Par ${q.par}.`, 3600);
+    setTimeout(() => this.state === 'aim' && this.hint('swing', 'Pull the ball down to take it back. Flick up to swing.', 8000), 3800);
   }
 
-  startIntro() {
-    this.state = 'intro';
-    this.introT = 0;
-    this.camSnap = true;
-    this.hud.intro(COURSE, this.hole);
-    this.hud.setHole(this.hole.def.n, this.hole.def.par, this.hole.yards);
+  card() {
+    const r = this.round, e = $('#card');
+    if (!r) return e.replaceChildren(this.mode === 'range' ? h('span', {}, 'Driving range') : '');
+    const t = r.me.reduce((a, s, i) => a + s - this.course.holes[i].par, 0);
+    e.replaceChildren(h('b', {}, toPar(t)), h('span', {}, this.teed ? `Shot ${this.strokes + 1}` : `Next: hole ${this.hole.n}`), r.mode === 'skins' ? h('div', {}, h('em', {}, `$${r.pot} skin`)) : '');
   }
 
-  endIntro() {
-    if (this.state !== 'intro') return;
-    this.hud.intro(null);
-    this.hud.show(true);
-    this.setupShot();
-    this.camSnap = true;
-    if (!this.hinted) {
-      this.hinted = true;
-      this.hud.hint('PULL THE STICK DOWN, THEN FLICK UP', 6000);
+  // ---------- on foot and in the cart ----------
+  toWalk() {
+    this.state = 'walk';
+    $('#hud').className = '';
+    if (this.man.root.parent !== this.world.scene) this.world.scene.add(this.man.root);
+    this.man.root.scale.setScalar(this.man.look.height || 1);
+    this.stand();
+    this.pose = 'walk';
+    this.orbit = this.tilt = 0;
+    this.orbitT = 9;
+    this.vel = 0;
+    this.phase = 0;
+    this.camYaw = this.me.yaw;
+    this.pad.show(false);
+    $('#club').hidden = true;
+    this.stick.show(true);
+    this.line.visible = false;
+    this.gripClub(CLUBS[this.held ?? 0]);
+    this.pose = 'walk';
+    this.lost = 0;
+    this.sfx.motor(0, false);
+  }
+  getIn() {
+    this.state = 'drive';
+    this.held = null; // back in the bag
+    this.cart.seat.add(this.man.root);
+    this.man.root.position.set(0, 0, 0);
+    this.man.root.rotation.set(0, 0, 0);
+    this.pose = 'drive';
+    this.orbit = this.tilt = 0;
+    this.orbitT = 9;
+    this.camYaw = this.cart.yaw;
+    this.sfx.bump(0.3);
+    this.hint('drive', 'Push up to go, down to brake. Your ball is out there somewhere.', 6000);
+  }
+  getOut() {
+    const k = this.cart, s = this.course;
+    let best = null;
+    // step off by the bags, unless there is water or a tree there
+    for (const [d, f] of [[0, -2.7], [1.5, -1.6], [-1.5, -1.6], [1.4, 0], [-1.4, 0]]) {
+      const x = k.x + Math.cos(k.yaw) * d + Math.sin(k.yaw) * f, z = k.z - Math.sin(k.yaw) * d + Math.cos(k.yaw) * f;
+      if (s.dist(x, z, 3) > 0.8 && !s.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.tr + 0.4)) { best = [x, z]; break; }
+    }
+    best = best || [k.x + 1.4, k.z];
+    k.v = 0;
+    this.me = { x: best[0], z: best[1], yaw: k.yaw };
+    this.toWalk();
+    this.snap = false;
+    this.hint('bag', 'Push the clubs on the cart to take one out.', 7000);
+  }
+
+  walkStep(dt) {
+    const s = this.stick.read(), m = Math.min(1, Math.hypot(s.x, s.y)), c = this.course;
+    const want = m < 0.08 ? 0 : lerp(1.1, 4.6, m * m);
+    this.vel = damp(this.vel, want, 7, dt);
+    if (m > 0.08) {
+      const a = this.camYaw + this.orbit + Math.atan2(-s.x, s.y);
+      this.me.yaw += wrap(a - this.me.yaw) * (1 - Math.exp(-9 * dt));
+    }
+    if (this.vel > 0.05) {
+      let nx = this.me.x + Math.sin(this.me.yaw) * this.vel * dt, nz = this.me.z + Math.cos(this.me.yaw) * this.vel * dt;
+      for (const t of c.treesNear(nx, nz)) {
+        const dx = nx - t.x, dz = nz - t.z, d = Math.hypot(dx, dz), r = t.tr + 0.35;
+        if (d < r) [nx, nz] = [t.x + (dx / d) * r, t.z + (dz / d) * r];
+      }
+      const k = this.cart, lx = (nx - k.x) * Math.cos(k.yaw) - (nz - k.z) * Math.sin(k.yaw), lz = (nx - k.x) * Math.sin(k.yaw) + (nz - k.z) * Math.cos(k.yaw);
+      if (Math.abs(lx) < 0.85 && Math.abs(lz) < 1.4) [nx, nz] = [this.me.x, this.me.z];
+      if (c.dist(nx, nz, 3) > 0.5 && c.inBounds(nx, nz, 1)) [this.me.x, this.me.z] = [nx, nz];
+      const p0 = this.phase;
+      this.phase += dt * (this.vel < 2 ? 3.9 * Math.max(this.vel, 0.7) : 5.2 + this.vel * 1.15);
+      if (Math.floor(p0 / Math.PI) !== Math.floor(this.phase / Math.PI)) {
+        const sf = c.surfaceAt(this.me.x, this.me.z);
+        this.sfx.step(sf === S.SAND ? 'sand' : sf === S.PATH ? 'path' : 'grass');
+      }
+    }
+    this.stand();
+  }
+
+  prompts() {
+    const st = this.state, c = this.course;
+    if (st !== 'walk' && st !== 'drive') return;
+    const p = st === 'walk' ? this.me : this.cart, q = this.hole;
+    let a = null, fa = null, b = null, fb = null;
+    if (st === 'walk') {
+      const have = this.held !== null, no = () => this.say('Your clubs are on the cart.');
+      if (!this.teed) {
+        if (Math.hypot(p.x - q.tee[0], p.z - q.tee[1]) < (have ? 30 : 5)) [a, fa] = ['Tee up', have ? () => this.teeUp() : no];
+      } else if (this.ball) {
+        const sf = c.surfaceAt(this.ball.x, this.ball.z), putt = sf === S.GREEN || (sf === S.FRINGE && !have);
+        if (Math.hypot(p.x - this.ball.x, p.z - this.ball.z) < (putt ? 5 : have ? 9 : 2.6)) [a, fa] = [putt ? 'Putt it' : 'Play it', have || putt ? () => this.address() : no];
+      }
+    }
+    if (st === 'walk' && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 3.6) [b, fb] = ['Drive', () => this.getIn()];
+    else if (st === 'drive' && Math.abs(this.cart.v) < 2.2) [b, fb] = ['Get out', () => this.getOut()];
+    if (!a && b) [a, fa, b, fb] = [b, fb, null, null];
+    this.action(a, fa, b, fb);
+    if (st === 'drive' && c.surfaceAt(this.cart.x, this.cart.z) === S.GREEN && !this.scold) {
+      this.scold = true;
+      this.say('Hey! Carts off the greens!');
     }
   }
 
-  totalToPar() {
-    let t = 0;
-    this.scores.forEach((s, i) => (t += s - COURSE.holes[i].par));
-    return t;
-  }
-
-  placeGolfer() {
-    const y = this.hole.heightAt(this.ball.x, this.ball.z);
-    this.golfer.root.position.set(this.ball.x, y, this.ball.z);
-    this.golfer.root.rotation.y = -this.heading;
-    this.golfer.root.updateMatrixWorld(true);
-  }
-
-  setupShot() {
-    const hole = this.hole;
-    const b = this.ball;
+  // ---------- playing a shot ----------
+  putBall(tee) {
+    const b = this.ball, y = this.course.heightAt(b.x, b.z), lie = this.course.surfaceAt(b.x, b.z), sit = tee ? 0.047 : lie === S.ROUGH ? -0.006 : 0;
     this.sim.place(b.x, b.z);
-    this.world.setBall(this.sim.x, this.sim.y, this.sim.z);
-    this.world.trailReset();
-    this.lie = hole.surfaceAt(b.x, b.z);
-    const dPin = Math.hypot(hole.pin.x - b.x, hole.pin.z - b.z);
-    this.distPin = dPin;
+    this.world.ball.position.set(b.x, y + BALL_R + sit, b.z);
+    this.world.ball.visible = true;
+    this.world.tee.visible = !!tee;
+    this.world.tee.position.set(b.x, y - 0.005, b.z);
+  }
+
+  address() {
+    const b = this.ball, c = this.course;
+    this.lie = c.surfaceAt(b.x, b.z);
+    const pin = this.mode === 'range' ? null : c.pin, d = pin ? Math.hypot(pin.x - b.x, pin.z - b.z) : 150;
+    this.toPin = d;
     let ci;
-    if (this.lie === S.GREEN || (this.lie === S.FRINGE && dPin < 14)) ci = CLUBS.length - 1;
+    if (this.mode === 'range') ci = this.rangeClub ?? 0;
+    else if (this.lie === S.GREEN || (this.lie === S.FRINGE && d < 12)) ci = CLUBS.length - 1;
+    else if (this.held !== null) ci = this.held;
     else {
-      const first = this.lie === S.TEE ? 0 : 1;
+      // reach for the club you would guess at, from your own book when you have one
+      const far = (k) => this.career.yardage(k.id) || toYards(k.carry) * 0.98, w = toYards(d) * (this.lie === S.TEE && this.hole.par > 3 ? 9 : 1);
+      const first = this.lie === S.TEE ? 0 : this.lie === S.FAIRWAY ? 1 : this.lie === S.ROUGH ? 2 : 10;
       ci = first;
-      for (let i = CLUBS.length - 2; i >= first; i--) {
-        if (CLUBS[i].carry >= dPin * 0.97) {
-          ci = i;
-          break;
-        }
-      }
+      for (let i = CLUBS.length - 2; i >= first; i--) if (far(CLUBS[i]) >= w * 0.98) { ci = i; break; }
     }
-    const club = CLUBS[ci];
-    if (club.head === 'putter' || club.carry * 1.1 >= dPin) this.heading = Math.atan2(hole.pin.x - b.x, -(hole.pin.z - b.z));
+    this.lineDirty = true;
+    if (this.lie === S.FAIRWAY && this.career.d.scars.some((s) => !s.ok && Math.hypot(s.x - b.x, s.z - b.z) < 0.45) && this.strokes && this.mode !== 'range') {
+      this.lie = S.ROUGH;
+      this.say('It rolled into a divot nobody fixed. It will come out heavy.', 4500);
+    }
+    if (!pin) this.aim = 0;
     else {
-      const t = routeTarget(hole, b.x, b.z, club.carry + 14);
-      this.heading = Math.atan2(t.x - b.x, -(t.z - b.z));
+      const k = CLUBS[ci], t = k.head === 'putter' || k.carry * 1.05 > d ? pin : c.target(this.hole, b.x, b.z, k.carry * 0.95);
+      this.aim = Math.atan2(t.x - b.x, -(t.z - b.z));
     }
-    this.sw.pull = 0;
-    this.sw.through = 0;
-    this.selectClub(ci);
+    if (this.man.root.parent !== this.world.scene) this.world.scene.add(this.man.root);
     this.state = 'aim';
-    this.camSnap = true;
-    this.hud.controls(true);
-    this.hud.flight(null);
-    this.hud.pad.reset();
-    this.hud.pad.setEnabled(true);
-    this.refreshHud();
-    this.updatePrediction();
+    this.pose = 'golf';
+    this.sw = { pull: 0, top: 0, t: 0, thru: 0 };
+    this.setClub(ci);
+    $('#hud').className = this.mode === 'range' ? 'range' : 'shot';
+    this.stick.show(false);
+    this.action();
+    this.pad.reset();
+    this.pad.show(true);
+    $('#club').hidden = false;
+    this.clubMesh.visible = true;
+    this.beacon.visible = false;
+    this.snap = true;
+    this.scold = false;
+    if (this.mode === 'range') this.action(null, null, 'Done', () => this.leaveRange());
+    else this.action(null, null, 'Step away', () => this.stepAway());
+    this.card();
+    this.keep();
   }
 
-  selectClub(ci) {
-    this.clubIndex = ci;
-    this.club = CLUBS[ci];
-    const putt = this.club.head === 'putter';
-    this.puttRange = PUTT_RANGES.find((r) => r >= this.distPin * 1.45) || PUTT_RANGES[PUTT_RANGES.length - 1];
-    this.golfer.setClub(this.club);
-    this.hud.pad.label = putt ? 'PUTT' : 'PULL';
-    if (putt && !this.puttHinted && this.state !== 'loading') {
-      this.puttHinted = true;
-      this.hud.hint('AIM UNTIL THE DOTTED LINE FINDS THE HOLE', 6500);
-    }
-    this.hud.pad.render();
-    this.predDirty = true;
-    this.refreshHud();
-  }
-
-  changeClub(d) {
+  stepAway() {
     if (this.state !== 'aim') return;
-    const min = this.lie === S.TEE ? 0 : 1;
-    const ci = clamp(this.clubIndex + d, min, CLUBS.length - 1);
-    if (ci === this.clubIndex) return;
-    this.sfx.tick();
-    this.selectClub(ci);
-    this.camSnap = true;
+    if (this.strokes === 0) {
+      this.teed = false;
+      this.world.ball.visible = this.world.tee.visible = false;
+    }
+    this.toWalk();
+    this.camYaw = this.me.yaw = Math.PI - this.aim;
+    this.snap = true;
+    this.card();
   }
 
-  nudgeAim(dir) {
-    if (this.state !== 'aim') return;
-    this.heading += dir * (this.club.head === 'putter' ? 0.004 : 0.012);
-    this.predDirty = true;
+  gripClub(k) {
+    const m = MODEL(k);
+    for (const n in this.clubParts) this.clubParts[n].visible = n === m;
+    this.man.setClub(LEN[m], m === 'putter');
   }
-
-  refreshHud() {
-    const hole = this.hole;
-    const putt = this.club.head === 'putter';
-    this.hud.setHole(hole.def.n, hole.def.par, hole.yards);
-    this.hud.setScore(this.totalToPar(), this.strokes + 1);
-    const dy = hole.pin.y - hole.heightAt(this.ball.x, this.ball.z);
-    const ft = Math.round(toFeet(Math.abs(dy)));
-    this.hud.setPin(formatDistance(this.distPin), ft >= 2 ? `${dy > 0 ? 'UP' : 'DOWN'} ${ft} FT` : 'TO THE PIN');
-    this.hud.setClub(this.club.name, putt ? `${Math.round(toFeet(this.puttRange))} FT MAX` : `${Math.round(toYards(this.club.carry))} YDS`);
-    const lieNote = this.lie === S.ROUGH ? 'LESS POWER' : this.lie === S.SAND ? 'MUCH LESS POWER' : 'LIE';
-    this.hud.setLie(SURFACE_NAMES[this.lie], putt ? 'LIE' : lieNote);
+  setClub(i) {
+    this.ci = i;
+    this.club = CLUBS[i];
+    this.gripClub(this.club);
+    const y = this.career.g && this.career.yardage(this.club.id), e = $('#club');
+    $('b', e).textContent = this.club.name[0] + this.club.name.slice(1).toLowerCase();
+    $('span', e).textContent = this.club.head === 'putter' ? '' : y ? `about ${y}` : 'not dialed in';
+    this.lineDirty = true;
   }
-
-  // The caddie: how hard to hit it to reach the pin in calm air, and where it would land.
-  updatePrediction() {
-    this.predDirty = false;
-    const hole = this.hole;
-    const club = this.club;
-    const putt = club.head === 'putter';
-    const start = { x: this.ball.x, z: this.ball.z };
-    const calm = { x: 0, z: 0 };
-    const run = (p, every) =>
-      simulate(hole, start, makeLaunch({ club, power: p, dev: 0, heading: this.heading, lie: this.lie, puttRange: this.puttRange }), calm, {
-        cup: false,
-        every,
-      });
-    const travelled = (r) => Math.hypot(r.rest.x - start.x, r.rest.z - start.z);
-    const target = putt ? this.distPin + 0.35 : this.distPin;
-    let p = 1;
-    if (travelled(run(1, 30)) >= target) {
-      let lo = 0.03;
-      let hi = 1;
-      for (let i = 0; i < 9; i++) {
-        const mid = (lo + hi) / 2;
-        if (travelled(run(mid, 30)) < target) lo = mid;
-        else hi = mid;
+  // ---------- the bag on the back of the cart ----------
+  bagAt(o = V()) {
+    const k = this.cart, d = -1.12;
+    return o.set(k.x + Math.sin(k.yaw) * d, this.course.heightAt(k.x, k.z) + 1.32, k.z + Math.cos(k.yaw) * d);
+  }
+  openBag() {
+    if (!['walk', 'drive', 'aim'].includes(this.state)) return;
+    if (this.state === 'drive') this.getOut();
+    const back = this.state;
+    this.state = 'bag';
+    this.hud(false);
+    this.man.root.visible = this.clubMesh.visible = false;
+    this.sfx.bump(0.25);
+    this.snap = true;
+    this.menus.bag((i) => {
+      this.menus.clear();
+      this.man.root.visible = true;
+      this.hud(true);
+      this.snap = true;
+      this.sfx.tick();
+      if (back === 'aim') {
+        if (i !== null) this.rangeClub = i;
+        return this.address();
       }
-      p = (lo + hi) / 2;
+      if (i !== null) this.held = i;
+      this.toWalk();
+      if (this.held === null) return;
+      const b = this.teed ? this.ball : { x: this.hole.tee[0], z: this.hole.tee[1] };
+      if (Math.hypot(b.x - this.me.x, b.z - this.me.z) < 22) this.me.yaw = this.camYaw = Math.atan2(b.x - this.me.x, b.z - this.me.z);
+      this.say(`${this.clubName(this.held)} in hand.`, 2200);
+    });
+  }
+  clubName(i) {
+    const n = CLUBS[i].name;
+    return n[0] + n.slice(1).toLowerCase();
+  }
+  // club carried at your side between shots
+  carry() {
+    const g = this.clubMesh;
+    if (this.state !== 'walk' || this.held === null) {
+      g.visible = false;
+      return;
     }
-    this.pRec = p;
-    this.hud.pad.setPin(p);
-    const r = run(p, putt ? 2 : 4);
-    // resample the path into evenly spaced dots
-    const pts = r.pts;
-    const n = putt ? pts.length / 3 : Math.max(r.landIndex, 2);
-    const gap = putt ? 0.16 : 3.2;
-    const out = [];
-    let acc = gap;
-    for (let i = 1; i < n; i++) {
-      const dx = pts[i * 3] - pts[i * 3 - 3];
-      const dy = pts[i * 3 + 1] - pts[i * 3 - 2];
-      const dz = pts[i * 3 + 2] - pts[i * 3 - 1];
-      acc += Math.hypot(dx, dy, dz);
-      if (acc >= gap) {
-        acc = 0;
-        out.push(pts[i * 3], pts[i * 3 + 1], pts[i * 3 + 2]);
-      }
-    }
-    this.world.setGuide(out, putt ? out.length / 3 : 0, 0.03);
-    this.predLand = putt ? null : r.land;
-    this.world.setMarker(this.predLand);
-    this.hud.drawMinimap(this.ball, this.heading, putt ? null : r.land);
-    const wd = Math.atan2(this.wind.x, -this.wind.z);
-    this.hud.setWind(hole.def.wind.mph, wd - this.heading);
+    g.visible = true;
+    const r = this.man.root, a = r.rotation.y, d = V(Math.sin(a) * 0.8 - Math.cos(a) * 0.32, -0.5, Math.cos(a) * 0.8 + Math.sin(a) * 0.32).normalize(), up = d.clone().negate(), x = V().crossVectors(V(0, 1, 0), d).normalize(), z = V().crossVectors(x, up);
+    r.updateMatrixWorld(true);
+    this.man.B.middle_01_r.getWorldPosition(g.position);
+    g.position.addScaledVector(d, -0.2);
+    g.position.y -= 0.02;
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, z));
   }
 
-  // ---------- swing ----------
-
-  swingAngles(pull, out) {
-    if (this.club.head === 'putter') {
-      out.phi = PUTT_ARC * pull;
-      out.theta = out.phi;
-    } else {
-      out.phi = PHI_TOP * Math.min(pull, 1.08);
-      out.theta = THETA_TOP * Math.pow(Math.min(pull, 1.06), 1.25);
+  // ---------- divots and ball marks ----------
+  scar(x, z, a, kind) {
+    const L = this.career.d.scars;
+    L.push({ x: +x.toFixed(2), z: +z.toFixed(2), a: +a.toFixed(2), k: kind });
+    if (L.length > 40) L.shift();
+    this.career.save();
+    this.world.scars(L);
+  }
+  nearScar(x, z, r) {
+    let best = null, bd = r;
+    for (const s of this.career.d.scars) {
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (!s.ok && d < bd) [best, bd] = [s, d];
     }
-    return out;
+    return best;
+  }
+  fix() {
+    const s = this.state === 'walk' && this.nearScar(this.me.x, this.me.z, 2.6);
+    if (!s) return;
+    const dx = s.x - this.me.x, dz = s.z - this.me.z, d = Math.hypot(dx, dz) || 1;
+    // step up to it
+    this.fixing = { s, t: 0, done: false, yaw: this.me.yaw };
+    this.me.x = s.x - (dx / d) * 0.42;
+    this.me.z = s.z - (dz / d) * 0.42;
+    this.me.yaw = Math.atan2(dx, dz);
+    this.stand();
+    this.state = 'fix';
+    this.pose = 'fix';
+    this.clubMesh.visible = false;
+    this.action();
+    this.stick.show(false);
+  }
+  fixStep(dt) {
+    const f = this.fixing;
+    f.t += dt;
+    this.man.kneel(smoothstep(0, 0.45, f.t) * (1 - smoothstep(1.5, 1.95, f.t)), f.t);
+    if (f.t > 0.95 && !f.done) {
+      f.done = true;
+      const L = this.career.d.scars, g = this.career.g;
+      if (f.s.k === 'mark') L.splice(L.indexOf(f.s), 1);
+      else f.s.ok = 1;
+      g.fixed = (g.fixed || 0) + 1;
+      g.money += 2;
+      this.career.save();
+      this.world.scars(L);
+      this.sfx.step('sand');
+      this.say(g.fixed === 1 ? 'Good as new. The superintendent slips you $2.' : `Good as new. $2 from the superintendent, ${g.fixed} fixed.`);
+    }
+    if (f.t > 2) {
+      this.me.yaw = f.yaw;
+      this.toWalk();
+    }
   }
 
-  beginDownswing(top) {
+  // buttons pinned to things you can touch
+  tags() {
+    const st = this.state, on = st === 'walk' || (st === 'drive' && Math.abs(this.cart.v) < 0.8), p = st === 'drive' ? this.cart : this.me, B = $('#tagBag'), F = $('#tagFix');
+    const q = this.tq || (this.tq = V()), put = (e, y) => {
+      q.project(this.cam);
+      const w = innerWidth, k = innerHeight;
+      let x = (q.x * 0.5 + 0.5) * w, z = (0.5 - q.y * 0.5) * k;
+      if (q.z > 1) [x, z] = [w - x, k * 0.6];
+      e.style.transform = `translate(${clamp(x, 62, w - 62)}px, ${clamp(z - y, 150, k - 250)}px) translate(-50%, -100%)`;
+    };
+    B.hidden = !(on && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 5);
+    if (!B.hidden) {
+      this.bagAt(q);
+      put(B, 10);
+    }
+    const s = st === 'walk' ? this.nearScar(this.me.x, this.me.z, 2.6) : null;
+    F.hidden = !s;
+    if (s) {
+      const t = s.k === 'mark' ? 'Fix ball mark' : 'Fix divot';
+      if (F.textContent !== t) F.textContent = t;
+      q.set(s.x, this.course.heightAt(s.x, s.z), s.z);
+      put(F, 12);
+    }
+  }
+
+  placeAddress() {
+    const m = this.man, a = Math.PI / 2 - this.aim, s = m.root.scale.x, bx = m.ball.x * s, bz = m.ball.z * s, C = Math.cos(a), Sn = Math.sin(a);
+    const x = this.ball.x - (bx * C + bz * Sn), z = this.ball.z - (-bx * Sn + bz * C);
+    this.me = { x, z, yaw: a };
+    const y0 = this.course.heightAt(x, z), yb = this.course.heightAt(this.ball.x, this.ball.z);
+    m.root.position.set(x, lerp(y0, yb, 0.35), z);
+    m.root.rotation.set(0, a, 0);
+  }
+
+  placeClub() {
+    const m = this.man, g = this.clubMesh;
+    if (!g.visible) return;
+    m.root.updateMatrixWorld(true);
+    const up = m.clubDir.clone().negate(), fx = m.clubFace.clone(), z = V().crossVectors(fx, up);
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, up, z)).premultiply(m.root.quaternion);
+    g.position.copy(m.hands).applyMatrix4(m.root.matrixWorld);
+  }
+
+  mods() {
+    return this.career.mods(this.club);
+  }
+
+  down(top) {
     this.state = 'down';
     this.sw.top = top;
-    this.sw.pull = top;
-    this.sw.tDown = 0;
+    this.sw.t = 0;
     if (this.club.head !== 'putter') this.sfx.whoosh(top);
   }
 
+  launch(power, dev, rand) {
+    const putt = this.club.head === 'putter', m = this.mods(), lie = this.lie === S.TEE || this.lie === S.PATH ? S.FAIRWAY : this.lie;
+    return makeLaunch({ club: this.club, power: putt ? Math.pow(power, 1.6) : power, dev: dev * (putt ? 1 : m.dev), heading: this.aim, lie, puttRange: PUTT_MAX, rand, mods: putt ? { noise: 1.6 - this.career.g.dna.putting * 0.011 } : m });
+  }
+
   impact() {
-    const pad = this.hud.pad;
-    const club = this.club;
-    const putt = club.head === 'putter';
-    let dev = this.auto ? this.auto.dev : pad.dev * (pad.progress < 0.35 ? 0.5 : 1);
-    const dur = this.sw.tDown;
-    const tempo = putt || this.auto ? 1 : lerp(1, 0.86, smoothstep(0.22, 0.42, dur));
-    const power = clamp(this.sw.top, 0.03, 1.12) * tempo;
-    const launch = makeLaunch({ club, power, dev, heading: this.heading, lie: this.lie, puttRange: this.puttRange, rand: Math.random });
+    const putt = this.club.head === 'putter', auto = this.auto, dev = auto ? auto.dev : this.pad.dev * (this.pad.prog < 0.35 ? 0.5 : 1), tempo = putt || auto ? 1 : lerp(1, 0.86, smoothstep(0.24, 0.44, this.sw.t));
     this.auto = null;
-    this.prev = { x: this.ball.x, z: this.ball.z };
+    const power = clamp(this.sw.top, 0.03, 1.12) * tempo, l = this.launch(power, dev, Math.random), c = this.course, b = this.ball;
+    this.prev = { ...b };
     this.strokes++;
-    this.shotId++;
-    this.sim.place(this.ball.x, this.ball.z);
-    this.sim.launch(launch, this.shotId);
-    const pred = simulate(this.hole, this.prev, launch, this.wind, { trees: true, shotId: this.shotId, every: 30 });
-    this.flight = {
-      t: 0,
-      putt,
-      pred,
-      start: { x: this.ball.x, z: this.ball.z },
-      dir: { x: Math.sin(this.heading), z: -Math.cos(this.heading) },
-      fromTee: this.lie === S.TEE,
-      chip: pred.apex < 9,
-      hx: Math.sin(this.heading),
-      hz: -Math.cos(this.heading),
-    };
-    this.state = 'flight';
-    this.spinUses = 0;
-    this.sw.through = 0;
-    this.sw.F = putt ? clamp(this.sw.top, 0.1, 1.1) : clamp(power * 1.15, 0.22, 1);
-    this.sfx.impact(club.head, Math.min(power, 1));
-    this.kick = putt ? 0 : 0.5 + 0.5 * Math.min(power, 1);
-    this.world.trailReset();
-    this.world.setGuide([], 0);
-    this.world.setMarker(null);
-    this.hud.controls(false);
-    this.hud.pad.setEnabled(false);
-    this.hud.flight(putt ? '0 FT' : '0 YDS', putt ? '' : 'SWIPE TO ADD SPIN');
-    this.hud.setScore(this.totalToPar(), this.strokes);
-    // tell the player what their thumb did
-    const a = Math.abs(dev);
-    let tag = 'PURE';
-    if (a >= 0.035) {
-      const right = dev > 0;
-      if (putt) tag = right ? 'PUSHED' : 'PULLED';
-      else if (a < 0.14) tag = right ? 'FADE' : 'DRAW';
-      else if (a < 0.3) tag = right ? 'SLICE' : 'HOOK';
-      else tag = right ? 'BIG SLICE' : 'BIG HOOK';
-    }
-    if (!putt && tempo < 0.97) tag += ' · SLOW';
-    if (!putt && this.sw.top > 1.005) tag += ' · OVERSWING';
-    this.hud.swingTag(`${tag} · ${Math.round(power * 100)}%`);
+    this.shot = (this.shot || 0) + 1;
+    const w = this.windVec(this.mods().wind);
+    this.sim = new BallSim(c, w, { onEvent: (t, d) => this.onBall(t, d), cupMul: this.career.cup(this.toPin) });
+    if (this.mode === 'range') this.sim.cup = false;
+    this.sim.place(b.x, b.z);
+    this.sim.launch(l, this.shot);
+    const p = simulate(c, b, l, w, { trees: true, shotId: this.shot, every: 30, cup: false });
+    this.fly = { t: 0, putt, fromTee: this.lie === S.TEE, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex };
+    this.state = 'fly';
+    this.sw.thru = 0;
+    this.sw.F = putt ? clamp(this.sw.top, 0.12, 1) : clamp(power * 1.12, 0.2, 1);
+    this.sfx.impact(this.club.head, Math.min(power, 1));
+    const y = c.heightAt(b.x, b.z);
+    if (this.lie === S.SAND) this.world.burst(b.x, y, b.z, this.fly.dir, 'sand');
+    else if (!putt && !this.fly.fromTee && power > 0.35) this.world.burst(b.x, y, b.z, this.fly.dir, 'turf');
+    if (!putt && this.club.head !== 'wood' && power > 0.45 && this.mode !== 'range' && [S.FAIRWAY, S.ROUGH, S.TEE, S.FRINGE].includes(this.lie)) this.scar(b.x + this.fly.dir.x * 0.09, b.z + this.fly.dir.z * 0.09, this.aim, 'divot');
+    this.world.tee.visible = false;
+    this.line.visible = false;
+    this.pad.show(false);
+    $('#club').hidden = true;
+    this.action();
+    if (!putt) this.hint('spin', 'Swipe while it flies to work the spin.', 4000);
   }
 
   airSpin(dx, dy) {
-    if (!this.flight || this.flight.putt || this.sim.mode !== 'air' || this.spinUses >= 3) return;
-    if (Math.hypot(dx, dy) < 28) return;
-    this.spinUses++;
-    let label;
-    if (Math.abs(dy) > Math.abs(dx)) {
-      this.sim.addSpin(dy > 0 ? 190 : -190, 0);
-      label = dy > 0 ? 'BACKSPIN' : 'TOPSPIN';
-    } else {
-      this.sim.addSpin(0, dx > 0 ? 110 : -110);
-      label = dx > 0 ? 'SPIN RIGHT' : 'SPIN LEFT';
-    }
+    const f = this.fly;
+    if (!f || f.putt || this.sim.mode !== 'air' || f.spins >= (this.career.has('spin') ? 6 : 3) || Math.hypot(dx, dy) < 28) return;
+    f.spins++;
+    if (Math.abs(dy) > Math.abs(dx)) this.sim.addSpin(dy > 0 ? 180 : -180, 0);
+    else this.sim.addSpin(0, dx > 0 ? 100 : -100);
     this.sfx.tick();
-    this.hud.flight($('flightDist').textContent, `${label} ×${this.spinUses}`);
   }
 
-  onBallEvent(type, d) {
-    if (type === 'bounce') {
-      const kind = d.surface === S.SAND ? 'sand' : d.surface === S.GREEN || d.surface === S.FRINGE ? 'green' : 'turf';
-      this.sfx.land(kind, d.impact / 16);
-    } else if (type === 'water') this.sfx.splash();
-    else if (type === 'tree' || type === 'trunk') this.sfx.tree();
-    else if (type === 'holed') this.sfx.cup();
-    else if (type === 'lip') this.sfx.lip();
+  onBall(t, d) {
+    const s = this.sim, far = V(s.x, s.y, s.z).distanceTo(this.cam.position), k = clamp(40 / Math.max(far, 1), 0.05, 1);
+    if (t === 'bounce') {
+      if (far < 90) this.sfx.land(d.surface === S.SAND ? 'sand' : d.surface === S.GREEN || d.surface === S.FRINGE ? 'green' : 'turf', (d.impact / 16) * k);
+      if (d.surface === S.SAND && d.first) this.world.burst(s.x, s.y, s.z, { x: 0, z: 0 }, 'sand');
+      if (d.surface === S.PATH) this.sfx.lip();
+      if (d.surface === S.GREEN && d.first && d.impact > 7 && this.mode !== 'range') this.scar(s.x, s.z, 0, 'mark');
+    } else if (t === 'water') {
+      this.sfx.splash();
+      this.world.burst(s.x, s.y, s.z, { x: 0, z: 0 }, 'water');
+    } else if (t === 'tree' || t === 'trunk') {
+      this.sfx.tree();
+      this.fly.tree = true;
+    } else if (t === 'holed') this.sfx.cup();
+    else if (t === 'lip') this.sfx.lip();
   }
 
-  resolveShot() {
-    const sim = this.sim;
-    const hole = this.hole;
-    const par = hole.def.par;
-    this.hud.flight(null);
-    if (sim.mode === 'holed') return this.holeDone();
-    const wasPutt = this.flight.putt;
-    if (sim.mode === 'water') {
+  // What you could honestly say from where you stood
+  callIt(surf, off) {
+    const f = this.fly, side = off > 0 ? 'right' : 'left', a = Math.abs(off);
+    if (f.tree) return pick(['You heard wood.', 'That found a tree.', 'Timber.']);
+    if (f.near) return null;
+    if (surf === S.GREEN) return pick(['That might be on the dance floor.', 'Looked good all the way.', 'Go see how close.']);
+    if (surf === S.SAND) return `Puff of sand, ${side}.`;
+    if (surf === S.FAIRWAY || surf === S.FRINGE) return a < 0.05 ? pick(['Right down Main Street.', 'Never left the flag.']) : `Good. A little ${side} of the middle.`;
+    if (surf === S.OB) return `Gone. Way ${side}, over the fence.`;
+    if (surf === S.PATH) return 'Cart path. That took a big hop.';
+    return a > 0.2 ? `A long way ${side}. Good luck.` : `Drifted ${side}, into the rough.`;
+  }
+
+  settle() {
+    const s = this.sim, c = this.course, f = this.fly, b = this.prev;
+    if (this.mode === 'range') return this.rangeShot();
+    if (s.mode === 'holed') return this.holed();
+    const off = wrap(Math.atan2(s.x - b.x, -(s.z - b.z)) - Math.atan2(f.dir.x, -f.dir.z));
+    if (s.mode === 'water') {
       this.strokes++;
-      const dx = sim.lastDry.x - sim.x;
-      const dz = sim.lastDry.z - sim.z;
-      const l = Math.hypot(dx, dz) || 1;
-      let nx = sim.lastDry.x + (dx / l) * 2.5;
-      let nz = sim.lastDry.z + (dz / l) * 2.5;
-      for (let k = 0; k < 10 && (hole.surfaceAt(nx, nz) === S.WATER || hole.surfaceAt(nx, nz) === S.OB); k++) {
-        nx += (dx / l) * 2;
-        nz += (dz / l) * 2;
-      }
-      if (hole.surfaceAt(nx, nz) === S.WATER || hole.surfaceAt(nx, nz) === S.OB) {
-        nx = this.prev.x;
-        nz = this.prev.z;
-      }
-      this.ball = { x: nx, z: nz };
-      this.hud.callout('WATER HAZARD', 'DROP · +1 STROKE');
+      let x = s.lastDry.x, z = s.lastDry.z;
+      const l = Math.hypot(b.x - x, b.z - z) || 1;
+      for (let k = 0; k < 60 && (c.dist(x, z, 3) < 2.2 || !c.inBounds(x, z, 4)); k++) [x, z] = [x + ((b.x - x) / l) * 1.5, z + ((b.z - z) / l) * 1.5];
+      this.ball = { x, z };
+      this.shout('Wet', 'One stroke. Drop where it crossed.');
       this.sfx.groan();
+    } else if (c.surfaceAt(s.x, s.z) === S.OB) {
+      this.strokes++;
+      this.ball = { ...b };
+      this.shout('Out of bounds', 'One stroke. Hit it again.');
+      this.sfx.groan();
+      this.putBall(f.fromTee);
+      if (this.tooMany()) return;
+      return this.address();
     } else {
-      const surf = hole.surfaceAt(sim.x, sim.z);
-      if (surf === S.OB) {
-        this.strokes++;
-        this.ball = { x: this.prev.x, z: this.prev.z };
-        this.hud.callout('OUT OF BOUNDS', 'REPLAY · +1 STROKE');
-        this.sfx.groan();
-      } else {
-        this.ball = { x: sim.x, z: sim.z };
-        const d = Math.hypot(hole.pin.x - sim.x, hole.pin.z - sim.z);
-        const hit = Math.hypot(sim.x - this.flight.start.x, sim.z - this.flight.start.z);
-        if (wasPutt) {
-          this.hud.swingTag(`${formatDistance(d)} LEFT`, 1800);
-        } else if (surf === S.GREEN) {
-          this.hud.callout('ON THE GREEN', `${formatDistance(d)} TO THE HOLE`, true);
-          if (d < 4.5) this.sfx.applause(d < 1.5 ? 1 : 0.5);
-        } else if (surf === S.FAIRWAY) {
-          if (this.flight.fromTee && par > 3) this.hud.callout(`${Math.round(toYards(hit))} YARDS`, 'FAIRWAY', true);
-          else this.hud.callout('FAIRWAY', `${formatDistance(d)} TO THE PIN`, true);
-        } else if (surf === S.SAND) {
-          this.hud.callout('BUNKER', `${formatDistance(d)} TO THE PIN`);
-        } else if (surf === S.FRINGE) {
-          this.hud.callout('FRINGE', `${formatDistance(d)} TO THE HOLE`, true);
-        } else {
-          this.hud.callout('ROUGH', `${formatDistance(d)} TO THE PIN`);
-        }
-      }
+      this.ball = { x: s.x, z: s.z };
+      const surf = c.surfaceAt(s.x, s.z), yds = Math.round(toYards(Math.hypot(s.x - b.x, s.z - b.z))), d = Math.hypot(s.x - c.pin.x, s.z - c.pin.z);
+      const line = this.callIt(surf, off);
+      if (line) this.say(line, 4200);
+      if (f.fromTee && this.hole.par > 3 && surf === S.FAIRWAY) this.tryRecord('drive', yds, false, `${yds} yards`);
+      if (f.fromTee && this.hole.par === 3 && surf === S.GREEN) this.tryRecord(`pin${this.hole.n}`, Math.max(1, Math.round(toFeet(d))), true, `${Math.max(1, Math.round(toFeet(d)))} feet`);
+      if (surf === S.GREEN && d < 3 && !f.putt) this.sfx.applause(0.5);
     }
-    const max = par * 2 + 2;
-    if (this.strokes >= max) {
-      this.strokes = max;
-      this.hud.callout('PICK IT UP', `MAX ${max} ON THIS HOLE`);
-      return this.holeDone(true);
-    }
-    this.setupShot();
+    if (this.tooMany()) return;
+    this.putBall(false);
+    this.keep();
+    const g = Math.hypot(this.ball.x - this.me.x, this.ball.z - this.me.z);
+    if (g < 13 || (f.near && g < 26 && c.surfaceAt(this.ball.x, this.ball.z) === S.GREEN)) return this.address();
+    this.walkFrom = performance.now();
+    this.found = false;
+    this.me.yaw = Math.atan2(f.dir.x, f.dir.z);
+    this.toWalk();
+    if (this.career.has('eagle')) this.showBall(1e9);
+    this.card();
+    this.hint('find', 'Your watch has the yardage. The ball you have to find yourself.', 6500);
   }
 
-  holeDone(pickedUp = false) {
-    const hole = this.hole;
-    const par = hole.def.par;
-    this.scores.push(this.strokes);
-    this.state = 'holed';
-    this.holedT = 0;
-    this.hud.controls(false);
-    this.hud.pad.setEnabled(false);
-    this.hud.setScore(this.totalToPar(), this.strokes);
-    if (!pickedUp) {
-      const d = this.strokes - par;
-      this.hud.callout(scoreName(this.strokes, par), `HOLE ${hole.def.n} · ${this.strokes} ${this.strokes === 1 ? 'STROKE' : 'STROKES'}`, d <= 0, 3200);
-      if (d <= 0) this.sfx.applause(d < 0 ? 1 : 0.5);
-    }
-  }
-
-  nextHole() {
-    if (this.holeIndex + 1 < COURSE.holes.length) {
-      this.loadHole(this.holeIndex + 1);
-      return;
-    }
-    this.state = 'card';
-    this.hud.show(false);
-    const tot = this.scores.reduce((a, b) => a + b, 0);
-    const best = parseInt(store.get(BEST_KEY) || '', 10) || 0;
-    const isBest = !best || tot < best;
-    if (isBest) store.set(BEST_KEY, String(tot));
-    this.hud.scorecard(COURSE, COURSE.holes, this.scores, best, isBest);
-    this.showBest();
-  }
-
-  // ---------- cameras ----------
-
-  addressCam(pos, look) {
-    const hole = this.hole;
-    const putt = this.club.head === 'putter';
-    const by = hole.heightAt(this.ball.x, this.ball.z);
-    const dx = Math.sin(this.heading);
-    const dz = -Math.cos(this.heading);
-    const rx = Math.cos(this.heading);
-    const rz = Math.sin(this.heading);
-    const back = putt ? (this.portrait ? 5.2 : 3.6) : this.portrait ? 8.6 : 5.8;
-    const up = putt ? (this.portrait ? 2.5 : 1.7) : this.portrait ? 3.1 : 2.1;
-    const side = putt ? 0.0 : this.portrait ? 0.25 : 0.95;
-    pos.set(this.ball.x - dx * back + rx * side, by + up, this.ball.z - dz * back + rz * side);
-    const near = hole.treesNear(pos.x, pos.z);
-    for (let i = 0; i < near.length; i++) {
-      const t = near[i];
-      const ox = pos.x - t.x;
-      const oz = pos.z - t.z;
-      const d = Math.hypot(ox, oz);
-      if (d < 2.2) {
-        // slide sideways, away from the trunk
-        const s = ox * rx + oz * rz >= 0 ? 1 : -1;
-        pos.x += rx * s * (2.2 - d);
-        pos.z += rz * s * (2.2 - d);
-      }
-    }
-    const gy = hole.heightAt(pos.x, pos.z);
-    if (pos.y < gy + 0.9) pos.y = gy + 0.9;
-    if (putt) {
-      const ahead = clamp(this.distPin * 0.8, 1.5, 9);
-      look.set(this.ball.x + dx * ahead, by + (this.portrait ? -0.9 : 0.1), this.ball.z + dz * ahead);
-    } else {
-      look.set(this.ball.x + dx * 42, by + (this.portrait ? -4.6 : 0.2), this.ball.z + dz * 42);
-    }
-  }
-
-  updateCamera(dt) {
-    const cam = this.camera;
-    const hole = this.hole;
-    const pos = this.tmp;
-    const look = this.tmp2;
-    let rate = 5;
-    let lookRate = 8;
-    const bp = this.world.ball.position;
-    if (this.state === 'intro') {
-      const u = this.introT / 6.2;
-      const pin = hole.pin;
-      this.addressCam(pos, look);
-      if (u < 0.5) {
-        const k = easeInOut(u / 0.5);
-        const a0 = Math.atan2(hole.tee.x - pin.x, hole.tee.z - pin.z) - 0.7;
-        const ang = a0 + k * 1.1;
-        const r = lerp(40, 30, k);
-        pos.set(pin.x + Math.sin(ang) * r, 0, pin.z + Math.cos(ang) * r);
-        pos.y = Math.max(hole.heightAt(pos.x, pos.z), hole.waterLevel) + lerp(11, 6.5, k);
-        look.set(pin.x, pin.y + 1.2, pin.z);
-        if (!this.introA) this.camSnap = true;
-        this.introA = true;
-      } else {
-        const k = easeInOut((u - 0.5) / 0.5);
-        if (this.introA) this.camSnap = true;
-        this.introA = false;
-        const dx = Math.sin(this.heading);
-        const dz = -Math.cos(this.heading);
-        const ty = hole.tee.y;
-        pos.lerpVectors(this.focus.set(hole.tee.x - dx * 30, ty + 17, hole.tee.z - dz * 30), pos, k);
-        look.lerpVectors(this.focus.set(hole.tee.x + dx * 130, ty, hole.tee.z + dz * 130), look, k);
-      }
-      rate = 30;
-      lookRate = 30;
-    } else if (this.state === 'flight' || this.state === 'settle') {
-      const f = this.flight;
-      const sim = this.sim;
-      pos.copy(cam.position);
-      look.copy(bp);
-      if (f.putt) {
-        const back = this.portrait ? 4.4 : 3.5;
-        pos.set(bp.x - f.dir.x * back, bp.y + (this.portrait ? 1.9 : 1.6), bp.z - f.dir.z * back);
-        look.set(bp.x + f.dir.x * 1.2, bp.y, bp.z + f.dir.z * 1.2);
-        rate = 1.4;
-        lookRate = 6;
-      } else {
-        // ball cam: trail the shot all the way down, the way the old console games did
-        if (f.t > 0.4) {
-          let hx = sim.vx;
-          let hz = sim.vz;
-          const hl = Math.hypot(hx, hz);
-          if (hl > 2 && sim.mode === 'air') {
-            f.hx = hx / hl;
-            f.hz = hz / hl;
-          }
-          const rolling = sim.mode !== 'air';
-          const back = f.chip ? 6.5 : rolling ? 8 : 11;
-          const high = f.chip ? 2.2 : rolling ? 2.6 : 3.2 + clamp(-sim.vy * 0.12, 0, 4);
-          pos.set(bp.x - f.hx * back, bp.y + high, bp.z - f.hz * back);
-          rate = rolling ? 2.2 : 3.2;
-          // look a touch ahead of the ball so the landing area is in frame
-          const lead = rolling ? 0 : 0.35;
-          look.set(bp.x + sim.vx * lead, bp.y + Math.min(sim.vy, 0) * lead, bp.z + sim.vz * lead);
-        }
-        lookRate = 12;
-      }
-      const gy = Math.max(hole.heightAt(pos.x, pos.z), hole.waterLevel);
-      if (pos.y < gy + 0.8) pos.y = gy + 0.8;
-    } else if (this.state === 'holed') {
-      const pin = hole.pin;
-      const a = Math.atan2(cam.position.x - pin.x, cam.position.z - pin.z) + dt * 0.12;
-      const r = clamp(Math.hypot(cam.position.x - pin.x, cam.position.z - pin.z), 5, 9);
-      pos.set(pin.x + Math.sin(a) * r, pin.y + 2.2, pin.z + Math.cos(a) * r);
-      look.set(pin.x, pin.y + 0.6, pin.z);
-      rate = 2;
-    } else {
-      this.addressCam(pos, look);
-      rate = 7;
-      lookRate = 9;
-    }
-    if (this.camSnap) {
-      cam.position.copy(pos);
-      this.camLook.copy(look);
-      this.camSnap = false;
-    } else {
-      const kp = 1 - Math.exp(-rate * dt);
-      const kl = 1 - Math.exp(-lookRate * dt);
-      cam.position.lerp(pos, kp);
-      this.camLook.lerp(look, kl);
-    }
-    cam.lookAt(this.camLook);
-    if (this.kick > 0.001) {
-      this.kick *= Math.exp(-7 * dt);
-      cam.fov = (this.portrait ? 60 : 44) - this.kick * 2.4;
-      cam.updateProjectionMatrix();
-    }
-  }
-
-  // ---------- main loop ----------
-
-  frame() {
-    const now = performance.now();
-    let dt = (now - this.last) / 1000;
-    this.last = now;
-    this.frameMs = lerp(this.frameMs, dt * 1000, 0.05);
-    dt = Math.min(dt, 0.05);
-    if (!this.hole || this.state === 'title' || this.state === 'loading' || this.state === 'card') return;
-    this.update(dt);
-    this.updateCamera(dt);
-    this.world.update(dt, this.camera, this.focus);
-    this.renderer.render(this.world.scene, this.camera);
-    this.adaptQuality();
-  }
-
-  adaptQuality() {
-    // drop resolution a notch if the device can't hold a steady frame rate
-    if (this.frameMs > 27 && this.pixelRatio > 1) {
-      if (++this.slowFrames > 90) {
-        this.pixelRatio = Math.max(1, this.pixelRatio - 0.25);
-        this.renderer.setPixelRatio(this.pixelRatio);
-        this.slowFrames = 0;
-        this.frameMs = 16;
-      }
-    } else this.slowFrames = 0;
-  }
-
-  update(dt) {
-    const sw = this.sw;
-    const g = this.golfer;
-    const ang = (this.ang = this.ang || { phi: 0, theta: 0 });
-    const putt = this.club.head === 'putter';
-    this.focus.copy(g.root.position);
-
-    if (this.state === 'intro') {
-      this.introT += dt;
-      g.pose(0, 0, 0);
-      if (this.introT > 6.2) this.endIntro();
-      return;
-    }
-
-    if (this.state === 'aim') {
-      sw.pull = damp(sw.pull, 0, 12, dt);
-      this.placeGolfer();
-      this.swingAngles(sw.pull, ang);
-      g.pose(ang.phi + Math.sin(performance.now() * 0.0016) * 0.012, ang.theta, 0);
-      this.predClock += dt;
-      if (this.predDirty && this.predClock > 0.07) {
-        this.predClock = 0;
-        this.updatePrediction();
-      }
-      if (this.auto && this.auto.go) {
-        this.auto.go = false;
-        this.beginDownswing(this.auto.power);
-      }
-    } else if (this.state === 'back') {
-      sw.pull = damp(sw.pull, this.hud.pad.pull, 20, dt);
-      this.swingAngles(sw.pull, ang);
-      g.pose(ang.phi, ang.theta, 0);
-    } else if (this.state === 'down') {
-      sw.tDown += dt;
-      const pad = this.hud.pad;
-      const auto = sw.tDown / 0.42;
-      let d = Math.max(this.auto ? sw.tDown / 0.2 : pad.progress, auto);
-      d = Math.min(d, sw.tDown / 0.09);
-      this.swingAngles(sw.top, ang);
-      const dd = clamp(d, 0, 1);
-      g.pose(ang.phi * (1 - Math.pow(dd, 1.5)), ang.theta * (1 - Math.pow(dd, putt ? 1.5 : 2.6)), 0);
-      if (d >= 1) this.impact();
-    } else if (this.state === 'flight' || this.state === 'settle') {
-      // follow-through
-      sw.through = Math.min(1, sw.through + dt / (putt ? 0.5 : 0.62));
-      const f = easeOutCubic(sw.through);
-      if (putt) {
-        const a = -PUTT_ARC * sw.F * f * 1.1;
-        g.pose(a, a, smoothstep(0.5, 1, sw.through) * 0.6);
-      } else {
-        g.pose(-PHI_FIN * sw.F * f, -THETA_FIN * sw.F * Math.min(1, f * 1.2), smoothstep(0.08, 0.5, sw.through));
-      }
-      const sim = this.sim;
-      const fl = this.flight;
-      fl.t += dt;
-      if (this.state === 'flight') {
-        sim.advance(dt);
-        this.world.setBall(sim.x, sim.y, sim.z);
-        if (!fl.putt) this.world.trailPush(sim.x, sim.y, sim.z);
-        const d = Math.hypot(sim.x - fl.start.x, sim.z - fl.start.z);
-        this.hud.flight(fl.putt ? `${Math.round(toFeet(d))} FT` : `${Math.round(toYards(d))} YDS`);
-        if (sim.mode !== 'air' && sim.mode !== 'roll') {
-          this.state = 'settle';
-          this.settleT = 0;
-        }
-      } else {
-        this.settleT += dt;
-        if (this.settleT > (sim.mode === 'holed' ? 0.5 : 1.0)) this.resolveShot();
-      }
-      this.focus.set(sim.x, sim.y, sim.z);
-      if (fl.t < 0.6) this.focus.copy(g.root.position);
-    } else if (this.state === 'holed') {
-      this.holedT += dt;
-      this.focus.set(this.hole.pin.x, this.hole.pin.y, this.hole.pin.z);
-      if (this.holedT > 3.4) this.nextHole();
-    }
-  }
-
-  // ---------- test hooks ----------
-
-  // Swing without touching the screen: game.debugSwing(0.9, 0.05)
-  debugSwing(power, dev = 0) {
-    if (this.state !== 'aim') return false;
-    this.auto = { power: power === undefined ? this.pRec : power, dev, go: true };
+  tooMany() {
+    const m = this.hole.par * 2 + 2;
+    if (this.strokes < m) return false;
+    this.strokes = m;
+    this.shout('Pick it up', `${m} is the most you can take here`);
+    this.holed(true);
     return true;
   }
 
-  // Find the putt line that drops, for automated play-throughs.
-  debugReadPutt() {
-    if (this.club.head !== 'putter') return false;
-    const start = { x: this.ball.x, z: this.ball.z };
-    const base = Math.atan2(this.hole.pin.x - start.x, -(this.hole.pin.z - start.z));
-    let best = null;
-    for (let i = -30; i <= 30; i++) {
-      const h = base + i * 0.006;
-      for (const pm of [1, 1.08, 0.94, 1.16]) {
-        const p = Math.min(this.pRec * pm, 1.1);
-        const r = simulate(this.hole, start, makeLaunch({ club: this.club, power: p, dev: 0, heading: h, lie: this.lie, puttRange: this.puttRange }), { x: 0, z: 0 }, {});
-        const miss = r.mode === 'holed' ? -1 + Math.abs(i) * 0.001 : Math.hypot(r.rest.x - this.hole.pin.x, r.rest.z - this.hole.pin.z);
-        if (!best || miss < best.miss) best = { miss, h, p };
+  tryRecord(k, v, lower, text) {
+    const o = this.career.record(k, v, lower);
+    if (!o) return;
+    this.round.news.push(`${o.label}: ${text}, beating ${o.who}.`);
+    setTimeout(() => { this.shout('Course record', `${o.label}: ${text}`, 3800); this.sfx.applause(1); }, 900);
+  }
+
+  showBall(sec) {
+    this.beacon.visible = true;
+    this.beaconT = sec;
+  }
+
+  holed(up) {
+    const r = this.round, q = this.hole, s = this.strokes, f = this.fly;
+    r.me.push(s);
+    if (!up) {
+      this.world.ball.visible = false;
+      this.shout(scoreName(s, q.par).replace(/^./, (x) => x).toLowerCase().replace(/^./, (x) => x.toUpperCase()), '', 2600);
+      if (s <= q.par) this.sfx.applause(s < q.par ? 1 : 0.45);
+      if (f.putt) {
+        const ft = Math.round(toFeet(f.d0));
+        this.tryRecord('putt', ft, false, `${ft} feet`);
       }
     }
-    this.heading = best.h;
-    this.predDirty = true;
+    if (r.mode === 'skins') {
+      r.opp.forEach((o) => o.scores.push(localScore(q.par, o.skill)));
+      const best = Math.min(s, ...r.opp.map((o) => o.scores.at(-1))), who = [s, ...r.opp.map((o) => o.scores.at(-1))].filter((x) => x === best).length;
+      let t;
+      if (who > 1) {
+        r.pot += 20;
+        t = `Tied at ${best}. The skin carries, $${r.pot} next.`;
+      } else if (s === best) {
+        const v = this.career.earn(r.pot);
+        r.net += v;
+        r.skins++;
+        t = `Your skin. You take $${v}.`;
+        this.sfx.cash();
+        r.pot = 20;
+      } else {
+        const o = r.opp.find((x) => x.scores.at(-1) === best), v = Math.min(this.career.g.money, Math.round(r.pot / 2));
+        this.career.earn(-v);
+        r.net -= v;
+        t = `${o.name} makes ${best} and takes $${v} off you.`;
+        r.pot = 20;
+      }
+      setTimeout(() => this.say(t, 4500), 1300);
+    }
+    this.state = 'holed';
+    this.holdT = 0;
+    this.pad.show(false);
+    $('#club').hidden = true;
+    this.action();
+    this.card();
+  }
+
+  after() {
+    const r = this.round;
+    if (r.i < 8) {
+      this.beginHole(r.i + 1);
+      this.toWalk();
+      this.snap = true;
+      this.keep();
+      this.say(`Hole ${this.hole.n} next. Follow the cart path.`, 4500);
+      return;
+    }
+    const C = this.career, tot = r.me.reduce((a, b) => a + b, 0), pars = this.course.holes.map((q) => q.par), par = pars.reduce((a, b) => a + b, 0);
+    const old = C.record('low', tot, true), lines = [...r.news];
+    if (old) lines.unshift(`Course record. ${old.who} had it at ${old.v}.`);
+    if (!C.g.best || tot < C.g.best) C.g.best = tot;
+    let text = `${toPar(tot - par)} at Mulligan Municipal.`, head = `You shot ${tot}`;
+    if (r.mode === 'skins') text = `${r.skins} skin${r.skins === 1 ? '' : 's'}. You ${r.net >= 0 ? 'won' : 'lost'} $${Math.abs(r.net)}.`;
+    if (r.mode === 'open') {
+      r.opp = LOCALS.map((p) => ({ name: p.name, scores: pars.map((x) => localScore(x, p.skill + 0.12)) }));
+      const s = r.opp.map((o) => o.scores.reduce((a, b) => a + b, 0)), pos = 1 + s.filter((x) => x < tot).length, prize = [600, 300, 150][pos - 1] || 0;
+      const v = prize ? C.earn(prize) : 0;
+      head = pos === 1 ? 'City champion' : `You finished ${['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'][pos]}`;
+      text = v ? `${tot} strokes. The city owes you $${v}.` : `${tot} strokes. No check this time.`;
+    }
+    this.dropRound();
+    this.state = 'card';
+    this.hud(false);
+    this.menus.results({ head, text, me: r.me, opp: r.opp, pars, lines });
+    if (old) this.sfx.applause(1);
+  }
+
+  // ---------- range ----------
+  toRange() {
+    this.menus.clear();
+    this.mode = 'range';
+    this.round = null;
+    this.newDay();
+    this.wind.mph = 0;
+    this.world.windMph = 1;
+    const t = this.course.data.range.tee;
+    this.ball = { x: t[0], z: t[1] };
+    this.held = null;
+    this.cart.place(t[0] - 3.2, t[1] + 4.5, 0.5);
+    this.hud(true);
+    this.rangeClub = this.rangeClub ?? 6;
+    this.lastCarry = null;
+    this.putBall(true);
+    this.address();
+    this.say('Every club you hit goes in your yardage book.', 4500);
+    setTimeout(() => this.state === 'aim' && this.hint('swing', 'Pull the ball down to take it back. Flick up to swing.', 8000), 4700);
+  }
+  rangeShot() {
+    const s = this.sim, f = s.firstLand || s, y = toYards(Math.hypot(f.x - this.prev.x, f.z - this.prev.z));
+    this.lastCarry = Math.round(y);
+    if (this.fullSwing) {
+      const b = this.career.logRange(this.club.id, y);
+      this.say(b.length < 3 ? `${this.club.name[0] + this.club.name.slice(1).toLowerCase()}, ${Math.round(y)}. Hit ${3 - b.length} more to trust it.` : `Book says ${this.career.yardage(this.club.id)}.`);
+    } else this.say(`${Math.round(y)} yards. Only full swings go in the book.`);
+    this.ball = { ...this.prev };
+    this.strokes = 0;
+    this.putBall(true);
+    this.address();
+  }
+  leaveRange() {
+    this.mode = null;
+    this.menus.home();
+  }
+
+  // ---------- watch ----------
+  raiseWatch() {
+    if (this.mode === 'range' || !this.round || !['aim', 'walk', 'drive'].includes(this.state)) return;
+    const f = $('#face'), p = this.spot(), g = this.career.g, cv = h('canvas', { width: 640, height: 640 }), near = Math.hypot(p.x - this.hole.green[0], p.z - this.hole.green[1]) < 45, green = near && g.gear.watch === 2;
+    this.watch.drawBig(cv, this.hole, p, { green });
+    const close = () => { f.hidden = true; f.replaceChildren(); }, b = (t, fn) => h('button', { class: 'btn', onclick: () => { close(); fn && fn(); } }, t), look = this.teed && this.state !== 'aim';
+    const row = h('div', { class: 'row' });
+    if (look) row.append(b('Ask the marshal', () => { this.showBall(7); this.say('The marshal waves you over.'); }), b('Ride to the ball', () => this.jump(this.ball)), b('Lost ball, take a stroke', () => { this.strokes++; this.card(); if (!this.tooMany()) this.jump(this.ball); }));
+    if (!this.teed) row.append(b('Ride to the next tee', () => this.jump({ x: this.hole.cart[0], z: this.hole.cart[1] }, true)));
+    let sure = false;
+    row.append(h('button', { class: 'btn', onclick: (e) => { if (!sure) { sure = true; e.currentTarget.textContent = 'Quit for real?'; return; } close(); this.mode = null; this.dropRound(); this.menus.home(); } }, 'Quit round'), b('Lower the watch'));
+    f.replaceChildren(cv, row);
+    f.hidden = false;
+    cv.onclick = close;
+  }
+  jump(p, tee) {
+    const c = this.course, h0 = this.hole;
+    let x = p.x, z = p.z, best = 1e9;
+    if (!tee) {
+      // nearest open spot beside the ball for the cart
+      for (let a = 0; a < 6.28; a += 0.4) for (const r of [6, 9, 13]) {
+        const u = p.x + Math.cos(a) * r, v = p.z + Math.sin(a) * r, sf = c.surfaceAt(u, v);
+        if ([S.GREEN, S.SAND, S.WATER, S.OB, S.TEE, S.FRINGE].includes(sf) || c.dist(u, v, 3) < 3 || c.treesNear(u, v).some((t) => Math.hypot(t.x - u, t.z - v) < 2.2)) continue;
+        const s = r + Math.hypot(u - h0.tee[0], v - h0.tee[1]) * 0.05;
+        if (s < best) [best, x, z] = [s, u, v];
+      }
+    }
+    this.cart.place(x, z, Math.atan2((tee ? h0.tee[0] : p.x) - x, (tee ? h0.tee[1] : p.z) - z));
+    this.getOut();
+    if (!tee) this.me.yaw = Math.atan2(p.x - this.me.x, p.z - this.me.z);
+    this.camYaw = this.me.yaw;
+    this.stand();
+    this.snap = true;
+  }
+  spot() {
+    return this.state === 'drive' ? { x: this.cart.x, z: this.cart.z } : ['aim', 'back', 'down', 'fly', 'done'].includes(this.state) && this.ball ? this.ball : this.me;
+  }
+  drawWatch() {
+    if (this.mode === 'range') return this.watch.draw(this.watch.cv, { range: true, last: this.lastCarry });
+    if (!this.round) return;
+    const p = this.spot(), n = this.watch.numbers(this.hole, p.x, p.z), min = 17 * 60 + 42 + Math.floor((this.round.me.length * 13) + this.strokes * 2), g = this.career.g;
+    this.watch.draw(this.watch.cv, { n: this.hole.n, par: this.hole.par, f: n.f, m: n.m, b: n.b, plays: g.gear.watch > 0 ? n.plays : null, time: `${Math.floor(min / 60) - 12}:${String(min % 60).padStart(2, '0')}` });
+  }
+
+  // the line a putt will take at a good pace, for Green Readers only
+  readLine() {
+    this.lineDirty = false;
+    const show = this.club.head === 'putter' && this.mode !== 'range' && this.career.has('reader');
+    this.line.visible = show;
+    if (!show) return;
+    const c = this.course, b = this.ball, run = (p, every) => simulate(c, b, makeLaunch({ club: this.club, power: p, heading: this.aim, puttRange: PUTT_MAX }), { x: 0, z: 0 }, { cup: false, every });
+    let lo = 0.004, hi = 1.2;
+    for (let i = 0; i < 11; i++) {
+      const m = (lo + hi) / 2, r = run(m, 60);
+      if (Math.hypot(r.rest.x - b.x, r.rest.z - b.z) < this.toPin + 0.35) lo = m;
+      else hi = m;
+    }
+    const P = run(lo, 3).pts, A = this.line.geometry.attributes.position.array;
+    let n = 0, acc = 0;
+    for (let i = 3; i < P.length && n < 240; i += 3) {
+      acc += Math.hypot(P[i] - P[i - 3], P[i + 2] - P[i - 1]);
+      if (acc > 0.14) {
+        acc = 0;
+        A.set([P[i], c.heightAt(P[i], P[i + 2]) + 0.014, P[i + 2]], n * 3);
+        n++;
+      }
+    }
+    this.line.geometry.attributes.position.needsUpdate = true;
+    this.line.geometry.setDrawRange(0, n);
+  }
+
+  // ---------- frame ----------
+  tick() {
+    const now = performance.now(), raw = (now - this.last) / 1000;
+    this.last = now;
+    const dt = Math.min(raw, 0.05);
+    this.frame(dt);
+    // hold the frame rate by trading resolution first, then extras
+    if (raw < 0.25) this.ms = lerp(this.ms, raw * 1000, 0.04);
+    this.slow = this.ms > 24 ? (this.slow || 0) + 1 : 0;
+    if (this.slow > 70 && !this.noAdapt) {
+      this.slow = 0;
+      this.ms = 16;
+      if (this.scale > 1) {
+        this.scale = Math.max(1, this.scale - 0.25);
+        this.resize();
+      } else this.world.quality = Math.max(0.35, this.world.quality - 0.35);
+    }
+  }
+
+  frame(dt) {
+    const m = this.man, sw = this.sw, st = this.state, golf = this.pose === 'golf';
+    this.t = (this.t || 0) + dt;
+    if (golf) {
+      if (st === 'aim') {
+        sw.pull = damp(sw.pull, 0, 12, dt);
+        this.placeAddress();
+        m.swing('back', sw.pull + (0.5 + 0.5 * Math.sin(this.t * 1.5)) * 0.008);
+        if (this.lineDirty) this.readLine();
+        if (this.auto && this.auto.go) {
+          this.auto.go = false;
+          this.down(this.auto.power);
+        }
+      } else if (st === 'back') {
+        sw.pull = damp(sw.pull, this.pad.pull, 22, dt);
+        m.swing('back', Math.min(sw.pull, 1.0));
+      } else if (st === 'down') {
+        sw.t += dt;
+        const putt = this.club.head === 'putter', T = putt ? 0.34 : 0.27, u = clamp(Math.max(sw.t / 0.46, Math.min(this.auto ? 1 : this.pad.prog, sw.t / T)), 0, 1);
+        m.swing('down', Math.pow(u, putt ? 1 : 1.25), clamp(sw.top, 0.05, 1));
+        if (u >= 1) this.impact();
+      } else if (['fly', 'done', 'holed'].includes(st)) {
+        const putt = this.fly.putt;
+        sw.thru = Math.min(1, sw.thru + dt / (putt ? 0.55 : 0.85));
+        m.swing('thru', easeOutCubic(sw.thru), sw.F);
+      }
+      this.placeClub();
+    } else if (this.pose === 'walk') {
+      m.walk(this.phase, this.vel);
+      this.carry();
+    } else if (this.pose === 'fix') this.fixStep(dt);
+    else if (this.pose === 'drive') m.drive(this.cart.steer);
+    else m.idle(this.t);
+
+    if (st === 'walk') this.walkStep(dt);
+    else if (st === 'drive') {
+      const s = this.stick.read(), hit = this.cart.update(dt, Math.abs(s.y) < 0.1 && Math.abs(s.x) > 0.3 ? 0.25 : s.y, s.x);
+      if (hit > 1.2) this.sfx.bump(hit / 6);
+      this.sfx.motor(this.cart.v, true, this.cart.surface === S.PATH ? 0.5 : 1);
+    } else if (st === 'create' || st === 'menu' || st === 'title') this.stand();
+    if (st === 'fly') this.flight(dt);
+    else if (st === 'done') {
+      this.doneT += dt;
+      if (this.doneT > (this.sim.mode === 'holed' ? 0.5 : this.mode === 'range' ? 0.7 : 1.1)) this.settle();
+    } else if (st === 'holed') {
+      this.holdT += dt;
+      if (this.holdT > (this.round.mode === 'skins' ? 5.2 : 3.6)) this.after();
+    }
+    // flag comes out for short putts
+    if (this.round) this.world.pinFlags[this.round.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
+    this.prompts();
+    if (!$('#hud').hidden) this.drawWatch();
+    if (this.beacon.visible && this.ball) {
+      this.beaconT -= dt;
+      this.beacon.position.set(this.ball.x, this.course.heightAt(this.ball.x, this.ball.z) + 1.9 + Math.sin(this.t * 4) * 0.12, this.ball.z);
+      this.beacon.scale.setScalar(clamp(this.cam.position.distanceTo(this.beacon.position) / 14, 1, 7));
+      if (this.beaconT < 0) this.beacon.visible = false;
+    }
+    this.camera(dt);
+    if (!$('#hud').hidden) this.tags();
+    // the ball is its true size; past a few dozen paces you will not see it
+    const B = this.world.ball, bd = B.position.distanceTo(this.cam.position), flying = st === 'fly' || st === 'done';
+    this.world.minBall = flying ? 2.6 : st === 'walk' || st === 'drive' ? clamp(1.5 - bd / 45, 0, 1.2) : 1;
+    const f = this.focus || (this.focus = V());
+    if (st === 'fly' && this.fly.near) f.set(this.sim.x, this.sim.y, this.sim.z);
+    else m.root.getWorldPosition(f);
+    this.world.shadowBox(this.pose === 'drive' || st === 'walk' || st === 'menu' || st === 'title' ? 6.5 : 3.4);
+    sunShade.value = damp(sunShade.value, this.course.sunAt(f.x, f.y + 1, f.z, this.world.sun), 8, dt || 1);
+    this.world.render(dt, this.cam, f);
+  }
+
+  flight(dt) {
+    const s = this.sim, f = this.fly;
+    f.t += dt;
+    s.advance(dt);
+    this.world.ball.position.set(s.x, s.y, s.z);
+    this.world.ball.rotation.x -= dt * 30;
+    const land = this.mode === 'range' && s.firstLand && !f.putt;
+    if ((s.mode !== 'air' && s.mode !== 'roll') || land) {
+      this.fullSwing = this.sw.top > 0.9;
+      this.state = 'done';
+      this.doneT = 0;
+    }
+  }
+
+  camera(dt) {
+    const c = this.course, cam = this.cam, st = this.state, pos = (this.cp = this.cp || V()), look = (this.cl = this.cl || V()), T = this.tall;
+    let fov = 50, k = 6, kl = 9;
+    const dir = (a) => [Math.sin(a), -Math.cos(a)];
+    if (['title', 'menu', 'create', 'card'].includes(st)) {
+      const m = this.me, y = c.heightAt(m.x, m.z), face = st === 'create' && (this.pvTab === 'Face' || this.pvTab === 'Hair'), a = this.lobbyAt[2] + (face ? 0.32 : 0.5) + (st === 'create' ? 0 : Math.sin(this.t * 0.08) * 0.16), wide = innerWidth >= 720 && innerWidth >= innerHeight, T = wide ? 0 : 1, r = face ? 1.12 : lerp(4.0, st === 'create' ? 5.3 : 4.3, T), hy = (this.man.look.height || 1) * 1.62;
+      const at = face ? hy - 0.02 : lerp(0.95, st === 'create' ? -0.3 : 0.45, T), sx = Math.cos(a), sz = -Math.sin(a), sh = wide ? (face ? -0.24 : -0.95) : 0, dn = face ? lerp(0, 0.24, T) : 0;
+      pos.set(m.x + Math.sin(a) * r, y + (face ? hy : 1.35), m.z + Math.cos(a) * r);
+      look.set(m.x + sx * sh, y + at - dn, m.z + sz * sh);
+      fov = face ? 34 : lerp(38, 46, T);
+      if (st === 'create') this.me.yaw = this.me.yaw; else m.yaw = damp(m.yaw, this.lobbyAt[2] + 0.12, 3, dt);
+      k = kl = 7;
+    } else if (st === 'bag') {
+      const b = this.bagAt(), a = this.cart.yaw + 0.42 + Math.sin(this.t * 0.4) * 0.05;
+      pos.set(b.x - Math.sin(a) * 2.35, b.y + 0.7, b.z - Math.cos(a) * 2.35);
+      look.set(b.x, b.y - lerp(0.1, 0.78, T), b.z);
+      fov = lerp(44, 56, T);
+    } else if (st === 'fix') {
+      const a = this.me.yaw + 1.9, y = c.heightAt(this.me.x, this.me.z);
+      pos.set(this.me.x + Math.sin(a) * 2.9, y + 1.3, this.me.z + Math.cos(a) * 2.9);
+      look.set((this.me.x + this.fixing.s.x) / 2 - Math.sin(this.me.yaw) * 0.25, y + lerp(0.5, 0.15, T), (this.me.z + this.fixing.s.z) / 2 - Math.cos(this.me.yaw) * 0.25);
+      k = kl = 4;
+    } else if (st === 'walk' || st === 'drive') {
+      this.orbitT += dt;
+      const mv = st === 'walk' ? this.vel > 0.5 : Math.abs(this.cart.v) > 1;
+      if (this.orbitT > 1.4 && mv) this.orbit = damp(this.orbit, 0, 2.2, dt);
+      if (this.orbitT > 3 && mv) this.tilt = damp(this.tilt, 0, 1.2, dt);
+      const yaw = st === 'walk' ? this.me.yaw : this.cart.yaw + (this.cart.v < -0.5 ? 0 : 0), px = st === 'walk' ? this.me : this.cart;
+      if (mv) this.camYaw += wrap(yaw - this.camYaw) * (1 - Math.exp(-(st === 'walk' ? 1.7 : 3.4) * dt));
+      const a = this.camYaw + this.orbit, y = c.heightAt(px.x, px.z), r = st === 'walk' ? 3.7 : 5.4 + Math.abs(this.cart.v) * 0.07, up = (st === 'walk' ? 1.75 : 2.35) + this.tilt * 2.4;
+      pos.set(px.x - Math.sin(a) * r + (st === 'walk' ? -Math.cos(a) * 0.35 : 0), y + up, pos.z);
+      pos.z = px.z - Math.cos(a) * r + (st === 'walk' ? Math.sin(a) * 0.35 : 0);
+      look.set(px.x + Math.sin(a) * 6, y + (st === 'walk' ? 1.05 : 1.0) - this.tilt * 2.6 - T * 0.35, px.z + Math.cos(a) * 6);
+      fov = lerp(52, 62, T) + (st === 'drive' ? clamp(this.cart.v, 0, 11) * 0.8 : 0);
+      k = st === 'walk' ? 9 : 11;
+      kl = 11;
+    } else if (this.ball) {
+      const [dx, dz] = dir(this.aim), rx = -dz, rz = dx, b = st === 'fly' || st === 'done' || st === 'holed' ? this.prev : this.ball, y = c.heightAt(b.x, b.z), putt = this.club.head === 'putter';
+      const back = putt ? lerp(3.1, 3.7, T) : lerp(4.6, 5.3, T), up = putt ? 1.15 : lerp(1.5, 1.7, T), sd = putt ? lerp(0.1, -0.12, T) : lerp(0.1, -0.38, T);
+      pos.set(b.x - dx * back + rx * sd, y + up, b.z - dz * back + rz * sd);
+      const far = putt ? Math.max(this.toPin, 3) : 60;
+      look.set(b.x + dx * far, putt ? lerp(y, c.pin.y, 0.8) + lerp(-0.12, -0.5, T) * (far / 4) : y + lerp(0.5, -5.2, T), b.z + dz * far);
+      fov = putt ? lerp(40, 50, T) : lerp(44, 54, T);
+      if (st === 'fly' || st === 'done') {
+        const s = this.sim, f = this.fly, d = Math.hypot(s.x - pos.x, s.z - pos.z);
+        if (f.near) {
+          if (f.putt) {
+            const q = clamp(Math.hypot(s.x - b.x, s.z - b.z) / Math.max(this.toPin, 1), 0, 1.2) * 0.55;
+            pos.lerp(V(s.x - dx * 2.2 + rx * 0.5, y + 0.95, s.z - dz * 2.2 + rz * 0.5), q);
+            look.set(lerp(s.x, c.pin.x, 0.35), lerp(s.y, c.pin.y, 0.35), lerp(s.z, c.pin.z, 0.35));
+            k = 2.4;
+          } else {
+            look.set(s.x, s.y, s.z);
+            fov = lerp(fov, 34, clamp(d / 30, 0, 1));
+          }
+        } else {
+          // you stand and watch it, like everyone else
+          const w = smoothstep(0.12, 0.9, f.t);
+          look.lerp(V(s.x, s.y + d * 0.015, s.z), w * 0.96);
+          fov = lerp(fov, lerp(15, 21, T), smoothstep(30, 210, d));
+          kl = 7;
+        }
+        // never through the golfer
+        const m = this.man.root.position, ex = pos.x - m.x, ez = pos.z - m.z, ed = Math.hypot(ex, ez);
+        if (ed < 1.7) pos.set(m.x + (ex / (ed || 1)) * 1.7, pos.y, m.z + (ez / (ed || 1)) * 1.7);
+      } else if (st === 'holed') {
+        const a = Math.atan2(cam.position.x - c.pin.x, cam.position.z - c.pin.z) + dt * 0.1;
+        pos.set(c.pin.x + Math.sin(a) * 4.6, c.pin.y + 1.5, c.pin.z + Math.cos(a) * 4.6);
+        look.set(c.pin.x, c.pin.y + 0.75, c.pin.z);
+        k = kl = 1.8;
+        fov = 48;
+      }
+    }
+    // stay out of the ground and out of tree trunks
+    const g = Math.max(c.heightAt(pos.x, pos.z), c.waterLevel) + 0.35;
+    if (pos.y < g) pos.y = g;
+    for (const t of c.treesNear(pos.x, pos.z)) {
+      const x = pos.x - t.x, z = pos.z - t.z, d = Math.hypot(x, z), r = t.tr + 0.7;
+      if (d < r) [pos.x, pos.z] = [t.x + (x / (d || 1)) * r, t.z + (z / (d || 1)) * r];
+    }
+    if (this.snap) {
+      this.snap = false;
+      cam.position.copy(pos);
+      this.look.copy(look);
+      cam.fov = fov;
+    } else {
+      cam.position.lerp(pos, 1 - Math.exp(-k * dt));
+      this.look.lerp(look, 1 - Math.exp(-kl * dt));
+      cam.fov = damp(cam.fov, fov, 4, dt);
+    }
+    if (['aim', 'fly', 'done', 'holed'].includes(st)) {
+      const m = this.man.root.position, ex = cam.position.x - m.x, ez = cam.position.z - m.z, ed = Math.hypot(ex, ez);
+      if (ed < 1.3) cam.position.set(m.x + (ex / (ed || 1)) * 1.3, cam.position.y, m.z + (ez / (ed || 1)) * 1.3);
+    }
+    const f2 = Math.max(c.heightAt(cam.position.x, cam.position.z), c.waterLevel) + 0.3;
+    if (cam.position.y < f2) cam.position.y = f2;
+    cam.updateProjectionMatrix();
+    cam.lookAt(this.look);
+  }
+
+  // ---------- for automated play-throughs ----------
+  ff(sec, until) {
+    const w = this.world, r = w.render;
+    w.render = () => {};
+    let t = 0;
+    for (; t < sec && !(until && until()); t += 1 / 60) this.frame(1 / 60);
+    w.render = r;
+    this.frame(0.001);
+    return t;
+  }
+  test(power, dev = 0) {
+    if (this.state !== 'aim') return false;
+    this.auto = { power, dev, go: true };
+    return true;
+  }
+  solve() {
+    const c = this.course, b = this.ball, putt = this.club.head === 'putter', w = this.windVec(this.mods().wind), pin = c.pin;
+    let best = null;
+    const a0 = Math.atan2(pin.x - b.x, -(pin.z - b.z)), base = this.aim, long = !putt && this.toPin > this.club.carry * 1.05;
+    for (const da of putt ? [...Array(41)].map((_, i) => (i - 20) * 0.008) : [-0.03, 0, 0.03]) for (let p = 0.1; p <= 1.01; p += putt ? 0.02 : 0.05) {
+      this.aim = (long ? base : a0) + da;
+      const r = simulate(c, b, this.launch(p, 0, null), w, { trees: true, cup: putt });
+      const m = r.mode === 'holed' ? -1 : r.mode === 'water' ? 999 : long ? -p + Math.abs(da) : Math.hypot(r.rest.x - pin.x, r.rest.z - pin.z);
+      if (!best || m < best.m) best = { m, p, a: this.aim };
+    }
+    this.aim = best.a;
     return best;
   }
 }
 
-function boot() {
-  try {
-    window.game = new Game();
-  } catch (err) {
-    const el = $('fatal');
-    el.classList.remove('hidden');
-    el.textContent = 'MUNI STAR needs WebGL to run. Try a recent version of Safari or Chrome. (' + err.message + ')';
-    throw err;
-  }
-}
-boot();
+const game = new Game();
+window.game = game;
+game.boot().catch((e) => {
+  console.error(e);
+  const l = $('#load');
+  if (l) l.replaceChildren(h('h2', {}, 'MUNI STAR could not start'), h('p', { style: 'padding:0 30px;text-align:center' }, 'It needs an up-to-date Safari or Chrome with 3D graphics turned on. Close other tabs and reload.'));
+});

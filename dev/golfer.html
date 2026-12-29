@@ -1,0 +1,12 @@
+<!doctype html><meta charset="utf-8"><title>golfer viewer</title><style>body{margin:0;background:#8d9cae}</style><canvas id="c"></canvas>
+<script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from 'three'; import { loadBody, Human, sunView } from '../src/human.js';
+const r=new THREE.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true}); r.setSize(innerWidth,innerHeight); r.toneMapping=THREE.ACESFilmicToneMapping; r.shadowMap.enabled=true; r.setClearColor(0x8d9cae);
+const s=new THREE.Scene(), cam=new THREE.PerspectiveCamera(30,innerWidth/innerHeight,.05,50); s.add(new THREE.HemisphereLight(0xbfd2ff,0x74694a,1.7)); const sun=new THREE.DirectionalLight(0xffdcb0,3.4); sun.position.set(3,4,4); sun.castShadow=true; sun.shadow.mapSize.set(2048,2048); Object.assign(sun.shadow.camera,{left:-2,right:2,top:2,bottom:-2}); sun.shadow.normalBias=.012; s.add(sun);
+const g=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.MeshStandardMaterial({color:0x5f7f45,roughness:1})); g.rotation.x=-Math.PI/2; g.receiveShadow=true; s.add(g);
+const club=new THREE.Mesh(new THREE.CylinderGeometry(.006,.012,1,8),new THREE.MeshStandardMaterial({color:0x333333})); s.add(club); const ch=new THREE.Mesh(new THREE.SphereGeometry(.04),new THREE.MeshStandardMaterial({color:0x111111})); s.add(ch);
+let h; window.make=async(look)=>{ if(h) s.remove(h.root); h=new Human(await loadBody(look.sex||'male','../assets/golfer/'),look); s.add(h.root); window.h=h; };
+window.shot=(pos,at)=>{ cam.position.set(...pos); cam.lookAt(...at); cam.updateMatrixWorld(); sunView.value.copy(sun.position).normalize().transformDirection(cam.matrixWorldInverse); const a=h.hands.clone().addScaledVector(h.clubDir,-.12), b=h.hands.clone().addScaledVector(h.clubDir,h.L); club.position.copy(a).add(b).multiplyScalar(.5); club.scale.y=a.distanceTo(b); club.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),a.clone().sub(b).normalize()); ch.position.copy(b); r.render(s,cam); };
+window.ready=true;
+</script>

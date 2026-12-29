@@ -1,0 +1,389 @@
+// Everything drawn in HTML: the watch, the swing pad, the stick and the menus.
+import { clamp, toYards, toPar } from './util.js';
+import { COURSES, S } from './course.js';
+import { STATS, SKILLS, GEAR, Career, LOCALS } from './career.js';
+import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
+
+export const $ = (s, r = document) => r.querySelector(s);
+export function h(tag, props = {}, ...kids) {
+  const e = document.createElement(tag);
+  for (const k in props) {
+    if (k.startsWith('on')) e.addEventListener(k.slice(2), props[k]);
+    else if (k === 'class') e.className = props[k];
+    else if (k === 'style') e.style.cssText = props[k];
+    else if (props[k] === true) e.setAttribute(k, '');
+    else if (props[k] !== false && props[k] != null) e.setAttribute(k, props[k]);
+  }
+  e.append(...kids.flat().filter((x) => x != null && x !== false));
+  return e;
+}
+
+// Pull down to take it back, flick up to swing. No numbers.
+export class Pad {
+  constructor() {
+    this.el = $('#pad');
+    this.kn = $('#pad b');
+    this.reset();
+    this.on = false;
+    this.start = this.fire = this.cancel = () => {};
+    const e = this.el;
+    e.addEventListener('pointerdown', (ev) => {
+      if (!this.on || this.ph !== 'idle') return;
+      ev.preventDefault();
+      this.id = ev.pointerId;
+      try { e.setPointerCapture(ev.pointerId); } catch (x) { /* synthetic */ }
+      this.y0 = this.ym = ev.clientY;
+      this.x0 = this.xm = ev.clientX;
+      this.ph = 'back';
+      this.start();
+    });
+    e.addEventListener('pointermove', (ev) => {
+      if (ev.pointerId !== this.id) return;
+      const T = this.travel, y = ev.clientY, x = ev.clientX;
+      if (this.ph === 'back') {
+        this.pull = clamp((y - this.y0) / T, 0, 1.12);
+        if (y >= this.ym) {
+          this.ym = y;
+          this.xm = x;
+          this.top = this.pull;
+        } else if (this.top > 0.04 && y < this.ym - 11) {
+          this.ph = 'fwd';
+          this.fire(this.top);
+        }
+      }
+      if (this.ph === 'fwd') {
+        const up = this.ym - y;
+        this.prog = clamp(up / Math.max(this.top * T * 0.85, 30), 0, 1);
+        if (up > 6) this.dev = Math.atan2(x - this.xm, up);
+        this.pull = clamp((y - this.y0) / T, 0, 1.12);
+      }
+      this.draw(x - this.x0);
+    });
+    const end = (ev) => {
+      if (ev.pointerId !== this.id) return;
+      this.id = null;
+      if (this.ph === 'back') {
+        this.reset();
+        this.cancel();
+      }
+    };
+    e.addEventListener('pointerup', end);
+    e.addEventListener('pointercancel', end);
+  }
+  get travel() {
+    return Math.max(90, (this.el.clientHeight || 244) - 104);
+  }
+  reset() {
+    this.ph = 'idle';
+    this.pull = this.top = this.prog = this.dev = 0;
+    this.id = null;
+    this.draw(0);
+  }
+  draw(dx) {
+    this.kn.style.transform = `translate(${clamp(dx * 0.6, -26, 26)}px, ${this.pull * this.travel}px)`;
+  }
+  show(on) {
+    this.on = on;
+    this.el.hidden = !on;
+    if (!on) this.reset();
+  }
+}
+
+export class Stick {
+  constructor() {
+    this.el = $('#stick');
+    this.b = $('#stick b');
+    this.x = this.y = 0;
+    this.id = null;
+    this.keys = {};
+    addEventListener('keydown', (e) => (this.keys[e.key.toLowerCase()] = 1));
+    addEventListener('keyup', (e) => (this.keys[e.key.toLowerCase()] = 0));
+  }
+  show(on) {
+    this.el.hidden = !on;
+    if (!on) this.up();
+  }
+  down(e) {
+    this.id = e.pointerId;
+    this.cx = e.clientX;
+    this.cy = e.clientY;
+    Object.assign(this.el.style, { left: `${e.clientX - 64}px`, bottom: `${innerHeight - e.clientY - 64}px` });
+  }
+  move(e) {
+    const dx = e.clientX - this.cx, dy = e.clientY - this.cy, l = Math.hypot(dx, dy), k = Math.min(1, l / 52);
+    this.x = l ? (dx / l) * k : 0;
+    this.y = l ? (-dy / l) * k : 0;
+    this.b.style.transform = `translate(${this.x * 44}px, ${-this.y * 44}px)`;
+  }
+  up() {
+    this.id = null;
+    this.x = this.y = 0;
+    this.b.style.transform = '';
+    this.el.style.left = this.el.style.bottom = '';
+  }
+  read() {
+    const k = this.keys, x = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), y = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0);
+    return { x: clamp(this.x + x, -1, 1), y: clamp(this.y + y, -1, 1) };
+  }
+}
+
+// ---------- the watch ----------
+export class Watch {
+  constructor(course) {
+    this.c = course;
+    this.cv = $('#watch canvas');
+    this.last = '';
+  }
+  // front, middle and back of the green from where you are standing
+  numbers(hole, x, z) {
+    const c = this.c, [gx, gz] = hole.green, d = Math.hypot(gx - x, gz - z), ux = (gx - x) / (d || 1), uz = (gz - z) / (d || 1);
+    let f = null, b = null;
+    for (let t = Math.max(0, d - 26); t < d + 26; t += 0.5) {
+      if (c.dist(x + ux * t, z + uz * t, 1) < 0) {
+        if (f === null) f = t;
+        b = t;
+      }
+    }
+    const up = c.heightAt(gx, gz) - c.heightAt(x, z);
+    return { f: Math.round(toYards(f === null ? d : f)), m: Math.round(toYards(d)), b: Math.round(toYards(b === null ? d : b)), plays: Math.round(toYards(d + up * 1.1)) };
+  }
+  shell(g, R) {
+    g.clearRect(0, 0, R * 2, R * 2);
+    const lg = g.createLinearGradient(0, 0, R * 2, R * 2);
+    lg.addColorStop(0, '#5d6266');
+    lg.addColorStop(0.45, '#1c1e20');
+    lg.addColorStop(1, '#3f4346');
+    g.fillStyle = '#17191b';
+    g.beginPath();
+    g.roundRect(R * 0.52, 0, R * 0.96, R * 2, R * 0.16);
+    g.fill();
+    g.fillStyle = lg;
+    g.beginPath();
+    g.arc(R, R, R * 0.93, 0, 7);
+    g.fill();
+    g.fillStyle = '#050807';
+    g.beginPath();
+    g.arc(R, R, R * 0.81, 0, 7);
+    g.fill();
+  }
+  draw(cv, o) {
+    const g = cv.getContext('2d'), R = cv.width / 2, key = JSON.stringify(o);
+    if (cv === this.cv && key === this.last) return;
+    if (cv === this.cv) this.last = key;
+    this.shell(g, R);
+    const T = (s, x, y, px, col, w = 700, f = '"Barlow Condensed", Arial Narrow') => {
+      g.font = `${w} ${px * R}px ${f}`;
+      g.fillStyle = col;
+      g.textAlign = 'center';
+      g.fillText(s, R + x * R, R + y * R);
+    };
+    if (o.range) {
+      T('RANGE', 0, -0.3, 0.27, '#f8edd0');
+      T(o.last || '--', 0, 0.24, 0.62, '#dfff00', 'italic 800', 'Kanit, Arial Black');
+      T(o.last ? 'yards carry' : 'hit one', 0, 0.52, 0.2, 'rgba(248,237,208,.7)');
+      return;
+    }
+    T(`HOLE ${o.n}  PAR ${o.par}`, 0, -0.5, 0.165, 'rgba(248,237,208,.78)');
+    T(o.b, 0, -0.27, 0.23, '#f8edd0');
+    T(o.m, 0, 0.21, 0.62, '#dfff00', 'italic 800', 'Kanit, Arial Black');
+    T(o.f, 0, 0.45, 0.23, '#f8edd0');
+    T(o.plays != null ? `plays ${o.plays}` : o.time, 0, 0.66, 0.165, 'rgba(248,237,208,.7)', 600);
+  }
+  // big face: the hole from above, with you on it. Never the ball.
+  drawBig(cv, hole, me, o) {
+    const g = cv.getContext('2d'), R = cv.width / 2, c = this.c, green = o.green;
+    this.shell(g, R);
+    g.save();
+    g.beginPath();
+    g.arc(R, R, R * 0.8, 0, 7);
+    g.clip();
+    const [gx, gz] = hole.green, a = (hole.heading * Math.PI) / 180;
+    let cx, cz, k;
+    if (green) [cx, cz, k] = [gx, gz, (R * 0.8) / 24];
+    else {
+      cx = (hole.tee[0] + gx) / 2;
+      cz = (hole.tee[1] + gz) / 2;
+      k = (R * 1.32) / (Math.hypot(hole.tee[0] - gx, hole.tee[1] - gz) + 26);
+    }
+    const im = g.createImageData(cv.width, cv.height), C = Math.cos(a), Sn = Math.sin(a), tmp = {}, tree = !green;
+    for (let y = 0; y < cv.height; y += 2) for (let x = 0; x < cv.width; x += 2) {
+      const u = (x - R) / k, v = (y - R) / k, wx = cx + u * C - v * Sn, wz = cz + u * Sn + v * C;
+      let p = [22, 52, 24];
+      if (c.inBounds(wx, wz, 0)) {
+        if (c.dist(wx, wz, 3) < 0) p = [38, 92, 130];
+        else if (c.dist(wx, wz, 2) < 0) p = [226, 208, 160];
+        else if (c.dist(wx, wz, 1) < 0) p = [150, 205, 92];
+        else if (c.dist(wx, wz, 6) < 0) p = [130, 185, 80];
+        else if (c.dist(wx, wz, 4) < 0) p = [120, 118, 110];
+        else if (c.dist(wx, wz, 0) < 0) p = [74, 130, 50];
+        else if (tree && c.dist(wx, wz, 5) > 0.4) p = [14, 34, 16];
+      }
+      for (const q of [0, 1]) for (const r of [0, 1]) im.data.set([...p, 255], ((y + q) * cv.width + x + r) * 4);
+    }
+    const t = document.createElement('canvas');
+    t.width = cv.width;
+    t.height = cv.height;
+    t.getContext('2d').putImageData(im, 0, 0);
+    g.drawImage(t, 0, 0);
+    const at = (x, z) => [R + ((x - cx) * C + (z - cz) * Sn) * k, R + (-(x - cx) * Sn + (z - cz) * C) * k];
+    if (green) {
+      g.strokeStyle = 'rgba(4,23,12,.8)';
+      g.fillStyle = 'rgba(4,23,12,.8)';
+      g.lineWidth = R * 0.012;
+      for (let i = -8; i <= 8; i++) for (let j = -8; j <= 8; j++) {
+        const wx = gx + i * 2.6, wz = gz + j * 2.6;
+        if (c.dist(wx, wz, 1) > -0.5) continue;
+        c.gradAt(wx, wz, tmp);
+        const m = Math.hypot(tmp.x, tmp.z), [px, py] = at(wx, wz), dx = -tmp.x, dz = -tmp.z, rx = (dx * C + dz * Sn) / (m || 1), ry = (-dx * Sn + dz * C) / (m || 1), l = R * clamp(m * 2.2, 0.02, 0.11);
+        g.beginPath();
+        g.moveTo(px - rx * l, py - ry * l);
+        g.lineTo(px + rx * l, py + ry * l);
+        g.stroke();
+        g.beginPath();
+        g.arc(px + rx * l, py + ry * l, R * 0.018, 0, 7);
+        g.fill();
+      }
+    }
+    const [px, py] = at(c.pin.x, c.pin.z);
+    g.fillStyle = '#e02418';
+    g.beginPath();
+    g.arc(px, py, R * 0.024, 0, 7);
+    g.fill();
+    const [mx, my] = at(me.x, me.z);
+    g.fillStyle = '#fff';
+    g.strokeStyle = '#04170c';
+    g.lineWidth = R * 0.014;
+    g.beginPath();
+    g.arc(mx, my, R * 0.034, 0, 7);
+    g.fill();
+    g.stroke();
+    g.restore();
+  }
+}
+
+// ---------- menus ----------
+const opt = (label, list, cur, set, kind) => h('div', { class: 'opt' }, h('span', {}, label), h('div', { class: 'sw' }, list.map((v) => {
+  const val = Array.isArray(v) ? v[0] : v, txt = Array.isArray(v) ? v[1] : null;
+  return h('button', { class: kind === 'c' ? '' : 't', style: kind === 'c' ? `background:${val}` : '', 'aria-label': kind === 'c' ? `${label} ${list.indexOf(v) + 1}` : null, 'aria-pressed': String(cur === val), onclick: (e) => { set(val); [...e.currentTarget.parentNode.children].forEach((b) => b.setAttribute('aria-pressed', String(b === e.currentTarget))); } }, txt || '');
+})));
+const NAMES = { male: ['Ray Castillo', 'Dez Whitlock', 'Hank Moreno', 'Benny Oyelaran', 'Cal Nakamura', 'Theo Marsh'], female: ['Rosa Quintero', 'Nia Brooks', 'June Takeda', 'Dani Voss', 'Maxine Boyd', 'Carla Reyes'] };
+const pick = (a) => a[Math.floor(Math.random() * a.length)];
+
+export class Menus {
+  constructor(game) {
+    this.g = game;
+    this.el = $('#screen');
+  }
+  put(...k) {
+    this.el.replaceChildren(...k);
+  }
+  clear() {
+    this.put();
+  }
+  stats(dna, zero) {
+    return STATS.map(([k, n]) => h('div', { class: 'stat' }, h('b', {}, n), h('i', { style: `--v:${zero ? 0 : dna[k]}`, 'data-v': dna[k] }), h('span', {}, String(dna[k]))));
+  }
+  skill(id) {
+    const s = SKILLS.find((x) => x.id === id);
+    return h('div', { class: 'skill' }, h('b', {}, s.name), s.text);
+  }
+
+  title() {
+    const G = this.g;
+    this.put(h('div', { id: 'title' }, h('img', { src: 'assets/art/logo.png', alt: 'MUNI STAR' }), h('button', { class: 'btn go', style: 'min-width:230px', onclick: () => { G.sfx.unlock(); G.sfx.tick(); G.enter(); } }, G.career.g ? 'Back to the course' : 'Tee off')));
+  }
+
+  creator() {
+    const G = this.g;
+    const L = (this.look = { ...DEFAULT_LOOK, sex: Math.random() < 0.5 ? 'male' : 'female' });
+    if (L.sex === 'female') Object.assign(L, { hair: 'tail', hat: 'visor', shirt: FABRIC[3], bottomColor: FABRIC[4], skin: SKINS[5], hairColor: HAIRCOL[0] });
+    let name = pick(NAMES[L.sex]), typed = false, tab = 'Body';
+    const upd = (o) => { Object.assign(L, o); G.preview(L, tab); };
+    const box = h('div', {}), inp = h('input', { type: 'text', maxlength: 18, 'aria-label': 'Name', value: name, oninput: (e) => { name = e.target.value; typed = true; } });
+    const pages = {
+      Body: () => [opt('Golfer', [['male', 'Man'], ['female', 'Woman']], L.sex, (v) => { L.hair = v === 'male' ? 'short' : 'tail'; L.beard = 0; if (!typed) inp.value = name = pick(NAMES[v]); upd({ sex: v }); }),
+        opt('Skin', SKINS, L.skin, (v) => upd({ skin: v }), 'c'),
+        h('div', { class: 'opt' }, h('span', {}, 'Build'), h('input', { type: 'range', min: -1, max: 1, step: 0.1, value: L.build, 'aria-label': 'Build', oninput: (e) => upd({ build: +e.target.value }) })),
+        h('div', { class: 'opt' }, h('span', {}, 'Height'), h('input', { type: 'range', min: 0.93, max: 1.07, step: 0.01, value: L.height, 'aria-label': 'Height', oninput: (e) => upd({ height: +e.target.value }) }))],
+      Face: () => [opt('Face', [[0, 'One'], [1, 'Two'], [2, 'Three'], [3, 'Four']], L.face, (v) => upd({ face: v })), opt('Age', [[0, 'Young'], [0.45, 'Seasoned'], [0.95, 'Veteran']], L.age, (v) => upd({ age: v })), opt('Eyes', EYES, L.eyes, (v) => upd({ eyes: v }), 'c'), L.sex === 'male' && opt('Beard', [[0, 'Clean'], [0.35, 'Stubble'], [1, 'Full']], L.beard, (v) => upd({ beard: v }))],
+      Hair: () => [opt('Style', L.sex === 'male' ? [['short', 'Short'], ['curly', 'Curly'], ['bald', 'Bald']] : [['tail', 'Ponytail'], ['puff', 'Puff'], ['bob', 'Bob']], L.hair, (v) => upd({ hair: v })), opt('Color', HAIRCOL, L.hairColor, (v) => upd({ hairColor: v }), 'c'), opt('Hat', [['none', 'None'], ['cap', 'Cap'], ['visor', 'Visor'], ['bucket', 'Bucket']], L.hat, (v) => upd({ hat: v })), opt('Hat color', FABRIC, L.hatColor, (v) => upd({ hatColor: v }), 'c')],
+      Outfit: () => [opt('Shirt', FABRIC, L.shirt, (v) => upd({ shirt: v }), 'c'), opt('Pattern', [['solid', 'Solid'], ['stripes', 'Stripes'], ['pin', 'Pinstripe'], ['block', 'Block'], ['camo', 'Camo']], L.pattern, (v) => upd({ pattern: v })), opt('Second color', FABRIC, L.shirt2, (v) => upd({ shirt2: v }), 'c'), opt('Bottoms', [['pants', 'Pants'], ['shorts', 'Shorts']], L.bottom, (v) => upd({ bottom: v })), opt('Bottoms color', FABRIC, L.bottomColor, (v) => upd({ bottomColor: v }), 'c'), opt('Shoes', FABRIC, L.shoes, (v) => upd({ shoes: v }), 'c')],
+    };
+    const tabs = h('div', { class: 'tabs' }, Object.keys(pages).map((t) => h('button', { 'aria-pressed': String(t === tab), onclick: () => { tab = t; [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === t))); box.replaceChildren(...pages[t]().filter(Boolean)); G.preview(L, tab); } }, t)));
+    box.replaceChildren(...pages[tab]().filter(Boolean));
+    this.put(h('div', { class: 'sheet mk' }, inp, h('div', { style: 'height:10px' }), tabs, box, h('button', { class: 'btn go wide pin', style: 'margin-top:18px', onclick: () => this.roll(name || 'No Name', L) }, 'Roll the DNA')));
+    G.preview(L, tab);
+  }
+
+  roll(name, look) {
+    const G = this.g, r = Career.roll();
+    G.career.create(name, look, r);
+    G.preview(look, 'Body');
+    G.sfx.applause(0.4);
+    const st = this.stats(r.dna, true);
+    this.put(h('div', { class: 'sheet' }, h('h1', {}, name), h('p', {}, 'This is who you are. You get one golfer at a time, and these numbers never change. Retire to roll again.'), st, this.skill(r.skill), h('button', { class: 'btn go wide', onclick: () => G.toRange() }, 'Find your yardages'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.home() }, 'Go to the clubhouse')));
+    requestAnimationFrame(() => setTimeout(() => st.forEach((s) => ($('i', s).style.cssText = `--v:${$('i', s).dataset.v}`)), 60));
+  }
+
+  home() {
+    const G = this.g, g = G.career.g;
+    if (!g) return this.creator();
+    G.lobby();
+    const known = Object.keys(g.book).length;
+    this.put(h('div', { class: 'sheet' }, h('div', { class: 'who' }, h('div', {}, h('h1', {}, g.name), h('span', {}, SKILLS.find((s) => s.id === g.skill).name, g.best ? `, best ${g.best}` : '')), h('b', {}, `$${g.money}`)),
+      h('div', { class: 'stack' }, G.career.d.round ? h('button', { class: 'btn go', onclick: () => G.resume() }, `Back to hole ${G.career.d.round.r.i + 1}`) : null, h('button', { class: G.career.d.round ? 'btn' : 'btn go', onclick: () => this.play() }, G.career.d.round ? 'Start a new round' : 'Play nine'),
+        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, known ? 'Range' : 'Range: start here'), h('button', { class: 'btn', onclick: () => this.shop() }, 'Pro shop'), h('button', { class: 'btn', onclick: () => this.records() }, 'Records'), h('button', { class: 'btn', onclick: () => this.golfer() }, 'Your golfer')))));
+  }
+
+  page(title, ...k) {
+    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, title), ...k.filter(Boolean), h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.home() }, 'Back to the clubhouse'))));
+  }
+
+  // what is in the bag, and what your own book says about it
+  bag(done) {
+    const G = this.g, g = G.career.g;
+    this.put(h('div', { class: 'sheet' }, h('h2', {}, 'Take a club'), h('div', { class: 'bag' }, G.clubs.filter((c) => c.head !== 'putter').map((c) => {
+      const y = G.career.yardage(c.id);
+      return h('button', { class: 'btn', onclick: () => done(G.clubs.indexOf(c)) }, h('b', {}, c.short.toUpperCase()), h('small', {}, y ? String(y) : '--'));
+    })), h('button', { class: 'btn wide', onclick: () => done(null) }, 'Leave them')));
+  }
+
+  play() {
+    const G = this.g, g = G.career.g, m = g.money, go = (mode) => G.startRound(mode);
+    this.page('Mulligan', h('p', {}, 'Six courses, easy to ridiculous. One is open so far.'),
+      COURSES.map((c) => h('div', { class: 'item' }, h('div', {}, h('b', {}, c.name || c.tier), h('small', {}, c.open ? `${c.tier}, slope ${c.slope}, 9 holes, par 36` : `Slope ${c.slope}. Not built yet.`)), h('div', { class: 'v' }, c.open ? 'Open' : ''))),
+      h('h2', { style: 'margin-top:22px' }, 'Pick a game'),
+      h('div', { class: 'stack', style: 'margin-top:10px' },
+        h('button', { class: 'btn go', onclick: () => go('casual') }, 'Play for the record'),
+        h('button', { class: 'btn', disabled: m < 20, onclick: () => go('skins') }, 'Skins with two locals, $20 a hole'),
+        h('button', { class: 'btn', disabled: m < 100, onclick: () => go('open') }, 'Mulligan City Open, $100 entry, $600 to win')),
+      m < 100 && h('p', { style: 'margin-top:10px' }, `You have $${m}. Win skins to afford the Open.`));
+  }
+
+  shop() {
+    const G = this.g, C = G.career, g = C.g;
+    this.page('Pro shop', h('p', {}, `You have $${g.money}.`), Object.keys(GEAR).map((k) => {
+      const q = GEAR[k], i = g.gear[k], n = q.tiers[i + 1];
+      return h('div', { class: 'item' }, h('div', {}, h('b', {}, q.tiers[i][0]), h('small', {}, n ? `Next: ${n[0]}. ${n[2]}.` : 'Best in the shop.')), n ? h('button', { class: 'btn', disabled: g.money < n[1], onclick: () => { if (C.buy(k)) { G.sfx.cash(); this.shop(); } } }, `$${n[1]}`) : h('div', { class: 'v' }, 'Maxed'));
+    }), h('p', { style: 'margin-top:12px' }, 'A new driver flies differently, so you will need to hit it on the range again.'));
+  }
+
+  records() {
+    const C = this.g.career, b = C.board, f = { low: (v) => v, drive: (v) => `${v} yds`, putt: (v) => `${v} ft`, pin2: (v) => `${v} ft`, pin6: (v) => `${v} ft` };
+    this.page('Course records', h('p', {}, 'Mulligan Municipal, par 36.'), Object.keys(b).map((k) => h('div', { class: 'item' + (b[k].mine ? ' mine' : '') }, h('div', {}, h('b', {}, b[k].who), h('small', {}, b[k].label)), h('div', { class: 'v' }, String(f[k](b[k].v))))),
+      C.d.retired.length ? [h('h2', { style: 'margin-top:24px' }, 'Retired'), C.d.retired.map((r) => h('div', { class: 'item' }, h('div', {}, h('b', {}, r.name), h('small', {}, `${r.rounds} rounds, $${r.won} won`)), h('div', { class: 'v' }, r.best ? String(r.best) : '')))] : null);
+  }
+
+  golfer() {
+    const G = this.g, g = G.career.g, ids = Object.keys(g.book);
+    let sure = false;
+    this.page(g.name, this.stats(g.dna), this.skill(g.skill), g.fixed ? h('p', {}, `${g.fixed} divots and ball marks fixed.`) : null, h('h2', {}, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => g.book[c.id]).map((c) => h('div', { class: 'item' }, h('b', {}, c.name), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
+      h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: (e) => { if (!sure) { sure = true; e.currentTarget.textContent = `Retire ${g.name} for good?`; return; } G.career.retire(); this.creator(); } }, 'Retire and start over'));
+  }
+
+  results(o) {
+    const pars = o.pars, tot = (a) => a.reduce((x, y) => x + y, 0), row = (n, a, me) => h('tr', { class: me ? 'me' : '' }, h('th', {}, n), a.map((v) => h('td', {}, String(v))), h('td', {}, String(tot(a))));
+    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, o.head), h('p', {}, o.text), h('table', {}, row('Par', pars), row(this.g.career.g.name, o.me, true), o.opp.map((p) => row(p.name, p.scores))), o.lines.map((l) => h('p', { style: 'color:var(--lime);font-weight:700' }, l)), h('button', { class: 'btn go wide', onclick: () => this.home() }, 'Clubhouse'))));
+  }
+}
+export { LOCALS, toPar, S };

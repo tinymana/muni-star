@@ -1,60 +1,47 @@
 # MUNI STAR
 
-Golf in the city of Mulligan. A Tiny Mana Studios game.
+A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Open `index.html` from any static host. No build step.
 
-This is the first playable slice: a phone-first 3D golf game with an analog thumb-stick swing and three holes of Mulligan Municipal at golden hour.
+## How it plays
 
-## Play it
+- **One golfer.** Build a body, face and outfit, then roll the DNA: 300 points spread at random over five stats, plus one random skill. Retire to roll again.
+- **No numbers.** A yardage watch gives front, middle and back. Everything else you learn.
+- **The range** fills in your yardage book. Until you hit a club there, it says "not dialed in".
+- **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
+- **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.
+- **Divots and ball marks** stay on the course until you fix them. Each fix pays $2. A ball that rolls into an unfixed divot plays like rough.
+- **Money.** Skins against two locals, or the City Open. Spend it in the pro shop.
+- **Records.** Low round, longest drive, longest putt and two closest-to-the-pins.
 
-It is a plain static site with no build step and no backend.
+Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and drive, mouse for the rest.
 
-- **Locally:** run any static server in this folder, for example `python3 -m http.server 8000`, then open `http://localhost:8000`.
-- **GitHub Pages:** Settings → Pages → Deploy from a branch → `main` / root.
+## Courses
 
-## How to play
+Mulligan Municipal (easy, 9 holes, par 36, 3,087 yards) is built. Medium, Hard, Very hard, Insane and WTF are listed in `src/course.js` and not built yet.
 
-- **Swing:** pull the stick down for the backswing (the golfer follows your thumb), then flick it straight up through the ball.
-- **Power:** how far you pull. The `PIN` mark is the caddie's read for reaching the pin in calm air. Past 100% is an overswing: more distance, less control.
-- **Accuracy:** flick straight. Drift right for a fade or slice, left for a draw or hook.
-- **Aim:** drag the screen, or use the arrow buttons for fine aim.
-- **Club:** `+` and `−` change clubs.
-- **Spin:** swipe the screen while the ball is in the air (up for topspin, down for backspin, sideways to curve it). Three swipes per shot.
-- **Putting:** the dotted line shows how the putt will roll at the `PIN` power for your current aim. Move your aim until the line finds the hole.
+## Code
 
-## What is in the slice
-
-- Hole 1, par 4 dogleg. Hole 2, par 3 over water to a peninsula green. Hole 3, par 5 with a lake down the left.
-- Ball flight with drag, lift from spin, and wind. Bounce and roll that depend on the surface and the slope. Bunkers, rough, water drops, out of bounds, trees.
-- A code-built golfer whose arms and club are solved every frame, so the swing can track the stick.
-- Golden-hour lighting, long tree shadows, mown stripes, water reflections, haze, the Mulligan skyline and mountains.
-- Title, golfer pick, hole flyover, HUD, minimap, shot callouts, scorecard, best round saved on the device.
-- All sound is synthesised in the browser.
-
-## Where things live
-
-| Path | What |
+| File | What it does |
 | --- | --- |
-| `index.html`, `css/style.css` | Page shell, HUD and menus |
-| `src/course.js` | Course and hole definitions, terrain and surface builder |
-| `src/physics.js` | Clubs, ball flight, bounce, roll, the cup |
-| `src/golfer.js` | The golfer and swing poses |
-| `src/world.js` | Sky, terrain shader, water, trees, skyline, ball, tracer |
-| `src/hud.js` | HUD, swing stick, minimap |
-| `src/audio.js` | Synthesised sound |
-| `src/main.js` | Game flow and cameras |
-| `assets/art/original/` | Supplied logo and key art, untouched |
-| `assets/art/` | Web-sized copies used by the menus |
-| `vendor/three/` | three.js r188 (MIT), bundled into one file |
+| `src/main.js` | Game flow, cameras, shots, cart and bag, divots |
+| `src/ui.js` | Watch, swing pad, stick, menus |
+| `src/world.js` | Rendering: terrain, grass, trees, water, sky, props, post |
+| `src/human.js` | Golfer: looks, swing, walk, sit, kneel |
+| `src/physics.js` | Ball flight, bounce, roll, clubs |
+| `src/course.js` | Loads a baked course and answers what is underfoot |
+| `src/career.js` | Golfer DNA, money, gear, yardage book, records |
+| `src/cart.js`, `src/audio.js` | Cart physics, synthesized sound |
 
-Course and hole names are working names and live at the top of `src/course.js`.
+`dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.
 
-## Roadmap notes
+## Rebuilding assets
 
-- Mulligan gets six courses: three open from the start, three to unlock.
-- Replace the code-built golfer with a rigged, animated character model.
-- Rounds against other golfers, skins games, a career.
+Python 3 with `bpy numpy scipy pillow numba`.
+
+- `tools/blender/build_golfers.sh` builds both golfers. Needs a clone of [MPFB](https://github.com/makehumancommunity/mpfb2) for the base mesh.
+- `tools/blender/props.py <out>` and `plants.py <out>` build the cart, clubs, buildings and plants.
+- `tools/course/bake.py mulligan assets/courses/mulligan` bakes a course from its definition in `tools/course/mulligan.py`.
 
 ## Credits
 
-- Logo and key art: Tiny Mana Studios.
-- [three.js](https://threejs.org) (MIT). Fonts: Kanit and Barlow Condensed (SIL Open Font License).
+Golfer base mesh and rig: MakeHuman / MPFB, CC0. three.js: MIT. Fonts: Kanit and Barlow Condensed, OFL. Logo and key art: Tiny Mana Studios.

@@ -1,0 +1,128 @@
+// The golf cart: light arcade driving on real ground.
+import * as THREE from 'three';
+import { clamp, damp } from './util.js';
+import { S } from './course.js';
+
+const WHEELS = [[0.5, 0.86], [-0.5, 0.86], [0.5, -0.72], [-0.5, -0.72]];
+const TOP = { [S.PATH]: 11.5, [S.FAIRWAY]: 8.6, [S.ROUGH]: 6.6, [S.TEE]: 3.5, [S.GREEN]: 2.6, [S.FRINGE]: 4.5, [S.SAND]: 1.8, [S.WATER]: 1, [S.OB]: 5 };
+
+export class Cart {
+  constructor(world, course) {
+    this.w = world;
+    this.c = course;
+    this.g = new THREE.Group();
+    this.body = new THREE.Group();
+    this.body.add(world.prop('cart'));
+    this.g.add(this.body);
+    this.wheels = WHEELS.map(([x, z]) => {
+      const p = new THREE.Group(), m = world.prop('wheel');
+      if (x < 0) m.rotation.y = Math.PI;
+      const spin = new THREE.Group();
+      spin.add(m);
+      p.add(spin);
+      p.position.set(x, 0.238, z);
+      this.g.add(p);
+      return { p, spin, x, z };
+    });
+    this.steerW = new THREE.Group();
+    const sw = world.prop('steering');
+    this.steerW.add(sw);
+    this.steerW.position.set(0.262, 1.04, 0.14);
+    this.steerW.rotation.x = 0.62;
+    this.steerSpin = sw;
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.017, 0.02, 0.56, 8), new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.5 }));
+    col.position.set(0.262, 0.86, 0.36);
+    col.rotation.x = -0.9;
+    this.body.add(this.steerW, col);
+    this.seat = new THREE.Group();
+    this.seat.position.set(0.262, 0.3, -0.33);
+    this.body.add(this.seat);
+    world.scene.add(this.g);
+    this.x = this.z = this.yaw = this.v = this.steer = this.bob = this.bobV = 0;
+    this.pitch = this.roll = 0;
+    this.ax = 0;
+    this.up = new THREE.Vector3(0, 1, 0);
+  }
+
+  place(x, z, yaw) {
+    this.x = x;
+    this.z = z;
+    this.yaw = yaw;
+    this.v = 0;
+    this.settle(1);
+  }
+
+  // dir vector of travel: yaw 0 faces +z
+  update(dt, throttle, steer) {
+    const c = this.c, sf = c.surfaceAt(this.x, this.z), top = TOP[sf];
+    this.surface = sf;
+    this.steer = damp(this.steer, steer, 7, dt);
+    const g = c.gradAt(this.x, this.z, this.gr || (this.gr = {})), fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), slope = g.x * fx + g.z * fz;
+    const want = throttle >= 0 ? throttle * top : throttle * 2.6;
+    const rate = Math.abs(want) < Math.abs(this.v) || Math.sign(want) !== Math.sign(this.v) ? (throttle < -0.1 && this.v > 0.4 ? 3.2 : 1.1) : 1.25;
+    const v0 = this.v;
+    this.v = damp(this.v, want, rate, dt) - slope * 2.4 * dt * (Math.abs(this.v) > 0.1 || throttle ? 1 : 0);
+    if (!throttle && Math.abs(this.v) < 0.12) this.v = 0;
+    this.ax = damp(this.ax, (this.v - v0) / Math.max(dt, 1e-3), 6, dt);
+    const lim = 0.62 / (1 + Math.abs(this.v) * 0.17);
+    this.yaw -= (Math.tan(this.steer * lim) / 1.6) * this.v * dt;
+    let nx = this.x + Math.sin(this.yaw) * this.v * dt, nz = this.z + Math.cos(this.yaw) * this.v * dt;
+    let hit = 0;
+    for (const t of c.treesNear(nx, nz)) {
+      const dx = nx - t.x, dz = nz - t.z, d = Math.hypot(dx, dz), r = t.tr + 0.95;
+      if (d < r) {
+        nx = t.x + (dx / d) * r;
+        nz = t.z + (dz / d) * r;
+        hit = Math.max(hit, Math.abs(this.v));
+      }
+    }
+    for (const [px, pz, rx, rz] of c.data.pads) {
+      const qx = rx - 6, qz = rz - 6;
+      if (qx > 0 && qz > 0 && Math.abs(nx - px) < qx + 1 && Math.abs(nz - pz) < qz + 1) {
+        const ox = qx + 1 - Math.abs(nx - px), oz = qz + 1 - Math.abs(nz - pz);
+        if (ox < oz) nx += Math.sign(nx - px) * ox;
+        else nz += Math.sign(nz - pz) * oz;
+        hit = Math.max(hit, Math.abs(this.v));
+      }
+    }
+    if (c.dist(nx, nz, 3) < 1.2 || !c.inBounds(nx, nz, 4)) {
+      nx = this.x;
+      nz = this.z;
+      hit = Math.max(hit, Math.abs(this.v) * 0.7);
+      this.v *= -0.2;
+    }
+    if (hit) this.v *= hit > 1 ? 0.25 : 0.8;
+    this.x = nx;
+    this.z = nz;
+    this.settle(1 - Math.exp(-12 * dt), dt);
+    return hit;
+  }
+
+  settle(k, dt = 0) {
+    const c = this.c, s = Math.sin(this.yaw), q = Math.cos(this.yaw), h = WHEELS.map(([x, z]) => c.heightAt(this.x + x * q + z * s, this.z - x * s + z * q));
+    const f = (h[0] + h[1]) / 2, r = (h[2] + h[3]) / 2, a = (h[0] + h[2]) / 2, b = (h[1] + h[3]) / 2;
+    this.pitch += (Math.atan2(r - f, 1.58) - this.pitch) * k;
+    this.roll += (Math.atan2(a - b, 1.0) - this.roll) * k;
+    const y = (f + r) / 2;
+    if (dt) {
+      const rough = this.surface === S.PATH ? 0.15 : this.surface === S.ROUGH ? 1 : 0.45;
+      this.bobV += (-this.bob * 160 - this.bobV * 11 + (Math.random() - 0.5) * rough * Math.abs(this.v) * 9) * dt;
+      this.bob = clamp(this.bob + this.bobV * dt, -0.03, 0.03);
+    }
+    this.y = y;
+    this.g.position.set(this.x, y, this.z);
+    this.g.rotation.set(0, 0, 0);
+    this.g.rotation.order = 'YXZ';
+    this.g.rotation.y = this.yaw;
+    this.g.rotation.x = this.pitch;
+    this.g.rotation.z = this.roll;
+    this.body.position.y = this.bob;
+    this.body.rotation.x = clamp(-this.ax * 0.006, -0.03, 0.03);
+    this.body.rotation.z = clamp(this.steer * this.v * 0.006, -0.045, 0.045);
+    this.wheels.forEach((w) => {
+      if (w.z > 0) w.p.rotation.y = -this.steer * 0.5;
+      w.spin.rotation.x += (this.v * dt) / 0.236;
+    });
+    this.steerSpin.rotation.z = -this.steer * 1.6;
+  }
+}

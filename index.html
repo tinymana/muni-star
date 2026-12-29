@@ -5,142 +5,30 @@
     <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#04170c" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="mobile-web-app-capable" content="yes" />
     <title>MUNI STAR</title>
-    <meta name="claude:search" content="MUNI STAR is a 3D golf game set in the fictional city of Mulligan, by Tiny Mana Studios. You play three holes at golden hour with an analog thumb-stick swing: pull down for the backswing, flick up to hit, drag to aim, and putt along a dotted read line. Realistic-style course with fairways, bunkers, water, palms and a city skyline. A phone-first golf sim in the spirit of mid-2000s console golf games." />
-    <meta name="description" content="Golf in the city of Mulligan. A Tiny Mana Studios game." />
+    <meta name="claude:search" content="MUNI STAR is a realistic 3D golf game set in the fictional city of Mulligan, by Tiny Mana Studios. Create a golfer with random DNA, learn your distances on the range, then play nine holes with only a yardage watch: swing with a thumb stick, drive the cart to find your ball, putt out, win skins, upgrade your clubs and chase the course records. A phone-first golf sim in the spirit of mid-2000s console golf." />
     <link rel="icon" href="assets/art/logo.png" />
     <link rel="stylesheet" href="css/style.css" />
-    <script type="importmap">
-      { "imports": { "three": "./vendor/three/three.module.min.js" } }
-    </script>
+    <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
   </head>
   <body>
     <canvas id="c"></canvas>
-    <div id="vignette"></div>
-
-    <!-- in-round HUD -->
-    <div id="hud" class="hidden">
-      <div id="topbar">
-        <div class="chip" id="holeChip">
-          <div class="big" id="holeNum">HOLE 1</div>
-          <div class="small" id="holeSub">PAR 4</div>
-        </div>
-        <div class="chip right" id="scoreChip">
-          <div class="big" id="scTotal">E</div>
-          <div class="small" id="scShot">SHOT 1</div>
-        </div>
-      </div>
-      <div class="chip" id="wind">
-        <div id="windArrow"><svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 2 L19 20 L12 15.5 L5 20 Z" fill="currentColor" /></svg></div>
-        <div id="windMph">4 MPH</div>
-      </div>
-      <canvas id="minimap"></canvas>
-      <button id="muteBtn" class="iconBtn" aria-label="Sound">♪</button>
-
-      <div id="controls">
-        <div id="leftCol">
-          <div class="chip" id="pinInfo">
-            <div class="big" id="pinDist">142 YDS</div>
-            <div class="small" id="pinSub">TO THE PIN</div>
-          </div>
-          <div class="chip" id="clubBox">
-            <button id="clubUp" aria-label="Longer club">+</button>
-            <div id="clubMid">
-              <div class="big" id="clubName">7 IRON</div>
-              <div class="small" id="clubDist">164 YDS</div>
-            </div>
-            <button id="clubDown" aria-label="Shorter club">&minus;</button>
-          </div>
-        </div>
-        <div id="pad">
-          <div id="track">
-            <div id="over"></div>
-            <div id="fill"></div>
-            <div id="pinTick"><span>PIN</span></div>
-            <div id="knob"><span id="padPct">PULL</span></div>
-          </div>
-        </div>
-        <div id="rightCol">
-          <div class="chip" id="lieChip">
-            <div class="big" id="lieName">FAIRWAY</div>
-            <div class="small" id="lieSub">LIE</div>
-          </div>
-          <div id="aimBox">
-            <button id="aimL" aria-label="Aim left">&#9664;</button>
-            <div class="small">AIM</div>
-            <button id="aimR" aria-label="Aim right">&#9654;</button>
-          </div>
-        </div>
-      </div>
-      <div id="flightInfo" class="hidden">
-        <div class="big" id="flightDist">0 YDS</div>
-        <div class="small" id="flightSub">SWIPE TO ADD SPIN</div>
-      </div>
-      <div id="hint"></div>
+    <div id="hud" hidden>
+      <button id="watch" aria-label="Yardage watch"><canvas width="236" height="236"></canvas></button>
+      <div id="card"></div>
+      <div id="say" role="status"></div>
+      <div id="shout"></div>
+      <button id="club"><b></b><span></span><em>Change</em></button>
+      <button id="tagBag" class="tag">Clubs</button>
+      <button id="tagFix" class="tag"></button>
+      <div id="pad"><i></i><b></b></div>
+      <div id="stick"><b></b></div>
+      <button id="act"></button>
+      <button id="act2"></button>
     </div>
-
-    <div id="callout"></div>
-    <div id="swingTag"></div>
-    <div id="introCard" class="hidden">
-      <div class="k" id="introCourse">MULLIGAN MUNICIPAL</div>
-      <div class="h" id="introHole">HOLE 1</div>
-      <div class="s" id="introSub">PAR 4 · 377 YARDS</div>
-      <div class="t">TAP TO SKIP</div>
-    </div>
-
-    <!-- title -->
-    <div id="title" class="overlay">
-      <div class="bg"></div>
-      <div class="shade"></div>
-      <img id="titleLogo" src="assets/art/logo.png" alt="MUNI STAR" />
-      <div id="titleBottom">
-        <div id="titleTag">GOLF IN THE CITY OF MULLIGAN</div>
-        <button id="playBtn" class="cta">TEE OFF</button>
-        <div id="titleBest"></div>
-        <div id="titleFoot">3-HOLE PREVIEW &nbsp;·&nbsp; TINY MANA STUDIOS</div>
-      </div>
-    </div>
-
-    <!-- golfer pick -->
-    <div id="pick" class="overlay hidden">
-      <div class="panelTitle">CHOOSE YOUR GOLFER</div>
-      <div id="pickRow">
-        <button class="pickCard" data-outfit="0"><div class="img a"></div><div class="lbl">PLAY</div></button>
-        <button class="pickCard" data-outfit="1"><div class="img b"></div><div class="lbl">PLAY</div></button>
-      </div>
-      <div class="how">
-        <b>HOW TO SWING</b> Pull the stick down for your backswing, then flick it straight up through the ball.
-        Pull to the PIN mark for distance. A crooked flick is a hook or a slice. Drag the screen to aim.
-      </div>
-    </div>
-
-    <!-- loading -->
-    <div id="loading" class="overlay hidden">
-      <div class="bg"></div>
-      <div class="shade"></div>
-      <div id="loadBox">
-        <div class="k" id="loadCourse">MULLIGAN MUNICIPAL</div>
-        <div class="h" id="loadHole">HOLE 1</div>
-        <div class="s" id="loadSub">PAR 4</div>
-        <div id="loadBar"><i></i></div>
-      </div>
-    </div>
-
-    <!-- scorecard -->
-    <div id="card" class="overlay hidden">
-      <div class="bg"></div>
-      <div class="shade"></div>
-      <div id="cardBox">
-        <div class="k">MULLIGAN MUNICIPAL</div>
-        <div class="h" id="cardTitle">ROUND COMPLETE</div>
-        <table id="cardTable"></table>
-        <div id="cardNote"></div>
-        <button id="againBtn" class="cta">PLAY AGAIN</button>
-      </div>
-    </div>
-
-    <div id="fatal" class="hidden"></div>
+    <div id="face" hidden></div>
+    <div id="screen"></div>
+    <div id="load"><img src="assets/art/logo.png" alt="MUNI STAR" /><p>Mowing the greens</p><div><i></i></div></div>
     <script type="module" src="src/main.js"></script>
   </body>
 </html>

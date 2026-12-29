@@ -99,6 +99,45 @@ export class Sfx {
     setTimeout(chirp, 1500);
   }
 
+  // electric cart: whine and tyre rumble that follow the speed
+  motor(speed, on, surface = 1) {
+    if (!this.ctx) return;
+    if (!this.mot) {
+      const o = this.ctx.createOscillator(), g = this.ctx.createGain(), f = this.ctx.createBiquadFilter(), n = this.ctx.createBufferSource(), nf = this.ctx.createBiquadFilter(), ng = this.ctx.createGain();
+      o.type = 'sawtooth';
+      f.type = 'lowpass';
+      f.frequency.value = 700;
+      g.gain.value = ng.gain.value = 0;
+      n.buffer = this.noiseBuf;
+      n.loop = true;
+      nf.type = 'lowpass';
+      nf.frequency.value = 260;
+      o.connect(f).connect(g).connect(this.master);
+      n.connect(nf).connect(ng).connect(this.master);
+      o.start();
+      n.start();
+      this.mot = { o, g, ng, nf };
+    }
+    const t = this.ctx.currentTime, v = Math.abs(speed), m = this.mot;
+    m.o.frequency.setTargetAtTime(70 + v * 34, t, 0.08);
+    m.g.gain.setTargetAtTime(on ? 0.006 + Math.min(v, 8) * 0.0032 : 0, t, 0.1);
+    m.ng.gain.setTargetAtTime(on ? Math.min(v, 10) * 0.02 * surface : 0, t, 0.1);
+    m.nf.frequency.setTargetAtTime(160 + v * 40, t, 0.1);
+  }
+
+  step(kind) {
+    this.noise(0.09, { f0: kind === 'sand' ? 1800 : kind === 'path' ? 2600 : 900, q: 0.6, gain: kind === 'path' ? 0.05 : 0.035 });
+  }
+
+  bump(k = 1) {
+    this.tone(90, 0.16, { gain: 0.3 * Math.min(k, 1), f1: 45 });
+    this.noise(0.12, { f0: 500, q: 0.6, gain: 0.16 * Math.min(k, 1) });
+  }
+
+  cash() {
+    [880, 1175, 1568].forEach((f, i) => this.tone(f, 0.12, { type: 'triangle', gain: 0.1, when: i * 0.07 }));
+  }
+
   tick() {
     this.tone(880, 0.04, { gain: 0.06, type: 'triangle' });
   }

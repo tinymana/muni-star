@@ -3,6 +3,7 @@
 
 import { clamp, lerp, YD } from './util.js';
 import { S } from './course.js';
+export { S };
 
 export const BALL_R = 0.02135;
 export const CUP_R = 0.058;
@@ -20,6 +21,7 @@ SURF[S.SAND] = { e: 0.04, tf: 0.22, grip: 0, mu: 0.95 };
 SURF[S.WATER] = SURF[S.ROUGH];
 SURF[S.TEE] = SURF[S.FAIRWAY];
 SURF[S.OB] = SURF[S.ROUGH];
+SURF[S.PATH] = { e: 0.62, tf: 0.86, grip: 0.05, mu: 0.1 };
 export const GREEN_DECEL = SURF[S.GREEN].mu * G;
 
 const y2m = (y) => y * YD;
@@ -33,14 +35,13 @@ export const CLUBS = [
   { id: '7I', name: '7 IRON', short: '7i', carry: y2m(164), launch: 21, spin: 6600, len: 0.93, head: 'iron' },
   { id: '8I', name: '8 IRON', short: '8i', carry: y2m(151), launch: 23.5, spin: 7400, len: 0.92, head: 'iron' },
   { id: '9I', name: '9 IRON', short: '9i', carry: y2m(138), launch: 26.5, spin: 8200, len: 0.9, head: 'iron' },
-  { id: 'PW', name: 'P WEDGE', short: 'PW', carry: y2m(124), launch: 30, spin: 9000, len: 0.89, head: 'iron' },
-  { id: 'GW', name: 'G WEDGE', short: 'GW', carry: y2m(108), launch: 33, spin: 9600, len: 0.89, head: 'iron' },
-  { id: 'SW', name: 'S WEDGE', short: 'SW', carry: y2m(92), launch: 36, spin: 10200, len: 0.88, head: 'iron' },
-  { id: 'LW', name: 'L WEDGE', short: 'LW', carry: y2m(74), launch: 40, spin: 10600, len: 0.88, head: 'iron' },
+  { id: 'PW', name: 'PITCHINGAP WEDGE', short: 'PW', carry: y2m(124), launch: 30, spin: 9000, len: 0.89, head: 'iron' },
+  { id: 'GW', name: 'GAP WEDGE', short: 'GW', carry: y2m(108), launch: 33, spin: 9600, len: 0.89, head: 'iron' },
+  { id: 'SW', name: 'SAND WEDGE', short: 'SW', carry: y2m(92), launch: 36, spin: 10200, len: 0.88, head: 'iron' },
+  { id: 'LW', name: 'LOB WEDGE', short: 'LW', carry: y2m(74), launch: 40, spin: 10600, len: 0.88, head: 'iron' },
   { id: 'PT', name: 'PUTTER', short: 'PT', carry: 0, launch: 0, spin: 0, len: 0.86, head: 'putter' },
 ];
 export const PUTTER = CLUBS[CLUBS.length - 1];
-export const PUTT_RANGES = [3, 6, 12, 24, 45]; // metres at 100% power
 
 const rpm = (v) => (v * Math.PI * 2) / 60;
 
@@ -105,20 +106,22 @@ export function puttSpeed(power, rangeM) {
 
 // Turn a swing (power, thumb deviation) into a launch.
 // heading: 0 = straight down -Z, positive turns right.
-export function makeLaunch({ club, power, dev = 0, heading, lie = S.FAIRWAY, puttRange = 6, rand = null }) {
+// mods come from the golfer's DNA and bag: { power, noise, rough, sand, spin }
+export function makeLaunch({ club, power, dev = 0, heading, lie = S.FAIRWAY, puttRange = 6, rand = null, mods = {} }) {
   const r = rand || (() => 0.5);
-  let p = power;
-  let noise = 0.007;
-  let spinMul = 1;
+  const m = { power: 1, noise: 1, rough: 1, sand: 1, spin: 1, ...mods };
+  let p = power * (club.head === 'putter' ? 1 : m.power);
+  let noise = 0.007 * m.noise;
+  let spinMul = m.spin;
   if (club.head !== 'putter') {
     if (lie === S.ROUGH) {
-      p *= 0.88 + r() * 0.06;
-      noise = 0.028;
-      spinMul = 0.6;
+      p *= 1 - (0.12 - r() * 0.06) * m.rough;
+      noise += 0.021 * m.rough;
+      spinMul *= 1 - 0.4 * m.rough;
     } else if (lie === S.SAND) {
-      p *= club.id === 'SW' || club.id === 'LW' ? 0.9 : 0.78;
-      noise = 0.04;
-      spinMul = 0.7;
+      p *= 1 - (club.id === 'SW' || club.id === 'LW' ? 0.1 : 0.22) * m.sand;
+      noise += 0.033 * m.sand;
+      spinMul *= 1 - 0.3 * m.sand;
     }
     if (power > 1) noise += (power - 1) * 0.45;
   }
@@ -166,6 +169,7 @@ export class BallSim {
     this.wind = wind || { x: 0, z: 0 };
     this.trees = opts.trees !== false;
     this.cup = opts.cup !== false;
+    this.cupR = CUP_R * (opts.cupMul || 1);
     this.onEvent = opts.onEvent || null;
     this.x = 0;
     this.y = 0;
@@ -368,7 +372,7 @@ export class BallSim {
 
     // dunk it
     const p = hole.pin;
-    if (this.cup && Math.hypot(this.x - p.x, this.z - p.z) < CUP_R * 1.1 && this.speed < 14) {
+    if (this.cup && Math.hypot(this.x - p.x, this.z - p.z) < this.cupR * 1.1 && this.speed < 14) {
       this.hole_in();
       return;
     }
@@ -435,7 +439,7 @@ export class BallSim {
       if (Math.hypot(ax, az) < fr * 1.1) {
         // the cup also grabs a ball that dies at the edge
         const p = hole.pin;
-        if (this.cup && Math.hypot(this.x - p.x, this.z - p.z) < CUP_R * 1.15) return this.hole_in();
+        if (this.cup && Math.hypot(this.x - p.x, this.z - p.z) < this.cupR * 1.15) return this.hole_in();
         this.settle();
         return;
       }
@@ -454,8 +458,8 @@ export class BallSim {
     const dx = this.x - p.x;
     const dz = this.z - p.z;
     const d = Math.hypot(dx, dz);
-    if (this.cup && d < CUP_R) {
-      const off = d / CUP_R;
+    if (this.cup && d < this.cupR) {
+      const off = d / this.cupR;
       const vmax = 1.5 * (1 - 0.65 * off * off);
       if (sp < vmax) return this.hole_in();
       if (!this.lipped) {
@@ -471,7 +475,7 @@ export class BallSim {
         this.vz = nvz;
         this.emit('lip', {});
       }
-    } else if (d > CUP_R * 2) {
+    } else if (d > this.cupR * 2) {
       this.lipped = false;
     }
   }
