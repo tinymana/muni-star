@@ -118,6 +118,7 @@ export const Practice = {
   leaveBall(s) {
     const d = this.drill, m = new THREE.Mesh(this.world.ball.geometry, this.world.ballMat);
     m.position.set(s.x, this.course.heightAt(s.x, s.z) + BALL_R, s.z);
+    m.quaternion.copy(this.world.ball.quaternion);
     m.scale.setScalar(1.35);
     this.world.scene.add(m);
     d.balls.push(m);

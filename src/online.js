@@ -6,6 +6,7 @@ import { MODES } from './live.js';
 import { skyName } from './sky.js';
 import { strokes } from './bets.js';
 import { shown, hcpAt } from './history.js';
+import { markOf } from './ball.js';
 const skyOf = (v) => { const k = v.setup && v.setup.sky; return v.course !== 'moon' && k && (k[0] || k[1]) ? skyName({ n: k[0], r: k[1] }) : ''; };
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -99,7 +100,7 @@ Object.assign(Menus.prototype, {
   },
   kit() {
     const C = this.g.career;
-    return { look: C.look, ball: C.wear.ball || (C.g.goldBall ? 'gold' : null), cart: { ...(C.g.cart ? C.g.cart.on : {}) }, hcp: C.handicap, net: C.d.strokes === 0 ? 0 : 1 };
+    return { look: C.look, ball: C.wear.ball || (C.g.goldBall ? 'gold' : null), cart: { ...(C.g.cart ? C.g.cart.on : {}) }, hcp: C.handicap, net: C.d.strokes === 0 ? 0 : 1, mark: markOf(C.g) };
   },
   async crewDoor(code = '') {
     const G = this.g;

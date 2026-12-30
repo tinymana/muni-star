@@ -1,6 +1,6 @@
 // The group in front of you. Two regulars playing their own nine, just ahead of yours. They never touch your ball or your score.
 import { Mate, BALLS } from './mates.js';
-import { think, after, playOut, localsOf, TALK } from './locals.js';
+import { think, after, playOut, localsOf, markFor, TALK } from './locals.js';
 import { S, COURSES } from './course.js';
 import { short, GIMME } from './crew.js';
 import { CLUBS } from './physics.js';
@@ -34,7 +34,7 @@ export class Ahead {
     (this.P || []).forEach((p) => p.mate.dispose());
     this.P = this.A.who.map(([c, id], i) => {
       const w = localsOf(c).find((q) => q.id === id) || localsOf(c)[i];
-      return { w, home: c === G.course.id, name: short(w.name), n: 0, done: true, ball: null, mate: new Mate(G, { name: short(w.name), look: w.look, seat: i + 1, color: BALLS[i + 1], cart: i ? null : STOCK, near: 75 }) };
+      return { w, home: c === G.course.id, name: short(w.name), n: 0, done: true, ball: null, mate: new Mate(G, { name: short(w.name), look: w.look, seat: i + 1, color: BALLS[i + 1], mark: markFor(w), cart: i ? null : STOCK, near: 75 }) };
     });
     this.P.forEach((p) => (p.mate.sight = 320));
     this.P.forEach((p) => {

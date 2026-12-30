@@ -5,7 +5,8 @@ import { BallSim, CLUBS, BALL_R } from './physics.js';
 import { Cart } from './cart.js';
 import { S } from './course.js';
 import { h, $ } from './ui.js';
-import { MERCH, paintBall } from './merch.js';
+import { MERCH } from './merch.js';
+import { paintBall, setBall, turnBall, clean } from './ball.js';
 import { clamp, damp, lerp, smoothstep, easeOutCubic } from './util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -27,6 +28,7 @@ export class Mate {
     this.sight = 260;
     this.orbOf = MERCH[o.orb] || o.orb === 'gold' ? o.orb : null;
     this.color = o.color || BALLS[this.seat % 4];
+    this.mark = clean(o.mark);
     this.mode = 'stand'; // stand, walk, ride (your passenger), drive (own cart), swing
     this.x = this.z = this.yaw = 0;
     this.vel = this.phase = 0;
@@ -41,10 +43,7 @@ export class Mate {
 
   repaint() {
     const n = this.G.sky.n;
-    paintBall(this.mat, this.orbOf, n);
-    if (this.orbOf) return;
-    this.mat.color.set(this.color);
-    if (n) this.mat.emissive.set(this.color);
+    paintBall(this.mat, this.orbOf, n, { mark: this.mark, color: this.orbOf ? null : this.color });
   }
 
   async load() {
@@ -219,6 +218,8 @@ export class Mate {
     this.lay(this.ball.x, this.ball.z, q.tee);
     this.man.fade(0.35);
     this.address(q.aim);
+    setBall(this.orb, q.aim);
+    Object.assign(this.orb.userData, { x: this.ball.x, z: this.ball.z });
     this.club.visible = true;
   }
   simFor(q) {
@@ -367,7 +368,7 @@ export class Mate {
     s.advance(dt, () => { while (q.spins.length && q.spins[0][0] <= s.tick) { const [, b, k] = q.spins.shift(); s.addSpin(b, k); } });
     this.flown += dt;
     this.orb.position.set(s.x, s.y, s.z);
-    this.orb.rotation.x -= dt * 30;
+    turnBall(this.orb, s, dt);
     if (s.mode === 'air' || s.mode === 'roll') return;
     this.sim = null;
     if (s.mode === 'water' || s.mode === 'holed') this.orb.visible = false;

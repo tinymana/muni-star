@@ -11,6 +11,7 @@ import { Match, localsOf, stakeFor, short, CROWN, GIMME } from './crew.js';
 import { notes, drawPin, tipOf } from './notes.js';
 import './memory.js';
 import './stats.js';
+import './mark.js';
 import { miles } from './history.js';
 import { faceOf } from './faces.js';
 import { Phone } from './call.js';
@@ -22,7 +23,8 @@ import { bindKeys, badge } from './keys.js';
 import { Radio } from './radio.js';
 import { Brag } from './brag.js';
 import { Studio } from './studio.js';
-import { clubGeo, paintBall, dressed } from './merch.js';
+import { clubGeo, dressed } from './merch.js';
+import { paintBall, setBall, turnBall, markOf } from './ball.js';
 import { Net } from './net.js';
 import { Live } from './live.js';
 import './online.js';
@@ -209,7 +211,11 @@ class Game {
     this.sfx.wind(w.mph);
   }
   repaint() {
-    paintBall(this.world.ballMat, this.career.g ? this.career.wear.ball || (this.career.g.goldBall ? 'gold' : null) : null, this.sky.n);
+    const C = this.career, g = C.g, w = this.world;
+    paintBall(w.ballMat, g ? C.wear.ball || (g.goldBall ? 'gold' : null) : null, this.sky.n, { mark: markOf(g), big: true });
+    w.spinBall.wear(w.ballMat);
+    // the ball on the swing pad is yours too
+    if (g && !LITE) this.studio.ball(C.wear.ball || (g.goldBall ? 'gold' : null), markOf(g)).then((u) => $('#pad').style.setProperty('--ball', `url(${u})`)).catch(() => {});
   }
   // what the day is doing at a course. Night is always up to you; rain is up to the day until you say otherwise
   today(id) {
@@ -435,6 +441,7 @@ class Game {
   hud(on) {
     $('#hud').hidden = !on;
     $('#spin').classList.remove('on');
+    this.world.spinAt = null;
     this.hudIs(this.mode === 'range' ? 'range' : this.mode === 'green' ? 'shot drill' : '');
     this.reactBar();
     if (on) return;
@@ -937,6 +944,7 @@ class Game {
     this.sim.place(b.x, b.z);
     this.world.ball.position.set(b.x, y + BALL_R + sit, b.z);
     this.world.ball.visible = true;
+    Object.assign(this.world.ball.userData, { x: b.x, z: b.z });
     this.world.tee.visible = !!tee;
     this.world.tee.position.set(b.x, y - 0.005, b.z);
   }
@@ -1525,18 +1533,16 @@ class Game {
   spinShow(b, s) {
     const e = $('#spin'), f = this.fly, n = this.spinMax(), on = !!f && !f.putt && this.state === 'fly' && this.sim.mode === 'air';
     e.classList.toggle('on', on);
+    this.world.spinAt = on ? $('i', e) : null;
     if (!on) return;
     $('span', e).replaceChildren(...Array.from({ length: n }, (_, i) => h('i', { class: i < f.spins ? 'used' : '' })));
     if (!b && !s) {
       $('b', e).textContent = '';
-      return e.style.setProperty('--w', 'paused');
+      return this.world.spinBall.start();
     }
-    e.style.setProperty('--w', 'running');
+    this.world.spinBall.flick(b, s);
     e.dataset.d = b > 0 ? 'back' : b < 0 ? 'top' : s > 0 ? 'right' : 'left';
     $('b', e).textContent = { back: 'Backspin', top: 'Topspin', right: 'Curve right', left: 'Curve left' }[e.dataset.d];
-    e.classList.remove('hit');
-    void e.offsetWidth;
-    e.classList.add('hit');
   }
 
   onBall(t, d) {
@@ -2132,6 +2138,7 @@ class Game {
         if (this.lineDirty) this.readLine();
       } else if (st === 'aim') {
         sw.pull = damp(sw.pull, 0, 12, dt);
+        if (this.lie === S.TEE || this.lie === S.GREEN || this.mode) setBall(this.world.ball, this.aim);
         this.placeAddress();
         m.swing('back', sw.pull + (0.5 + 0.5 * Math.sin(this.t * 1.5)) * 0.008);
         if (this.lineDirty) this.readLine();
@@ -2274,9 +2281,12 @@ class Game {
       f.pt = f.t;
       f.path.push([s.x, s.y, s.z]);
     }
-    this.world.ball.rotation.x -= dt * 30;
+    turnBall(this.world.ball, s, dt);
     const land = this.mode === 'range' && s.firstLand && !f.putt;
-    if ((s.mode !== 'air' || land) && $('#spin').classList.contains('on')) $('#spin').classList.remove('on');
+    if ((s.mode !== 'air' || land) && $('#spin').classList.contains('on')) {
+      $('#spin').classList.remove('on');
+      this.world.spinAt = null;
+    }
     if ((s.mode !== 'air' && s.mode !== 'roll') || land) {
       this.fullSwing = this.sw.top > 0.9;
       this.state = 'done';

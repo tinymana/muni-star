@@ -1,7 +1,8 @@
 // A tiny photo studio: takes pictures of golfers and products with the game's own models.
 import * as THREE from 'three';
 import { loadBody, Human, sunShade } from './human.js';
-import { clubGeo, dressed, paintBall, MERCH } from './merch.js';
+import { clubGeo, dressed, MERCH } from './merch.js';
+import { paintBall, PATCH } from './ball.js';
 import { BALL_R } from './physics.js';
 import { FACES } from './faces.js';
 
@@ -93,7 +94,7 @@ export class Studio {
     return this.take(`gear:${kind}:${tier}`, 150, 120, async () => {
       if (kind === 'ball') {
         const m = w.ballMat.clone();
-        m.map = null;
+        paintBall(m, null, false, {});
         m.color.set(['#b9b58f', '#f6f5f0', '#ffffff'][tier]);
         m.roughness = [0.75, 0.34, 0.12][tier];
         m.envMap = w.env;
@@ -111,6 +112,16 @@ export class Studio {
       }
       const at = [tall ? 0.012 : -0.02, y + (tall ? 0.045 : 0.05), kind === 'irons' ? 0.0 : 0.035];
       return { o: g, at, from: kind === 'putter' ? [0.34, y + 0.34, 0.42] : tall ? [0.42, y + 0.17, 0.3] : [0.3, y + 0.24, 0.42], fov: kind === 'irons' ? 24 : 20 };
+    });
+  }
+  // one ball, mark towards you. close: right up against it, to draw on
+  ball(id, mark, close) {
+    return this.take(`ball:${id || ''}:${mark || ''}:${close ? 1 : 0}`, close ? 300 : 148, close ? 300 : 148, async () => {
+      const w = this.G.world, m = w.ballMat.clone(), b = new THREE.Mesh(w.ball.geometry, m);
+      paintBall(m, id, false, { mark, big: true });
+      m.envMap = w.env;
+      if (!close) b.rotation.set(0.1, -0.1, 0.06);
+      return { o: b, at: [0, 0, 0], from: [0, 0, 1], fov: (360 / Math.PI) * Math.atan(BALL_R * (close ? Math.sin(PATCH / 2) : 1.04)), done: () => m.dispose() };
     });
   }
   trio(m, w) {

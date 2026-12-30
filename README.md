@@ -9,6 +9,8 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The range** fills in your yardage book. Until you hit a club there, it says "not dialed in". Wedges have marks on the pad for a half and a three-quarter swing; hit one three times and it goes in the book too.
 - **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
 - **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.
+- **Your ball.** Mark it with the pen in the pro shop: draw on it, dot it, put your initials on it, or a line to aim with. It is on the ball you play, the one you spin, and your friends see it too.
+- **Why it missed.** Lazy through it, pushed it, pulled it, too big a swing. Putts get called too: short, long, high side, low side.
 - **Punch and flop.** Tap the brain, top right, and pick your shot. It is out of the way until you want it. A punch works with every club: low, running, and mostly under the wind. A flop is wedges only: straight up, soft landing, easy to miss.
 - **Slopes.** The ground tilts your lie. Uphill comes out high and short, downhill low and running, and a ball above or below your feet curves down the slope, more with a lofted club. The regulars play by the same rules.
 - **The wind** drifts from hole to hole and gusts while you stand there. The ball gets whatever is blowing when you hit it. It is lighter near the ground.
@@ -70,6 +72,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/world.js` | Rendering: terrain, grass, trees, water, sky, props, post |
 | `src/human.js` | Golfer: looks, swing, walk, sit, kneel |
 | `src/grip.js` | Works out how each hand holds a club or a putter |
+| `src/ball.js`, `src/mark.js` | The ball: dimples, skins, your mark, how it rolls, and the pen |
 | `src/call.js`, `src/penny.js`, `src/lines.js` | The call from home, the drink cart, and everything they say |
 | `src/physics.js` | Ball flight, bounce, roll, clubs |
 | `src/shots.js` | What a slope does to a lie, and the punch and the flop |

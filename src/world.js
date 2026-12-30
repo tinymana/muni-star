@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, makeRng, fetchBin, loadImage, LITE } from './util.js';
 import { BALL_R, CUP_R } from './physics.js';
+import { ballGeo, ballMaterial, SpinBall } from './ball.js';
 import { sunView, sunShade } from './human.js';
 import { dark, LAMP, SKY_PARS, Weather, share } from './sky.js';
 
@@ -958,29 +959,14 @@ export class World {
   }
 
   buildBall() {
-    // dimples as a tiling normal map
-    const N = 128, d = new Uint8Array(N * N * 4);
-    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
-      const row = Math.floor(y / 32), ox = row % 2 ? 16 : 0, u = ((x + ox) % 32) - 16, v = (y % 32) - 16, q = Math.hypot(u, v) / 14.5, k = q < 1 ? q * 0.75 : 0, o = (y * N + x) * 4;
-      d[o] = 128 + (q ? (u / 14.5) * k : 0) * 100;
-      d[o + 1] = 128 + (q ? (v / 14.5) * k : 0) * 100;
-      d[o + 2] = 235;
-      d[o + 3] = 255;
-    }
-    const t = new THREE.DataTexture(d, N, N);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.magFilter = THREE.LinearFilter;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.generateMipmaps = true;
-    t.repeat.set(6, 3);
-    t.needsUpdate = true;
-    this.ballMat = new THREE.MeshStandardMaterial({ color: 0xf6f5f0, roughness: 0.32, normalMap: t, emissive: 0x1c1b18 });
-    this.ball = new THREE.Mesh(new THREE.SphereGeometry(BALL_R, 28, 20), this.ballMat);
+    this.ballMat = ballMaterial();
+    this.ball = new THREE.Mesh(ballGeo(), this.ballMat);
     this.ball.castShadow = true;
     this.scene.add(this.ball);
     this.tee = this.prop('tee');
     this.scene.add(this.tee);
     this.minBall = 1.0;
+    this.spinBall = new SpinBall(this);
     // sand and turf thrown up at impact
     const n = 160, g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3));
@@ -1106,6 +1092,7 @@ export class World {
     kill(this.flagGeo);
     [this.mapA, this.mapB, this.mapH, this.shade, this.refl, this.env, this.imp && this.imp.A, this.imp && this.imp.N, this.dir.shadow.map, ...Object.values(this.scarTex || {})].forEach(kill);
     [this.post.main, this.post.a, this.post.b, this.post.c, this.post.d].forEach(kill);
+    this.spinBall.dispose();
     this.scene.clear();
   }
 
@@ -1176,6 +1163,7 @@ export class World {
     u.time.value = (this.time * 60) % 100;
     this.post.finish();
     this.r.setRenderTarget(null);
+    if (this.spinAt) this.spinBall.draw(this.spinAt, dt);
   }
 }
 World.prototype.common = common;

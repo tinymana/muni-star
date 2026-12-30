@@ -100,7 +100,7 @@ body:has(#shout.on):has(#hud.shot #act:not([hidden])) #hud #say:not(#x) { top: m
 .bag em { font: 500 14px/1.1 var(--ui); color: var(--dim); white-space: pre; letter-spacing: -0.02em; }
 #pad { right: calc(var(--r) + 14px); bottom: calc(var(--b) + 18px); width: 138px; height: 244px; pointer-events: auto; touch-action: none; border-radius: 69px; background: linear-gradient(rgba(4, 23, 12, 0.16), rgba(4, 23, 12, 0.5)); border: 1.5px solid rgba(248, 237, 208, 0.32); }
 #pad i { position: absolute; left: 50%; top: 40px; bottom: 40px; width: 2px; margin-left: -1px; background: linear-gradient(rgba(248, 237, 208, 0.5), rgba(248, 237, 208, 0.08)); }
-#pad b { position: absolute; left: 50%; top: 14px; width: 74px; height: 74px; margin-left: -37px; border-radius: 50%; background: radial-gradient(circle at 36% 30%, #fff, #e9e6da 52%, #b9b5a5); box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5), inset 0 -5px 10px rgba(0, 0, 0, 0.16); }
+#pad b { position: absolute; left: 50%; top: 14px; width: 74px; height: 74px; margin-left: -37px; border-radius: 50%; background: var(--ball, none) center / 101% 101%, radial-gradient(circle at 36% 30%, #fff, #e9e6da 52%, #b9b5a5); box-shadow: 0 5px 14px rgba(0, 0, 0, 0.5); }
 #pad u { position: absolute; left: 22px; right: 22px; bottom: 53px; height: 3px; background: linear-gradient(90deg, var(--lime) 22%, transparent 22%, transparent 78%, var(--lime) 78%); }
 #prev, #next { display: none; }
 #hud.range #prev, #hud.range #next { display: grid; place-items: center; bottom: calc(var(--b) + 142px); width: 58px; height: 52px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); font: 700 34px/1 'Barlow Condensed', sans-serif; padding-bottom: 5px; }
@@ -283,22 +283,20 @@ tr.me td, tr.me th { color: var(--lime); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* spin, while the ball is in the air */
-#spin { left: 50%; bottom: calc(var(--b) + 40px); width: 120px; margin-left: -60px; display: grid; justify-items: center; gap: 6px; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+/* the ball you swung with stays where it was, under your thumb, and that is the one you spin */
+#spin { right: calc(var(--r) + 46px); bottom: calc(var(--b) + 174px); width: 74px; display: grid; justify-items: center; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.lefty #spin { right: auto; left: calc(var(--l) + 46px); }
 #spin.on { opacity: 1; }
-#spin > i { width: 56px; height: 56px; border-radius: 50%; background: radial-gradient(circle, rgba(0, 0, 0, 0.2) 1.6px, transparent 2.2px) 0 0 / 9px 9px, linear-gradient(90deg, transparent 44%, #e02418 44% 56%, transparent 56%) 0 0 / 28px 28px, radial-gradient(circle at 34% 28%, #fff, #d9d8d0 70%, #a9a89f); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45), inset -5px -6px 12px rgba(0, 0, 0, 0.28); animation: spinY 0.32s linear infinite; animation-play-state: var(--w, paused); }
-#spin[data-d='top'] > i { animation-direction: reverse; }
-#spin[data-d='left'] > i, #spin[data-d='right'] > i { animation-name: spinX; }
-#spin[data-d='left'] > i { animation-direction: reverse; }
-#spin.hit > i { scale: 1; animation-duration: 0.22s; }
-#spin.hit b { animation: spinHit 0.35s ease-out; }
-#spin b { font: italic 800 21px/1 var(--display); color: var(--lime); text-shadow: 0 2px 6px rgba(0, 0, 0, 0.8); min-height: 21px; }
-#spin span { display: flex; gap: 7px; }
-#spin span i { width: 9px; height: 9px; border-radius: 50%; background: var(--lime); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); }
+#spin > i { width: 74px; height: 74px; }
+#spin b { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#spin span { position: absolute; top: calc(100% + 13px); display: flex; gap: 6px; }
+#spin span i { width: 7px; height: 7px; border-radius: 50%; background: var(--lime); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6); transition: background 0.2s; }
 #spin span i.used { background: rgba(255, 255, 255, 0.28); }
-@keyframes spinY { to { background-position: 0 27px, 0 28px, 0 0; } }
-@keyframes spinX { to { background-position: 27px 0, 28px 0, 0 0; } }
-@keyframes spinHit { 0% { transform: scale(1.5); } }
-@media (prefers-reduced-motion: reduce) { #spin > i { animation: none; } }
+@media (max-height: 480px) {
+  #spin { right: calc(var(--r) + 52px); bottom: calc(var(--b) + 138px); width: 62px; }
+  .lefty #spin { left: calc(var(--l) + 52px); }
+  #spin > i { width: 62px; height: 62px; }
+}
 
 /* names over the other golfers */
 #tags { position: fixed; inset: 0; pointer-events: none; overflow: hidden; }
@@ -542,3 +540,13 @@ body:has(#shout.on) #tags { opacity: 0; }
   #hud.range #prev, #hud.range #next { bottom: calc(var(--b) + 152px); }
 }
 @media (max-height: 350px) { #hud.shot #act2, #hud.range #act2 { top: calc(var(--t) + 12px); right: calc(var(--r) + 76px); } #hud.range #act2 { top: calc(var(--t) + 68px); right: calc(var(--r) + 16px); } }
+
+/* ---- the marker pen ---- */
+.pen { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -4px 0 8px; }
+.pen p { margin: 0; }
+.pen img { width: 92px; height: 92px; flex: none; }
+.ballpad { display: grid; place-items: center; }
+.ballpad canvas { width: min(100%, 330px, 46vh); aspect-ratio: 1; border-radius: 30px; background: #ecebe4; touch-action: none; cursor: crosshair; box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45); }
+.inks { display: flex; justify-content: center; gap: 14px; margin: 14px 0 10px; }
+.inks button { width: 46px; height: 46px; border-radius: 50%; border: 3px solid rgba(248, 237, 208, 0.25); }
+.inks button[aria-pressed='true'] { border-color: var(--lime); box-shadow: 0 0 0 3px rgba(223, 255, 0, 0.25); }

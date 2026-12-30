@@ -4,6 +4,7 @@ import { CLUBS, makeLaunch, simulate, BallSim } from './physics.js';
 import { SKINS, HAIRCOL, EYES, FABRIC } from './human.js';
 import { slopeAt } from './shots.js';
 import { clamp, lerp, toYards } from './util.js';
+import { initials } from './ball.js';
 
 const W = FABRIC;
 const man = (o) => ({ sex: 'male', hair: 'short', hat: 'cap', bottom: 'pants', ...o }), woman = (o) => ({ sex: 'female', hair: 'tail', hat: 'visor', bottom: 'pants', ...o });
@@ -40,6 +41,9 @@ export const LOCALS_BY = {
     { id: 'kess', name: 'Major Kessler', skill: 0.96, len: 1.05, tag: 'Undefeated above sea level', look: man({ build: 0.1, face: 3, age: 0.45, skin: SKINS[1], hair: 'short', hairColor: HAIRCOL[6], hat: 'none', shirt: W[0], shirt2: W[3], pattern: 'stripes', bottomColor: W[0], shoes: W[1], height: 1.03 }) },
   ],
 };
+// what they draw on their golf balls. Everybody else just uses initials
+const MARKS = { duck: '1s0', walt: '0s4', pak: '0l.1d99', maxie: '1p11tMt9.1pt11M19', zip: '2d99.2dZ9.2dj9', finch: '0tPF.0l' };
+export const markFor = (w) => MARKS[w.id] || `${w.id.length % 4}t${initials(w.name)}`;
 // what they say out loud. Each line is recorded under the same name in assets/audio
 export const TALK = {
   duck: { hi: 'Ten bucks says I lose more balls than you.', good: 'Whoa! That one went straight!', bad: 'Aw, there it goes. Bye, little buddy.', you: 'Okay, now you\u2019re just showing off.', win: 'I won? Wait, I actually won?', lose: 'Worth every penny. Same time tomorrow?', gim: 'That\u2019s good! Please let mine be good too.', wave: 'Go ahead! We\u2019re gonna be a while.', fore: 'Hey! Hitting people is my job!' },

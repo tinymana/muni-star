@@ -232,45 +232,6 @@ export function crest(id) {
 }
 export const crestUrl = (id) => crest(id).image_.toDataURL();
 
-const balls = {};
-export function ballSkin(id) {
-  if (balls[id]) return balls[id];
-  const b = MERCH[id].ball, c = document.createElement('canvas');
-  c.width = 512;
-  c.height = 256;
-  const x = c.getContext('2d');
-  x.fillStyle = b.body;
-  x.fillRect(0, 0, 512, 256);
-  x.fillStyle = b.mark;
-  x.fillRect(0, 122, 512, 12); // the line you aim with
-  for (const u of [128, 384]) {
-    x.fillStyle = b.body;
-    x.fillRect(u - 50, 116, 100, 24);
-    x.drawImage(crest(id).image_, u - 42, 86, 84, 84);
-  }
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  t.anisotropy = 8;
-  return (balls[id] = { map: t, glow: b.glow || null });
-}
-export function paintBall(mat, id, night) {
-  const s = id && MERCH[id] ? ballSkin(id) : null, gold = id === 'gold';
-  mat.map = s ? s.map : null;
-  mat.color.set(s ? '#ffffff' : gold ? '#ffb928' : '#f6f5f0');
-  mat.metalness = gold ? 0.9 : 0;
-  mat.roughness = gold ? 0.24 : 0.32;
-  mat.emissive.set(s && s.glow ? s.glow : '#1c1b18');
-  mat.emissiveIntensity = s && s.glow ? 0.9 : 1;
-  mat.emissiveMap = null;
-  if (night) {
-    // night balls light up from the inside, in their own paint
-    mat.emissiveMap = s ? s.map : null;
-    mat.emissive.set(s ? '#ffffff' : gold ? '#ffab14' : '#d8ff2e');
-    mat.emissiveIntensity = s ? 1.5 : 1.7;
-  }
-  mat.needsUpdate = true;
-}
-
 // ---------- clubs that look like what you paid for ----------
 const GEAR_PAINT = {
   driver: [{ '#0e1013': '#4d5257', '#dfff00': '#9a9c98', '#b9bec4': '#8d9196' }, { '#0e1013': '#0f4a2c' }, { '#dfff00': '#e2b13c', '#b9bec4': '#e2b13c' }],

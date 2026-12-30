@@ -586,7 +586,7 @@ export class Menus {
       (at === 'Clubs' ? clubs : at === 'Watches' ? watches : at === 'Closet' ? closet : merch)();
       if (el) el.scrollTop = top ? 0 : y;
     };
-    this.put(h('div', { class: 'sheet mk shop' }, h('div', { class: 'wallet' }, h('h2', {}, 'Pro shop'), cash), tabs, blurb, box, act, h('button', { class: 'btn wide quiet', style: 'margin-top:4px', 'data-back': true, onclick: () => this.home() }, 'Back to the clubhouse')));
+    this.put(h('div', { class: 'sheet mk shop' }, h('div', { class: 'wallet' }, h('h2', {}, 'Pro shop'), cash), tabs, blurb, box, act, h('div', { class: 'cols', style: 'margin-top:8px' }, h('button', { class: 'btn', onclick: () => { G.tryOn(); this.marker(); } }, 'Mark your ball'), h('button', { class: 'btn', 'data-back': true, onclick: () => this.home() }, 'Clubhouse'))));
     draw();
   }
 
@@ -619,7 +619,7 @@ export class Menus {
 
   golfer() {
     const G = this.g, g = G.career.g, ids = Object.keys(g.book);
-    this.page(g.name, this.badge(), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.career() }, 'Career stats'), this.ladder(), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(G.career.look); }), this.atHome(), h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('div', {}, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), this.parts(c, 'small', true)), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
+    this.page(g.name, this.badge(), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.career() }, 'Career stats'), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.marker(() => this.golfer()) }, 'Mark your ball'), this.ladder(), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(G.career.look); }), this.atHome(), h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('div', {}, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), this.parts(c, 'small', true)), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
       h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.wall() }, 'The wall'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.retire() }, 'Retire'));
   }
 
