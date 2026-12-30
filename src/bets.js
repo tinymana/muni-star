@@ -244,7 +244,7 @@ export const Bets = {
       q.done = 1;
       const balls = (n) => (n === 1 ? '1 ball' : `${n || 'no'} balls`);
       q.v = m === t ? 0 : this.pay(m > t ? q.x : -q.x);
-      lines.push(m === t ? `You and ${who} each lost ${balls(t)}. That bet is a push.` : t > m ? `${who} lost ${balls(t)}, you lost ${balls(m)}. ${p.w.look.sex === 'female' ? 'She' : 'He'} called it${q.v ? `, $${-q.v}` : ''}.` : `You lost ${balls(m)}, ${who} lost ${balls(t)}. Against all odds, you win $${q.v}.`);
+      lines.push(m === t ? `You and ${who} each lost ${balls(t)}. That bet is a push.` : t > m ? `${who} lost ${balls(t)}, you lost ${m || 'none'}. ${p.w.look.sex === 'female' ? 'She' : 'He'} called it${q.v ? `, $${-q.v}` : ''}.` : `You lost ${balls(m)}, ${who} lost ${t || 'none'}. Against all odds, you win $${q.v}.`);
     }
     const side = sum(B.side.filter((x) => x.k !== 'lost' && x.v).map((x) => x.v));
     if (side) lines.push(`Side bets: ${side > 0 ? 'up' : 'down'} $${Math.abs(side)}.`);
