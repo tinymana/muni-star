@@ -647,7 +647,7 @@ export class World {
     this.r.setClearColor(new THREE.Color().setRGB(0, 1, 0, THREE.LinearSRGBColorSpace), 1);
     this.r.clear();
     for (let i = 0; i < N; i++) {
-      const a = i * 2.39996, d = N > 1 ? 0.019 * Math.sqrt((i + 0.5) / N) : 0;
+      const a = i * 2.39996, d = N > 1 ? 0.011 * Math.sqrt((i + 0.5) / N) : 0;
       sun.value.copy(this.sun).addScaledVector(side, Math.cos(a) * d).addScaledVector(up, Math.sin(a) * d).normalize();
       this.r.setRenderTarget(one);
       this.r.setClearColor(0xffffff, 1);
@@ -735,7 +735,7 @@ export class World {
           vec2 eye = normalize(q - cameraPosition.xz + 1e-4), s1 = vec2(0.8645, 0.5026), s2 = vec2(-0.5026, 0.8645); float ew = 0.10 + dist * 0.004;
           float st = smoothstep(-ew, ew, sin(dot(q, s1) * 0.62)) * 2.0 - 1.0, st2 = smoothstep(-ew, ew, sin(dot(q, s2) * 0.62)) * 2.0 - 1.0; float mow = st * (0.86 + 0.62 * dot(eye, s2)) * 0.62 + st2 * (0.86 - 0.62 * dot(eye, s1)) * 0.38;
           vec3 fb = ft * mix(vec3(0.90, 0.95, 0.88), vec3(1.06, 1.04, 0.86), n1); float ft2 = dot(texture2D(uFC, mat2(0.8, -0.6, 0.6, 0.8) * q * 0.27).rgb, vec3(0.33)), tired = smoothstep(0.60, 0.88, n1 * 0.62 + n2 * 0.42) * uDry;
-          vec3 fair = fb * (1.10 + 0.205 * mow) * (0.92 + 0.16 * n2) * (0.78 + 1.7 * ft2) * mix(vec3(1.0), vec3(1.26, 1.06, 0.72), tired * 0.62) * 1.12 * uFairC;
+          vec3 fair = fb * (1.10 + 0.235 * mow) * (0.92 + 0.16 * n2) * (0.78 + 1.7 * ft2) * mix(vec3(1.0), vec3(1.26, 1.06, 0.72), tired * 0.62) * 1.12 * uFairC;
           vec2 s3 = vec2(0.4229, 0.9062); float gs = smoothstep(-ew * 1.4, ew * 1.4, sin(dot(q, s3) * 2.6)) * 2.0 - 1.0; gs *= 0.82 + 0.55 * dot(eye, vec2(-s3.y, s3.x)); vec3 gt = texture2D(uFC, q * 3.7).rgb; vec3 green = mix(vec3(0.165, 0.275, 0.095), gt * vec3(1.45, 1.58, 1.20), 0.52) * (1.01 + 0.095 * gs) * (0.95 + 0.10 * n2);
           vec3 sand = uSandC * (0.90 + 0.16 * n3) * (0.95 + 0.1 * n2);
           vec3 c = rough; vec3 semi = mix(rough, fair, 0.55); c = mix(c, semi, smoothstep(2.1 + aa, 2.1 - aa, sd.x)); float isF = smoothstep(aa, -aa, sd.x); c = mix(c, fair, isF);
