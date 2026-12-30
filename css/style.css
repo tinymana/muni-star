@@ -71,10 +71,16 @@ body:has(#shout.on):has(#hud.shot #act:not([hidden])) #hud #say:not(#x) { top: m
 #club small { display: block; font-size: 16px; color: var(--cream); padding-top: 3px; white-space: pre; }
 #club em { display: none; font-style: normal; font-size: 18px; color: var(--lime); padding-top: 6px; }
 #club u { display: block; text-decoration: none; font-size: 16px; line-height: 1.1; color: var(--lime); padding-top: 4px; }
-#shape { left: calc(var(--l) + 12px); bottom: calc(var(--b) + 206px); width: 126px; min-height: 48px; padding: 4px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); display: grid; gap: 2px; }
-#shape i { display: block; font: 700 17px/1 var(--ui); font-style: normal; color: var(--dim); padding: 6px 4px 7px; border-radius: 10px; text-align: center; }
-#shape i.on { background: rgba(223, 255, 0, 0.16); color: var(--lime); }
-.lefty #shape { left: auto; right: calc(var(--r) + 12px); }
+/* what you are thinking: tap it, pick a shot, and it is out of the way again */
+#mind { right: calc(var(--r) + 12px); top: calc(var(--t) + 12px); width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line); }
+#mind.set, #mind[aria-expanded='true'] { border-color: var(--lime); color: var(--lime); }
+.pc #mind::before { position: absolute; left: -8px; top: 38px; margin: 0 !important; }
+#mind:not([hidden]) ~ #emo, #hud:has(#mind:not([hidden])) :is(#emo, #emos) { display: none; }
+#shape { right: calc(var(--r) + 70px); top: calc(var(--t) + 10px); display: flex; gap: 2px; padding: 4px; border-radius: 30px; background: rgba(4, 23, 12, 0.94); border: 1px solid var(--line); z-index: 2; }
+#shape button { min-height: 46px; padding: 0 16px 2px; border-radius: 24px; font-size: 20px; font-weight: 700; }
+#shape button[aria-pressed='true'] { background: var(--lime); color: var(--ink); }
+#hud.range:has(#mind:not([hidden])) #card, #hud.drill:has(#mind:not([hidden])) #card { right: calc(var(--r) + 76px); }
+@media (max-width: 380px) { #shape { right: calc(var(--r) + 66px); } #shape button { padding: 0 11px 2px; } }
 #hud.range #club em, #club.two em { display: block; }
 #hud.range #club small + em { display: none; }
 #club.two { width: 146px; border-color: var(--lime); }
@@ -441,7 +447,7 @@ body:has(#hud.drill) #hud #say:not(#x) { top: calc(var(--t) + 262px) !important;
 .rise .btn { margin-top: 8px; }
 
 /* seasons and crews */
-.chip { display: inline-block; width: 15px; height: 15px; border-radius: 4px; margin-right: 8px; vertical-align: -1px; border: 1px solid rgba(248, 237, 208, 0.4); }
+i.chip { display: inline-block; width: 15px; height: 15px; border-radius: 4px; margin-right: 8px; vertical-align: -1px; border: 1px solid rgba(248, 237, 208, 0.4); }
 .crewhead { display: grid; grid-template-columns: 58px 1fr; gap: 14px; align-items: center; margin: 4px 0 6px; }
 .crewhead i { width: 58px; height: 58px; border-radius: 14px; border: 1px solid var(--line); }
 .crewhead h1 { margin: 0; overflow-wrap: anywhere; }
@@ -505,7 +511,7 @@ body:has(#hud.drill) #hud #say:not(#x) { top: calc(var(--t) + 262px) !important;
 .score td.dot { position: relative; }
 .score td.dot::after { content: ''; position: absolute; right: 2px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
 .score td.dot.two::before { content: ''; position: absolute; right: 2px; top: 11px; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
-body:has(#call.trouble:not([hidden])) :is(#club, #shape, #act, #act2) { visibility: hidden; }
+body:has(#call.trouble:not([hidden])) :is(#club, #mind, #act, #act2) { visibility: hidden; }
 #call.trouble button { display: block; }
 #call.trouble button small { display: block; font: 600 16px/1.2 var(--ui); opacity: 0.8; margin-top: 2px; }
 #pad { box-shadow: inset 0 0 calc(var(--beat, 0) * 60px) rgba(255, 84, 40, calc(var(--beat, 0) * 0.95)); }

@@ -22,7 +22,11 @@ export const MOM = {
   quiet: { say: 'Hello? Honey? I think I broke it.' },
 };
 // who is on the other end, and whose voice they have
-export const CALLERS = { wife: ['Wife', 'her'], girlfriend: ['Girlfriend', 'her'], husband: ['Husband', 'him'], boyfriend: ['Boyfriend', 'him'], mom: ['Mom', 'mom'], none: ['Nobody'] };
+export const CALLERS = { wife: ['Wife', 'her'], girlfriend: ['Girlfriend', 'her'], husband: ['Husband', 'him'], boyfriend: ['Boyfriend', 'him'], mom: ['Mom', 'mom'], none: ['Cart girls only'] };
+export const HOME = ['wife', 'girlfriend', 'none', 'husband', 'boyfriend', 'mom'];
+
+// Penny when there is nobody at home to call you. Recorded in their own small file, in this order
+export const FREE = { free0: 'Your phone never rings out here. I noticed.', free1: 'Third time today. People are going to talk.', free2: "Nobody waiting at home? Then what's the rush?", free3: 'I drove the long way around, just to end up here.' };
 
 // Penny, who drives the drink cart
 export const PENNY = {

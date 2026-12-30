@@ -1,7 +1,7 @@
 // Penny and the drink cart. She parks beside the path on two holes a round. Pull up, buy something, or tip her and see what happens.
 import { $ } from './ui.js';
 import { Mate } from './mates.js';
-import { PENNY } from './lines.js';
+import { PENNY, FREE } from './lines.js';
 import { STOCK } from './garage.js';
 import { STATS } from './career.js';
 import { S } from './course.js';
@@ -16,9 +16,14 @@ const pick = (a) => a[Math.floor(Math.random() * a.length)];
 export class Penny {
   constructor(G) {
     this.G = G;
-    const r = G.round, a = 1 + Math.floor(Math.random() * 3);
-    this.r = r.girl || (r.girl = { at: [a, 5 + Math.floor(Math.random() * 3)], beer: 0, n: 0 });
+    const r = G.round, n = (k) => Math.floor(Math.random() * k);
+    // with nobody at home to ring you, she comes round once more
+    this.r = r.girl || (r.girl = { at: this.free ? [1 + n(2), 4 + n(2), 7] : [1 + n(3), 5 + n(3)], beer: 0, n: 0 });
     G.career.lift = this.r.lift || null;
+  }
+  // cart girls only
+  get free() {
+    return this.G.caller === 'none';
   }
   dispose() {
     this.leave();
@@ -37,6 +42,7 @@ export class Penny {
     this.at = at;
     this.greeted = false;
     this.G.sfx.line('pen');
+    if (this.free) this.G.sfx.line('free');
     const m = (this.mate = new Mate(this.G, { name: 'Penny', look: LOOK, cart: CART, seat: 1, color: '#0f8f86', near: 60 }));
     m.load().then(() => {
       if (!m.live) return;
@@ -92,7 +98,8 @@ export class Penny {
     if (d < 17 && !this.greeted && ['walk', 'drive'].includes(st) && !G.callOn && !G.sfx.talking) {
       this.greeted = true;
       m.hi = 2.4;
-      this.says(this.r.n++ ? 'back' : pick(['hi0', 'hi1', 'hi2']));
+      const n = this.r.n++;
+      this.says(this.free ? (n ? ['free3', 'free1'][Math.min(n, 2) - 1] : pick(['free0', 'free2'])) : n ? 'back' : pick(['hi0', 'hi1', 'hi2']));
     }
     if (this.open && (d > 9 || !['walk', 'drive'].includes(st) || $('#hud').hidden)) this.close();
   }
@@ -116,8 +123,8 @@ export class Penny {
     return !!m && m.live && !this.open && !this.G.callOn && Math.hypot(p.x - m.x, p.z - m.z) < (st === 'drive' ? 6.5 : 4.2);
   }
   says(k, then) {
-    const G = this.G, d = G.sfx.speak('pen', k, 0.95), s = d || 0.9 + PENNY[k].length * 0.052;
-    G.say(PENNY[k], s * 1000 + 800);
+    const G = this.G, t = PENNY[k] || FREE[k], d = G.sfx.speak(FREE[k] ? 'free' : 'pen', k, 0.95), s = d || 0.9 + t.length * 0.052;
+    G.say(t, s * 1000 + 800);
     this.busy = G.t + s + 1.6;
     if (then) this.later = setTimeout(then, s * 1000 + 350);
     return s;

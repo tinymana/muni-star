@@ -9,7 +9,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The range** fills in your yardage book. Until you hit a club there, it says "not dialed in". Wedges have marks on the pad for a half and a three-quarter swing; hit one three times and it goes in the book too.
 - **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
 - **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.
-- **Punch and flop.** One button by the swing pad. A punch works with every club: low, running, and mostly under the wind. A flop is wedges only: straight up, soft landing, easy to miss.
+- **Punch and flop.** Tap the brain, top right, and pick your shot. It is out of the way until you want it. A punch works with every club: low, running, and mostly under the wind. A flop is wedges only: straight up, soft landing, easy to miss.
 - **Slopes.** The ground tilts your lie. Uphill comes out high and short, downhill low and running, and a ball above or below your feet curves down the slope, more with a lofted club. The regulars play by the same rules.
 - **The wind** drifts from hole to hole and gusts while you stand there. The ball gets whatever is blowing when you hit it. It is lighter near the ground.
 - **Trouble.** In the water, out of bounds, in the sand or up against a tree, you choose: drop, hit it again, go back on the line, or play it. The panel shows what each one costs.

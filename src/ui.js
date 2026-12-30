@@ -11,7 +11,7 @@ import { TOP, MOST, PERKS, GOLD, TRACERS, need, whereOf } from './level.js';
 import { crestUrl } from './merch.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
 import { shown as hcp, miles } from './history.js';
-import { CALLERS } from './lines.js';
+import { CALLERS, HOME } from './lines.js';
 import { FACES, faceOf, drawFace, shell, glass, arrow, beat } from './faces.js';
 import { skySay } from './sky.js';
 
@@ -322,11 +322,19 @@ export class Menus {
       Hair: () => [opt('Style', L.sex === 'male' ? [['short', 'Short'], ['curly', 'Curly'], ['bald', 'Bald']] : [['tail', 'Ponytail'], ['puff', 'Puff'], ['bob', 'Bob']], L.hair, (v) => upd({ hair: v })), opt('Color', HAIRCOL, L.hairColor, (v) => upd({ hairColor: v }), 'c'), opt('Hat', [['none', 'None'], ['cap', 'Cap'], ['visor', 'Visor'], ['bucket', 'Bucket']], L.hat, (v) => upd({ hat: v })), opt('Hat color', FABRIC, L.hatColor, (v) => upd({ hatColor: v }), 'c')],
       Shirt: () => [opt('Color', FABRIC, L.shirt, (v) => upd({ shirt: v }), 'c'), opt('Pattern', [['solid', 'Solid'], ['stripes', 'Stripes'], ['pin', 'Pinstripe'], ['block', 'Block'], ['camo', 'Camo']], L.pattern, (v) => upd({ pattern: v })), opt('Second color', FABRIC, L.shirt2, (v) => upd({ shirt2: v }), 'c')],
       Legs: () => [opt('Bottoms', [['pants', 'Pants'], ['shorts', 'Shorts']], L.bottom, (v) => upd({ bottom: v })), opt('Bottoms color', FABRIC, L.bottomColor, (v) => upd({ bottomColor: v }), 'c'), opt('Shoes', FABRIC, L.shoes, (v) => upd({ shoes: v }), 'c')],
+      Home: () => [this.atHome()],
     };
     const tabs = h('div', { class: 'tabs' }, Object.keys(pages).map((t) => h('button', { 'aria-pressed': String(t === tab), onclick: () => { tab = t; [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === t))); box.replaceChildren(...pages[t]().filter(Boolean)); G.preview(L, tab); } }, t)));
     box.replaceChildren(...pages[tab]().filter(Boolean));
     this.put(h('div', { class: 'sheet mk' }, inp, h('div', { style: 'height:10px' }), tabs, box, h('button', { class: 'btn go wide pin', style: 'margin-top:18px', 'data-noe': true, onclick: () => this.roll(name || 'No Name', L) }, 'Roll the DNA')));
     G.preview(L, tab);
+  }
+
+  // who wants to know where you are. Cart girls only: nobody rings, and Penny comes round more often
+  atHome() {
+    const G = this.g, C = G.career, tip = h('p', { class: 'tip' }), tell = () => (tip.textContent = G.caller === 'none' ? 'Nobody calls mid-round. Penny finds you more often.' : `${CALLERS[G.caller][0]} calls once a round to ask where you are.`);
+    tell();
+    return h('div', {}, opt('Waiting at home', HOME.map((k) => [k, CALLERS[k][0]]), G.caller, (v) => { C.d.caller = v; C.save(); tell(); }), tip);
   }
 
   roll(name, look) {
@@ -609,7 +617,7 @@ export class Menus {
 
   golfer() {
     const G = this.g, g = G.career.g, ids = Object.keys(g.book);
-    this.page(g.name, this.badge(), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.career() }, 'Career stats'), this.ladder(), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Who calls you mid-round', Object.entries(CALLERS).map(([k, q]) => [k, q[0]]), G.caller, (v) => { G.career.d.caller = v; G.career.save(); }), h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('div', {}, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), this.parts(c, 'small', true)), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
+    this.page(g.name, this.badge(), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.career() }, 'Career stats'), this.ladder(), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(G.career.look); }), this.atHome(), h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('div', {}, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), this.parts(c, 'small', true)), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
       h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.wall() }, 'The wall'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.retire() }, 'Retire'));
   }
 

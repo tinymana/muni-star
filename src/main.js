@@ -438,7 +438,7 @@ class Game {
     this.pad.show(false);
     this.stick.show(false);
     this.action();
-    $('#tagBag').hidden = $('#tagFix').hidden = $('#shape').hidden = true;
+    $('#tagBag').hidden = $('#tagFix').hidden = $('#mind').hidden = $('#shape').hidden = true;
   }
   // a line the starter actually says, with its caption
   talk(k, ms) {
@@ -580,12 +580,13 @@ class Game {
       }
       this.state = 'back';
       this.upT = 0;
+      this.think(false);
     };
     this.pad.full = () => {
       this.sfx.notch();
       if (navigator.vibrate) navigator.vibrate(8);
     };
-    $('#shape').addEventListener('click', (e) => this.nextShape([...$('#shape').children].indexOf(e.target)));
+    $('#mind').addEventListener('click', () => this.think());
     $('#prev').addEventListener('click', () => this.stepClub(-1));
     $('#next').addEventListener('click', () => this.stepClub(1));
     this.pad.cancel = () => { if (this.state === 'back') this.state = 'aim'; };
@@ -1010,9 +1011,10 @@ class Game {
     this.steel();
     if (this.round && this.club.head !== 'putter') {
       const aim = () => this.state === 'aim' && this.club.head !== 'putter', mph = this.blow().mph;
-      if (this.strokes && this.room(b.x, b.z).under) this.hint('punch', 'Branches overhead. Punch keeps it down under them.', 4800, aim);
+      if (this.strokes && this.room(b.x, b.z).under) this.hint('punch', 'Branches overhead. Tap the brain and punch it out under them.', 4800, aim);
       if (mph > 11) this.hint('gust', 'The wind comes and goes. Look at your watch, wait for a lull, then swing.', 5200, aim);
-      if (mph > 14 && d > 90) this.hint('under', 'Punch flies low, where there is less wind.', 4200, aim);
+      if (mph > 14 && d > 90) this.hint('under', 'Tap the brain for a punch. It flies low, where there is less wind.', 4600, aim);
+      if (this.strokes) this.hint('mind', 'Tap the brain when you want something other than a normal swing.', 5000, aim);
     }
     if (this.leather()) this.hint('leather', 'Inside three feet. Pick it up, or putt it out to keep this round on the record board.', 5600, () => this.state === 'aim');
     this.card();
@@ -1072,7 +1074,7 @@ class Game {
 
   stepAway() {
     if (this.state !== 'aim') return;
-    $('#shape').hidden = true;
+    $('#mind').hidden = $('#shape').hidden = true;
     this.crouch = 0;
     this.man.root.visible = true;
     if (this.strokes === 0) {
@@ -1402,21 +1404,29 @@ class Game {
     const slope = putt || this.mode === 'range' || !this.ball ? null : slopeAt(this.course, this.ball.x, this.ball.z, this.aim);
     return makeLaunch({ club: this.club, power: putt ? Math.pow(power, 1.6) : power, dev: dev * (putt ? 1 : m.dev), heading: this.aim, lie, puttRange: this.puttMax(), rand, mods: putt ? { noise: 1.6 - this.career.form.putting * 0.011 } : m, slope, shape: this.shape });
   }
-  // normal, punch or flop: one button by the club card
+  // normal, punch or flop. It is all in your head until you tap it, and lit when you have something other than normal in mind
   shapeBar() {
-    const e = $('#shape'), L = this.club ? shapesFor(this.club) : [], on = this.state === 'aim' && L.length > 1;
+    const e = $('#mind'), L = this.club ? shapesFor(this.club) : [], on = this.state === 'aim' && L.length > 1;
     if (!L.includes(this.shape)) this.shape = 'normal';
     e.hidden = !on;
-    if (!on) return;
-    e.replaceChildren(...L.map((k) => h('i', { class: k === this.shape ? 'on' : '' }, SHAPES[k].n)));
-    e.setAttribute('aria-label', `${SHAPES[this.shape].t}. Tap to change`);
-    e.style.bottom = this.mode ? '' : `calc(var(--b) + ${32 + $('#club').offsetHeight}px)`;
+    e.classList.toggle('set', this.shape !== 'normal');
+    e.setAttribute('aria-label', `Pick your shot. ${SHAPES[this.shape].t} now`);
+    this.think(false);
   }
-  // tap the one you want, or tap again to go round
-  nextShape(to) {
-    if (this.state !== 'aim' || $('#shape').hidden) return;
-    const L = shapesFor(this.club), k = L.indexOf(this.shape);
-    this.shape = to >= 0 && to !== k ? L[to] : L[(k + 1) % L.length];
+  think(open = $('#shape').hidden) {
+    const e = $('#shape');
+    clearTimeout(this.thinkT);
+    open = open && this.state === 'aim' && !$('#mind').hidden;
+    e.hidden = !open;
+    $('#mind').setAttribute('aria-expanded', String(open));
+    if (!open) return;
+    this.sfx.tick();
+    e.replaceChildren(...shapesFor(this.club).map((k) => h('button', { 'aria-pressed': String(k === this.shape), onclick: () => this.pickShape(k) }, SHAPES[k].n)));
+    this.thinkT = setTimeout(() => this.think(false), 6000);
+  }
+  pickShape(k) {
+    if (this.state !== 'aim' || !shapesFor(this.club).includes(k)) return;
+    this.shape = k;
     this.sfx.tick();
     this.setClub(this.ci);
     this.shapeBar();
@@ -1463,7 +1473,7 @@ class Game {
     this.sw.thru = 0;
     this.sw.F = putt ? clamp(this.sw.top, 0.12, 1) : clamp(power * 1.12, 0.2, 1) * (this.shape === 'punch' ? 0.5 : 1);
     if (this.round) this.shape = 'normal';
-    $('#shape').hidden = true;
+    this.shapeBar();
     this.sfx.impact(this.club.head, Math.min(putt ? power * 1.4 : power, 1), this.club.id, this.lie === S.SAND);
     const y = c.heightAt(b.x, b.z);
     if (this.lie === S.SAND) {
