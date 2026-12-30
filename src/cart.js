@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp, damp } from './util.js';
 import { S } from './course.js';
+import { Skin } from './garage.js';
 
 const WHEELS = [[0.5, 0.86], [-0.5, 0.86], [0.5, -0.72], [-0.5, -0.72]];
 const TOP = { [S.PATH]: 11.5, [S.FAIRWAY]: 8.6, [S.ROUGH]: 6.6, [S.TEE]: 3.5, [S.GREEN]: 2.6, [S.FRINGE]: 4.5, [S.SAND]: 1.8, [S.WATER]: 1, [S.OB]: 5 };
@@ -12,7 +13,8 @@ export class Cart {
     this.c = course;
     this.g = new THREE.Group();
     this.body = new THREE.Group();
-    this.body.add(world.prop('cart'));
+    this.shell = world.prop('cart');
+    this.body.add(this.shell);
     this.g.add(this.body);
     this.wheels = WHEELS.map(([x, z]) => {
       const p = new THREE.Group(), m = world.prop('wheel');
@@ -22,7 +24,7 @@ export class Cart {
       p.add(spin);
       p.position.set(x, 0.238, z);
       this.g.add(p);
-      return { p, spin, x, z };
+      return { p, spin, x, z, mesh: m };
     });
     this.steerW = new THREE.Group();
     const sw = world.prop('steering');
@@ -42,6 +44,9 @@ export class Cart {
     this.pitch = this.roll = 0;
     this.ax = 0;
     this.up = new THREE.Vector3(0, 1, 0);
+    this.lift = 0;
+    this.power = this.grip = 1;
+    this.skin = new Skin(world, this);
   }
 
   place(x, z, yaw) {
@@ -54,7 +59,7 @@ export class Cart {
 
   // dir vector of travel: yaw 0 faces +z
   update(dt, throttle, steer) {
-    const c = this.c, sf = c.surfaceAt(this.x, this.z), top = TOP[sf];
+    const c = this.c, sf = c.surfaceAt(this.x, this.z), top = TOP[sf] * this.power * (sf === S.ROUGH || sf === S.SAND || sf === S.OB ? this.grip : 1);
     this.surface = sf;
     this.steer = damp(this.steer, steer, 7, dt);
     const g = c.gradAt(this.x, this.z, this.gr || (this.gr = {})), fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), slope = g.x * fx + g.z * fz;
@@ -116,7 +121,8 @@ export class Cart {
     this.g.rotation.y = this.yaw;
     this.g.rotation.x = this.pitch;
     this.g.rotation.z = this.roll;
-    this.body.position.y = this.bob;
+    this.body.position.y = this.bob + this.lift;
+    if (dt) this.skin.tick(dt, this.v, this.steer, this.ax);
     this.body.rotation.x = clamp(-this.ax * 0.006, -0.03, 0.03);
     this.body.rotation.z = clamp(this.steer * this.v * 0.006, -0.045, 0.045);
     this.wheels.forEach((w) => {

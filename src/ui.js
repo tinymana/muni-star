@@ -2,6 +2,7 @@
 import { clamp, toYards, toPar } from './util.js';
 import { COURSES, S, courseInfo } from './course.js';
 import { STATS, SKILLS, GEAR, Career, LOCALS } from './career.js';
+import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf } from './garage.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
@@ -335,7 +336,7 @@ export class Menus {
     const known = Object.keys(g.book).length;
     this.put(h('div', { class: 'sheet' }, h('div', { class: 'who' }, h('div', {}, h('h1', {}, g.name), h('span', {}, SKILLS.find((s) => s.id === g.skill).name, g.best ? `, best ${g.best}` : '')), h('b', {}, `$${g.money}`)),
       h('div', { class: 'stack' }, G.career.d.round ? h('button', { class: 'btn go', onclick: () => G.resume() }, `Back to hole ${G.career.d.round.r.i + 1}`) : null, h('button', { class: G.career.d.round ? 'btn' : 'btn go', onclick: () => this.play() }, G.career.d.round ? 'Start a new round' : 'Play nine'),
-        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, known ? 'Range' : 'Range: start here'), h('button', { class: 'btn', onclick: () => this.shop() }, 'Pro shop'), h('button', { class: 'btn', onclick: () => this.records() }, 'Records'), h('button', { class: 'btn', onclick: () => this.golfer() }, 'Your golfer')),
+        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, known ? 'Range' : 'Range: start here'), h('button', { class: 'btn', onclick: () => this.shop() }, 'Pro shop'), h('button', { class: 'btn', onclick: () => this.records() }, 'Records'), h('button', { class: 'btn', onclick: () => this.golfer() }, 'Your golfer'), h('button', { class: 'btn', style: 'grid-column:1/-1', onclick: () => G.garage() }, 'Cart shop')),
         h('button', { class: 'btn quiet', onclick: (e) => { const m = (G.career.d.muted = !G.career.d.muted); G.sfx.setMuted(m); G.career.save(); e.currentTarget.textContent = m ? 'Sound is off' : 'Sound is on'; } }, G.career.d.muted ? 'Sound is off' : 'Sound is on'))));
   }
 
@@ -373,6 +374,54 @@ export class Menus {
         h('button', { class: 'btn', disabled: m < fee, onclick: () => go('open') }, `City Open, $${fee} entry, $${600 * c.k} to win`),
         h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => this.play(), 'data-back': true }, 'Other courses'))),
       m < fee && h('p', { style: 'margin:12px 0 0' }, `You have $${m}.`)));
+  }
+
+  // ---------- the cart shop. Tap to try it on, pay to keep it ----------
+  garage() {
+    const G = this.g, C = G.career;
+    let tab = 'Paint', trial = null;
+    const box = h('div', {}), cash = h('b', {}), go = h('button', { class: 'btn go wide pin', style: 'margin-top:18px' });
+    const on = () => ({ ...C.cart, ...(trial ? { [trial.k]: trial.v } : {}) });
+    const pick = (k, v) => {
+      G.sfx.tick();
+      trial = null;
+      if (k === 'body2' || k === 'glow' || C.owns(k, v)) {
+        if (k === 'body2' || k === 'glow') { C.g.cart.on[k] = v; C.save(); } else C.fit(k, v);
+      } else trial = { k, v };
+      if (k === 'horn') G.sfx.horn(v);
+      draw();
+    };
+    const price = (k, v) => (C.owns(k, v) ? null : h('small', {}, `$${priceOf(k, v).toLocaleString('en-US')}`));
+    const row = (k) => h('div', { class: 'opt' }, h('span', {}, SHOP[k][0]), h('div', { class: 'sw' }, SHOP[k][1].map(([v, t]) => h('button', { class: 't', 'aria-pressed': String(on()[k] === v), onclick: () => pick(k, v) }, t, price(k, v)))));
+    const colors = (k, label, list = COLORS) => h('div', { class: 'opt' }, h('span', {}, label, k in PACKS && !C.owns(k, '-') ? `, $${PACKS[k][1]} for every color` : ''), h('div', { class: 'sw' }, list.map((v, i) => h('button', { style: `background:${v}`, 'aria-label': `${label} ${i + 1}`, 'aria-pressed': String(on()[k] === v), onclick: () => (v === STOCK[k] && k in PACKS ? stock(k) : pick(k, v)) }))));
+    const stock = (k) => { trial = null; delete C.g.cart.on[k]; C.save(); G.sfx.tick(); draw(); };
+    const pages = {
+      Paint: () => [colors('body', 'Body'), row('pat'), colors('body2', 'Second color'), row('fin'), colors('roof', 'Roof'), colors('seat', 'Seats', ['#cdbb98', ...COLORS]), colors('bag', 'Golf bag')],
+      Wheels: () => [row('rim'), row('tire'), row('motor')],
+      Extras: () => [h('div', { class: 'opt' }, h('span', {}, 'Bolt it on'), h('div', { class: 'sw' }, Object.keys(EXTRAS).map((k) => h('button', { class: 't', 'aria-pressed': String(!!on()[k]), onclick: () => pick(k, on()[k] ? 0 : 1) }, EXTRAS[k][0], price(k, 1))))), on().under ? colors('glow', 'Glow color', ['#37e0ff', '#ff3fa4', '#c9f000', '#8a5bff', '#ff7a1f', '#ff2a2a', '#ffffff']) : null, row('horn'),
+        h('div', { class: 'opt' }, h('span', {}, 'License plate', C.owns('plate', 'X') ? '' : `, $${PACKS.plate[1]}`), h('input', { type: 'text', maxlength: 8, value: on().plate, placeholder: 'MULLIGAN', 'aria-label': 'License plate', style: 'margin-top:6px;text-transform:uppercase', onchange: (e) => { const v = e.target.value.toUpperCase().trim().slice(0, 8); if (v) pick('plate', v); else stock('plate'); } }))],
+    };
+    const tabs = h('div', { class: 'tabs' }, Object.keys(pages).map((t) => h('button', { onclick: () => { tab = t; draw(true); } }, t)));
+    const draw = (top) => {
+      const el = this.el.querySelector('.sheet'), y = el ? el.scrollTop : 0, m = C.g.money;
+      G.dress(on());
+      cash.textContent = `$${m.toLocaleString('en-US')}`;
+      [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === tab)));
+      box.replaceChildren(...pages[tab]().filter(Boolean));
+      if (trial) {
+        const p = priceOf(trial.k, trial.v), short = p > m;
+        go.textContent = short ? `$${(p - m).toLocaleString('en-US')} short` : `Buy ${nameOf(trial.k, trial.v)}, $${p.toLocaleString('en-US')}`;
+        go.disabled = short;
+        go.onclick = () => { if (C.buyPart(trial.k, trial.v)) { trial = null; G.sfx.cash(); draw(); } };
+      } else {
+        go.textContent = 'Done';
+        go.disabled = false;
+        go.onclick = () => this.home();
+      }
+      if (el) el.scrollTop = top ? 0 : y;
+    };
+    this.put(h('div', { class: 'sheet mk' }, h('div', { class: 'wallet' }, h('h2', {}, 'Cart shop'), cash), tabs, box, go, h('button', { class: 'btn wide quiet', style: 'margin-top:4px', 'data-back': true, onclick: () => this.home() }, 'Back to the clubhouse')));
+    draw();
   }
 
   shop() {

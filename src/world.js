@@ -799,14 +799,35 @@ export class World {
     };
     const bench = [], wash = [], bin = [], mark = [], rake = [];
     this.signs = new THREE.Group();
+    // furniture stands beside the tee, never on the cart path, the tee itself, or against a tree
+    const taken = [], open = (x, z, r) => {
+      for (let i = 0; i < 17; i++) {
+        const q = i ? r * (i > 8 ? 0.55 : 1) : 0, b = (i * Math.PI) / 4, s = c.surfaceAt(x + Math.cos(b) * q, z + Math.sin(b) * q);
+        if (s === 8 || s === 6 || s === 5 || s === 4 || s === 3) return false;
+      }
+      return !c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < t.tr + r) && !taken.some((t) => Math.hypot(t[0] - x, t[1] - z) < r + t[2]);
+    };
     for (const h of c.holes) {
       const a = (h.heading * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)], r = [Math.cos(a), Math.sin(a)], at = (u, v) => [h.tee[0] + r[0] * u + f[0] * v, h.tee[1] + r[1] * u + f[1] * v];
       const cs = Math.sign((h.cart[0] - h.tee[0]) * r[0] + (h.cart[1] - h.tee[1]) * r[1]) || 1;
-      bench.push([...at(cs * 6.4, -2.6), -a - (cs * Math.PI) / 2]);
-      wash.push([...at(cs * 6.2, 0.4), -a]);
-      bin.push([...at(cs * 6.8, -4.6), 0]);
+      const spot = (u, v, w) => {
+        let best = null;
+        for (const s of [cs, -cs]) for (const du of [0, -0.5, 0.5, -1, 1, -1.5, 1.6, 2.3, 3, 4]) for (const dv of [0, -0.9, 0.9, -1.8, 1.8, 2.7]) {
+          const p = at(s * (u + du), v + dv);
+          if (!open(p[0], p[1], w)) continue;
+          const k = Math.abs(du) + Math.abs(dv) + (s === cs ? 0 : 3.2);
+          if (!best || k < best.k) best = { p, s, k };
+        }
+        if (!best) return null;
+        taken.push([best.p[0], best.p[1], w * 0.8]);
+        return best;
+      };
+      const B = spot(6.4, -2.6, 1.0), W = spot(6.2, 0.4, 0.45), G = spot(6.8, -4.6, 0.5), Z = spot(6.6, 2.8, 0.6);
+      if (B) bench.push([...B.p, -a - (B.s * Math.PI) / 2]);
+      if (W) wash.push([...W.p, -a]);
+      if (G) bin.push([...G.p, 0]);
       mark.push([...at(-2.2, 0.9), 0], [...at(2.2, 0.9), 0]);
-      const g = new THREE.Group(), p = at(cs * 6.6, 2.8);
+      const g = new THREE.Group(), p = Z ? Z.p : at(cs * 6.6, 2.8);
       const s = this.prop('sign');
       g.add(s);
       const face = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.5), new THREE.MeshLambertMaterial({ map: this.signTexture(h) }));
@@ -816,6 +837,7 @@ export class World {
       g.rotation.y = Math.atan2(h.tee[0] - f[0] * 6 - p[0], h.tee[1] - f[1] * 6 - p[1]);
       this.signs.add(g);
     }
+    this.furniture = { bench, wash, bin, signs: this.signs.children.map((g) => [g.position.x, g.position.z]) };
     this.scene.add(this.signs);
     Mx(bench, 'bench');
     Mx(wash, 'washer');

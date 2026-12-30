@@ -94,6 +94,16 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--lime); outl
 .pc #hud #club[data-k]::before { display: none; }
 .pc #hud.range #club[data-k]::before { display: inline-grid; margin: 0 0 4px; }
 .pc #screen button:focus { outline: 3px solid var(--lime); outline-offset: 2px; }
+#horn { right: calc(var(--r) + 16px); bottom: calc(var(--b) + 124px); width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line); }
+.lefty #horn { right: auto; left: calc(var(--l) + 16px); }
+.pc #horn::before { position: absolute; left: 40px; top: 42px; margin: 0 !important; }
+.sw button.t small { display: block; font-size: 15px; line-height: 1; color: var(--lime); margin-top: 1px; }
+.sw button.t { min-height: 44px; height: auto; padding-top: 5px; padding-bottom: 6px; line-height: 1.12; }
+/* solid when it is out of reach, because the list scrolls under it */
+.btn.go.pin[disabled] { opacity: 1; background: #26361b; color: rgba(248, 237, 208, 0.62); }
+.wallet { display: flex; justify-content: space-between; align-items: baseline; margin: 0 0 10px; }
+.wallet h2 { margin: 0; }
+.wallet b { font: italic 800 26px/1 var(--display); color: var(--lime); }
 #act:active, #act2:active { transform: translateY(2px); }
 
 /* ---- watch, held up close ---- */

@@ -204,8 +204,28 @@ class Game {
     this.placeClub();
   }
 
+  // ---------- the cart shop ----------
+  garage() {
+    this.lobby();
+    this.state = 'garage';
+    this.man.root.visible = false;
+    this.turn = 0.75;
+    this.turnV = 0.22;
+    this.snap = true;
+    this.menus.garage();
+  }
+  dress(on) {
+    this.cart.skin.set(on || this.career.cart);
+  }
+  honk() {
+    if (this.state !== 'drive' && this.state !== 'garage') return;
+    this.sfx.horn(this.cart.skin.on.horn);
+  }
+
   lobby() {
     if (this.state !== 'title' && this.state !== 'create') this.state = 'menu';
+    this.dress();
+    if (this.man) this.man.root.visible = true;
     this.hud(false);
     this.sfx.motor(0, false);
     this.sfx.setScene('menu', this.course.id);
@@ -318,6 +338,10 @@ class Game {
         this.tilt = clamp(this.tilt + dy * 0.004, -0.35, 0.6);
         this.orbitT = 0;
       } else if (this.state === 'create') this.me.yaw += dx * 0.012;
+      else if (this.state === 'garage') {
+        this.turn -= dx * 0.011;
+        this.turnV = 0;
+      }
     });
     const up = (e) => {
       const p = ptr.get(e.pointerId);
@@ -331,6 +355,7 @@ class Game {
     $('#tagBag').addEventListener('click', () => this.openBag());
     $('#tagFix').addEventListener('click', () => this.fix());
     $('#watch').addEventListener('click', () => this.raiseWatch());
+    $('#horn').addEventListener('click', () => this.honk());
     $('#wrist').addEventListener('click', () => this.glance());
     addEventListener('keydown', (e) => {
       if (e.key !== 'Tab' || $('#hud').hidden) return;
@@ -1297,6 +1322,8 @@ class Game {
         this.getOut();
       } else this.sfx.motor(this.cart.v, true, this.cart.surface === S.PATH ? 0.5 : 1);
     } else if (st === 'create' || st === 'menu' || st === 'title') this.stand();
+    if (st !== 'drive') this.cart.skin.tick(dt, 0, 0, 0);
+    $('#horn').hidden = st !== 'drive';
     if (st === 'fly') this.flight(dt);
     else if (st === 'done') {
       this.doneT += dt;
@@ -1327,7 +1354,8 @@ class Game {
     else m.root.getWorldPosition(f);
     const face = st === 'create' && (this.pvTab === 'Face' || this.pvTab === 'Hair');
     this.world.dir.shadow.radius = face ? 1.3 : 2.5;
-    this.world.shadowBox(face ? 1.5 : this.pose === 'drive' || st === 'walk' || st === 'menu' || st === 'title' ? 6.5 : 3.4);
+    if (st === 'garage') f.set(this.cart.x, this.cart.y, this.cart.z);
+    this.world.shadowBox(face ? 1.5 : st === 'garage' ? 4.2 : this.pose === 'drive' || st === 'walk' || st === 'menu' || st === 'title' ? 6.5 : 3.4);
     sunShade.value = damp(sunShade.value, this.course.sunAt(f.x, f.y + 1, f.z, this.world.sun), 8, dt || 1);
     this.world.render(dt, this.cam, f);
   }
@@ -1362,6 +1390,13 @@ class Game {
       fov = face ? 34 : lerp(38, 46, T);
       if (st === 'create') this.me.yaw = this.me.yaw; else m.yaw = damp(m.yaw, this.lobbyAt[2] + 0.12, 3, dt);
       k = kl = 7;
+    } else if (st === 'garage') {
+      this.turn += (this.turnV || 0) * dt;
+      const K = this.cart, y = c.heightAt(K.x, K.z), a = K.yaw + this.turn, wide = innerWidth >= 720 && innerWidth >= innerHeight, r = wide ? 5.3 : lerp(6.4, 7.6, T), sx = Math.cos(a), sz = -Math.sin(a), sh = wide ? -1.15 : 0;
+      pos.set(K.x + Math.sin(a) * r, y + 1.75, K.z + Math.cos(a) * r);
+      look.set(K.x + sx * sh, y + (wide ? 0.95 : lerp(0.1, -0.72, T)), K.z + sz * sh);
+      fov = wide ? 40 : 46;
+      k = kl = 9;
     } else if (st === 'bag') {
       const b = this.bagAt(), a = this.cart.yaw + 0.42 + Math.sin(this.t * 0.4) * 0.05;
       pos.set(b.x - Math.sin(a) * 2.35, b.y + 0.7, b.z - Math.cos(a) * 2.35);
@@ -1381,9 +1416,16 @@ class Game {
       if (mv) this.camYaw += wrap(yaw - this.camYaw) * (1 - Math.exp(-(st === 'walk' ? 1.7 : 3.4) * dt));
       this.peek = damp(this.peek || 0, this.upT > 0 && !mv && st === 'walk' ? 0.62 : 0, 5, dt);
       const a = this.camYaw + this.orbit - this.peek * this.man.side, y = c.heightAt(px.x, px.z), r = st === 'walk' ? 3.7 - this.peek * 1.1 : 5.4 + Math.abs(this.cart.v) * 0.07, up = (st === 'walk' ? 1.75 : 2.35) + this.tilt * 2.4;
-      pos.set(px.x - Math.sin(a) * r + (st === 'walk' ? -Math.cos(a) * 0.35 : 0), y + up, pos.z);
+      // with the cart parked between you and the camera, look over its roof
+      let over = 0;
+      if (st === 'walk') {
+        const K = this.cart, ux = -Math.sin(a), uz = -Math.cos(a), w = clamp((K.x - px.x) * ux + (K.z - px.z) * uz, 0, r + 0.6);
+        over = smoothstep(1.9, 0.9, Math.hypot(px.x + ux * w - K.x, px.z + uz * w - K.z)) * smoothstep(0.4, 1.1, w);
+      }
+      this.over = damp(this.over || 0, over, this.snap ? 1e3 : 5, dt || 0.016);
+      pos.set(px.x - Math.sin(a) * r + (st === 'walk' ? -Math.cos(a) * 0.35 : 0), y + up + this.over * 2.5, pos.z);
       pos.z = px.z - Math.cos(a) * r + (st === 'walk' ? Math.sin(a) * 0.35 : 0);
-      look.set(px.x + Math.sin(a) * 6, y + (st === 'walk' ? 1.05 : 1.0) - this.tilt * 2.6 - T * 0.35, px.z + Math.cos(a) * 6);
+      look.set(px.x + Math.sin(a) * 6, y - this.over * 1.5 + (st === 'walk' ? 1.05 : 1.0) - this.tilt * 2.6 - T * 0.35, px.z + Math.cos(a) * 6);
       fov = lerp(52, 62, T) + (st === 'drive' ? clamp(this.cart.v, 0, 11) * 0.8 : 0);
       k = st === 'walk' ? 9 : 11;
       kl = 11;

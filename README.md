@@ -38,6 +38,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | --- | --- |
 | `src/main.js` | Game flow, cameras, shots, cart and bag, divots |
 | `src/keys.js` | Keyboard shortcuts |
+| `src/garage.js` | Cart shop: parts, prices, paint shader |
 | `src/ui.js` | Watch, swing pad, stick, menus |
 | `src/world.js` | Rendering: terrain, grass, trees, water, sky, props, post |
 | `src/human.js` | Golfer: looks, swing, walk, sit, kneel |

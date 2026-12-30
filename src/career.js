@@ -2,6 +2,7 @@
 import { makeRng } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
 import { COURSES } from './course.js';
+import { STOCK, priceOf, idOf } from './garage.js';
 
 const KEY = 'munistar.v2';
 export const STATS = [
@@ -181,6 +182,29 @@ export class Career {
     if (v > 0) this.g.won += v;
     this.save();
     return v;
+  }
+  // ---------- your cart ----------
+  get cart() {
+    const g = this.g;
+    if (!g) return STOCK;
+    if (!g.cart) g.cart = { own: {}, on: {} };
+    return { ...STOCK, ...g.cart.on };
+  }
+  owns(k, v) {
+    return this.cart && (!priceOf(k, v) || !!this.g.cart.own[idOf(k, v)]);
+  }
+  fit(k, v) {
+    if (!this.owns(k, v)) return false;
+    this.g.cart.on[k] = v;
+    this.save();
+    return true;
+  }
+  buyPart(k, v) {
+    const g = this.g, p = priceOf(k, v);
+    if (this.owns(k, v) || g.money < p) return false;
+    g.money -= p;
+    g.cart.own[idOf(k, v)] = 1;
+    return this.fit(k, v);
   }
   buy(k) {
     const g = this.g, t = GEAR[k].tiers[g.gear[k] + 1];

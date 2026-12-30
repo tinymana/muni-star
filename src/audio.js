@@ -210,6 +210,13 @@ export class Sfx {
   step(kind) {
     this.play(kind === 'sand' ? 'stepsand' : kind === 'path' ? 'steppath' : 'stepgrass', kind === 'path' ? 0.16 : 0.2, { rate: 0.9 + Math.random() * 0.2 }) || this.noise(0.09, { f0: 900, q: 0.6, gain: 0.035 });
   }
+  horn(kind) {
+    if (!this.ctx) return;
+    const n = (f, at, d, g = 0.09, type = 'sawtooth') => setTimeout(() => this.tone(f, d, { type, gain: g }), at * 1000);
+    if (kind === 'truck') [92, 116, 139].forEach((f) => { n(f, 0, 0.9, 0.2); n(f * 2, 0, 0.9, 0.08); });
+    else if (kind === 'tune') [[523, 0, 0.12], [523, 0.14, 0.12], [784, 0.28, 0.2], [659, 0.5, 0.12], [784, 0.64, 0.12], [1047, 0.78, 0.42]].forEach(([f, t, d]) => { n(f, t, d, 0.1, 'square'); n(f * 0.75, t, d, 0.05, 'square'); });
+    else [0, 0.2].forEach((t, i) => { n(410, t, 0.14 + i * 0.08, 0.09, 'square'); n(518, t, 0.14 + i * 0.08, 0.07, 'square'); });
+  }
   bump(k = 1) {
     this.tone(90, 0.16, { gain: 0.3 * Math.min(k, 1), f1: 45 });
     this.noise(0.12, { f0: 500, q: 0.6, gain: 0.16 * Math.min(k, 1) });

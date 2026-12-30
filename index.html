@@ -25,6 +25,7 @@
       <div id="pad"><i></i><b></b></div>
       <div id="stick"><b></b></div>
       <button id="act"></button>
+      <button id="horn" data-k="H" aria-label="Horn"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h4l7 5V5L7 10H3zM17.5 9.2a4 4 0 0 1 0 5.6M20 6.8a7.4 7.4 0 0 1 0 10.4"/></svg></button>
       <button id="act2" data-k="Q"></button>
     </div>
     <div id="face" hidden></div>
@@ -38,7 +39,7 @@
           if (sessionStorage.getItem('muni.fresh')) return;
           sessionStorage.setItem('muni.fresh', '1');
         } catch (x) { return; }
-        Promise.all('main util world human course physics cart career ui audio keys'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
+        Promise.all('main util world human course physics cart career ui audio keys garage'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
           .then(function () { location.reload(); });
       });
     </script>

@@ -52,7 +52,7 @@ export function bindKeys(G) {
       }
     }
     if (e.repeat) return;
-    const f = { e: press, q: other, escape: hud && $('#face').hidden ? null : other, c: hud ? () => (vis($('#tagBag')) || (G.state === 'aim' && G.mode === 'range')) && $('#face').hidden && G.openBag() : null, f: hud ? () => G.fix() : null }[k];
+    const f = { e: press, q: other, escape: hud && $('#face').hidden ? null : other, c: hud ? () => (vis($('#tagBag')) || (G.state === 'aim' && G.mode === 'range')) && $('#face').hidden && G.openBag() : null, f: hud ? () => G.fix() : null, h: hud ? () => G.honk() : null }[k];
     if (!f) return;
     pc();
     e.preventDefault();
