@@ -14,6 +14,8 @@ for i,t in enumerate(taps):  # small speakers cannot play the low thud alone, so
     k=resample(t,int(len(t)/1.9)); k=np.r_[k,np.zeros(len(t)-len(k))]; o=int(np.argmax(np.abs(t))-np.argmax(np.abs(k))); out[f'tamp_{"ab"[i]}']=nz(lp(t,3200))*.7+np.roll(nz(bp(k,350,2000)),o)*.6
 for i,(k,t) in enumerate(((4,0),(5,1))):  # a flap of turf pressed back: leafy, but with the hiss taken out, over the thud
     x=lp(seg(k),2000,3)[:int(3*sr)]; p=np.argmax(np.abs(x)); y=x[max(0,p-int(.12*sr)):p+int(.35*sr)]; y=y/np.abs(y).max()*.5; q=lp(taps[t],900); q=q/np.abs(q).max(); o=max(0,np.argmax(np.abs(y))-np.argmax(np.abs(q))); z=np.zeros(max(len(y),o+len(q))); z[:len(y)]+=y; z[o:o+len(q)]+=q*.8; out[f'turf_{"ab"[i]}']=z
+S=wavfile.read('../radio/songs.wav')[1].astype(float)/32768
+for i in (0,1): out[f'dial_{"ab"[i]}']=lp(S[int((950+95*i)*sr):int((950+95*i+1.5)*sr)],7000)  # radio tuning
 r1,b=wavfile.read('all_v1.wav'); idx=[q for q in open('index_v1.txt').read().split() if not q.startswith('pat_')]; old=[q.split(':') for q in open('index_v1.txt').read().split() if q.startswith('pat_a')][0]
 def st(x): X=np.abs(np.fft.rfft(x))**2; f=np.fft.rfftfreq(len(x),1/sr); return f'len {len(x)/sr:.2f} centroid {(X*f).sum()/X.sum():.0f} Hz, above 3k {X[f>3000].sum()/X.sum():.3f}'
 o=b[int(old[1]):int(old[1])+int(old[2])].mean(1)/32768; print('OLD pat',st(o))

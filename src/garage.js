@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { sunShade } from './human.js';
 
 export const COLORS = ['#f3f1ea', '#17181b', '#1f4a34', '#0f6f6a', '#22458f', '#6fb4e0', '#5b2a86', '#d9508a', '#b3231a', '#ee6c1f', '#f2c230', '#c9f000'];
-export const STOCK = { body: '#f3f1ea', body2: '#ee6c1f', roof: '#f3f1ea', seat: '#cdbb98', bag: '#1f4a34', pat: 'solid', fin: 'gloss', rim: 'steel', tire: 'turf', motor: 'stock', horn: 'beep', glow: '#37e0ff', plate: '', flag: 0, dice: 0, horns: 0, lights: 0, wing: 0, under: 0 };
+export const STOCK = { body: '#f3f1ea', body2: '#ee6c1f', roof: '#f3f1ea', seat: '#cdbb98', bag: '#1f4a34', pat: 'solid', fin: 'gloss', rim: 'steel', tire: 'turf', motor: 'stock', horn: 'beep', glow: '#37e0ff', plate: '', flag: 0, dice: 0, horns: 0, lights: 0, wing: 0, under: 0, sub: 0 };
 // one price opens a whole color section for good; everything else is bought one piece at a time
 export const PACKS = { body: ['Paint booth', 150], roof: ['Roof colors', 90], seat: ['Upholstery', 120], bag: ['Bag colors', 60], plate: ['Custom plate', 50] };
 export const SHOP = {
@@ -14,7 +14,7 @@ export const SHOP = {
   motor: ['Motor', [['stock', 'Stock', 0], ['tune', 'Tuned, 12% faster', 600], ['rod', 'Hot rod, 25% faster', 2200]]],
   horn: ['Horn', [['beep', 'Beep', 0], ['truck', 'Big rig', 150], ['tune', 'Show tune', 400]]],
 };
-export const EXTRAS = { flag: ['Whip flag', 100], dice: ['Fuzzy dice', 120], horns: ['Steer horns', 350], lights: ['Roof lights', 450], wing: ['Rear wing', 500], under: ['Underglow', 800] };
+export const EXTRAS = { flag: ['Whip flag', 100], dice: ['Fuzzy dice', 120], horns: ['Steer horns', 350], lights: ['Roof lights', 450], wing: ['Rear wing', 500], under: ['Underglow', 800], sub: ['Big speakers', 400] };
 export const priceOf = (k, v) => (PACKS[k] ? PACKS[k][1] : EXTRAS[k] ? (v ? EXTRAS[k][1] : 0) : SHOP[k] ? SHOP[k][1].find((q) => q[0] === v)[2] : 0);
 export const idOf = (k, v) => (PACKS[k] || EXTRAS[k] ? k : `${k}:${v}`);
 export const nameOf = (k, v) => (PACKS[k] ? PACKS[k][0] : EXTRAS[k] ? EXTRAS[k][0] : SHOP[k][1].find((q) => q[0] === v)[1].split(',')[0]);
@@ -125,6 +125,7 @@ export class Skin {
     (this.spins || []).forEach(kill);
     this.spins = [];
     this.swing = [];
+    this.cones = [];
     this.under = null;
   }
 
@@ -212,6 +213,16 @@ export class Skin {
       const m = () => new THREE.MeshStandardMaterial({ map: t, roughness: 0.5, side: THREE.DoubleSide });
       put(new THREE.PlaneGeometry(0.3, 0.15), m(), 0, 0.5, -1.2, B, 0, Math.PI);
       put(new THREE.PlaneGeometry(0.26, 0.13), m(), 0, 0.42, 1.225);
+    }
+    if (o.sub) {
+      for (const s of [-1, 1]) {
+        put(new THREE.BoxGeometry(0.2, 0.36, 0.2), std('#1b1c1f', 0.85), s * 0.38, 1.6, 0.79 - 0.13);
+        for (const [y, r] of [[-0.07, 0.078], [0.1, 0.045]]) {
+          const c = put(new THREE.CylinderGeometry(r, r * 0.55, 0.03, 18), std('#c9f000', 0.4), s * 0.38, 1.6 + y, 0.548, B, -Math.PI / 2);
+          put(new THREE.CylinderGeometry(r * 0.8, r * 0.3, 0.034, 18), std('#2b2d31', 0.6), s * 0.38, 1.6 + y, 0.545, B, -Math.PI / 2);
+          this.cones.push(c);
+        }
+      }
     }
     this.cart.body.add(B);
     if (o.rim === 'spin') {

@@ -64,7 +64,8 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--lime); outl
 #club b { display: block; font: italic 800 23px/1.05 var(--display); }
 #club span { color: var(--dim); font-size: 17px; }
 #club em { display: none; font-style: normal; font-size: 18px; color: var(--lime); padding-top: 6px; }
-#hud.range #club em { display: block; }
+#hud.range #club em, #club.two em { display: block; }
+#club.two { width: 146px; border-color: var(--lime); }
 .tag { left: 0; top: 0; min-width: 84px; height: 46px; padding: 0 16px; border-radius: 23px; background: var(--lime); color: var(--ink); font: italic 800 20px/1 var(--display); box-shadow: 0 5px 14px rgba(0, 0, 0, 0.45); white-space: nowrap; }
 .tag::after { content: ''; position: absolute; left: 50%; bottom: -7px; margin-left: -8px; border: 8px solid transparent; border-top-color: var(--lime); border-bottom: 0; }
 .bag { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
@@ -92,11 +93,21 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--lime); outl
 .pc #screen .btn[data-back]::before { content: 'Q'; }
 .pc #wrist::before { position: absolute; left: 34px; top: 38px; margin: 0; }
 .pc #hud #club[data-k]::before { display: none; }
-.pc #hud.range #club[data-k]::before { display: inline-grid; margin: 0 0 4px; }
+.pc #hud.range #club[data-k]::before, .pc #hud #club.two[data-k]::before { display: inline-grid; margin: 0 0 4px; }
 .pc #screen button:focus { outline: 3px solid var(--lime); outline-offset: 2px; }
 #horn { right: calc(var(--r) + 16px); bottom: calc(var(--b) + 124px); width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line); }
 .lefty #horn { right: auto; left: calc(var(--l) + 16px); }
 .pc #horn::before { position: absolute; left: 40px; top: 42px; margin: 0 !important; }
+#radio { left: 50%; top: calc(var(--t) + 14px); transform: translateX(-50%); max-width: calc(100vw - 210px); min-height: 48px; padding: 6px 16px 7px; border-radius: 15px; background: var(--glass); border: 1px solid var(--line); text-align: center; line-height: 1.1; white-space: nowrap; overflow: hidden; }
+#radio b { display: block; font: italic 800 19px/1.05 var(--display); color: var(--lime); }
+#radio span { display: block; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+#radio em { display: none; font-style: normal; font-size: 15px; color: var(--dim); padding-top: 3px; }
+#radio.big { top: calc(var(--t) + 78px); max-width: 94vw; padding: 12px 22px 13px; }
+#radio.big b { font-size: 30px; }
+#radio.big span { font-size: 22px; }
+#radio.big em { display: block; }
+.pc #radio::before { position: absolute; left: 7px; top: 7px; margin: 0 !important; }
+.pc #radio { padding-left: 42px; padding-right: 42px; }
 .sw button.t small { display: block; font-size: 15px; line-height: 1; color: var(--lime); margin-top: 1px; }
 .sw button.t { min-height: 44px; height: auto; padding-top: 5px; padding-bottom: 6px; line-height: 1.12; }
 /* solid when it is out of reach, because the list scrolls under it */

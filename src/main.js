@@ -9,6 +9,7 @@ import { Career, LOCALS, localScore } from './career.js';
 import { $, h, Pad, Stick, Watch, Menus } from './ui.js';
 import { Sfx, LINES } from './audio.js';
 import { bindKeys, badge } from './keys.js';
+import { Radio } from './radio.js';
 import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName, LITE, LoadError, reloadLite, started, wait } from './util.js';
 
 const MPH = 0.44704, PUTT_MAX = 18.3;
@@ -35,6 +36,7 @@ class Game {
     this.cam = new THREE.PerspectiveCamera(50, 1, 0.12, 3000);
     this.look = V();
     this.sfx.muted = this.career.d.muted;
+    this.radio = new Radio(this.sfx, this.career);
     this.pad = new Pad();
     this.stick = new Stick();
     this.menus = new Menus(this);
@@ -224,6 +226,7 @@ class Game {
 
   lobby() {
     if (this.state !== 'title' && this.state !== 'create') this.state = 'menu';
+    this.radio.stop();
     this.dress();
     if (this.man) this.man.root.visible = true;
     this.hud(false);
@@ -351,11 +354,12 @@ class Game {
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
-    $('#club').addEventListener('click', () => this.mode === 'range' && this.state === 'aim' && this.openBag());
+    $('#club').addEventListener('click', () => (this.mode === 'range' ? this.state === 'aim' && this.openBag() : this.swapPutter()));
     $('#tagBag').addEventListener('click', () => this.openBag());
     $('#tagFix').addEventListener('click', () => this.fix());
     $('#watch').addEventListener('click', () => this.raiseWatch());
     $('#horn').addEventListener('click', () => this.honk());
+    $('#radio').addEventListener('click', () => this.radio.next());
     $('#wrist').addEventListener('click', () => this.glance());
     addEventListener('keydown', (e) => {
       if (e.key !== 'Tab' || $('#hud').hidden) return;
@@ -499,6 +503,8 @@ class Game {
   getIn() {
     this.state = 'drive';
     this.hop = false;
+    this.sfx.unlock();
+    this.radio.start();
     this.held = null; // back in the bag
     this.clubMesh.visible = false;
     this.cart.seat.add(this.man.root);
@@ -559,7 +565,7 @@ class Game {
     if (this.held !== null) return false;
     const b = this.ball, q = this.hole, p = this.me;
     if (!this.teed) return Math.hypot(p.x - q.tee[0], p.z - q.tee[1]) < 30;
-    return !!b && this.course.surfaceAt(b.x, b.z) !== S.GREEN && Math.hypot(p.x - b.x, p.z - b.z) < 9;
+    return !!b && !this.canPutt(b) && Math.hypot(p.x - b.x, p.z - b.z) < 9;
   }
   // stand on the brake, then step out
   hopOut() {
@@ -576,7 +582,7 @@ class Game {
       if (!this.teed) {
         if (Math.hypot(p.x - q.tee[0], p.z - q.tee[1]) < (have ? 30 : 5)) [a, fa] = ['Tee up', have ? () => this.teeUp() : no];
       } else if (this.ball) {
-        const sf = c.surfaceAt(this.ball.x, this.ball.z), putt = sf === S.GREEN || (sf === S.FRINGE && !have);
+        const sf = c.surfaceAt(this.ball.x, this.ball.z), putt = sf === S.GREEN || sf === S.FRINGE || (!have && this.canPutt());
         if (Math.hypot(p.x - this.ball.x, p.z - this.ball.z) < (putt ? 5 : have ? 9 : 2.6)) [a, fa] = [putt ? 'Putt it' : 'Play it', have || putt ? () => this.address() : no];
       }
     }
@@ -604,6 +610,23 @@ class Game {
     this.world.tee.position.set(b.x, y - 0.005, b.z);
   }
 
+  // close enough to the green to roll it: the green, its fringe, and the few yards around it
+  canPutt(b = this.ball) {
+    const s = b && this.course.surfaceAt(b.x, b.z);
+    return s === S.GREEN || s === S.FRINGE || ((s === S.FAIRWAY || s === S.ROUGH) && this.course.dist(b.x, b.z, 1) < 5.5);
+  }
+  // putter or wedge, your call, when you are just off the green
+  swapPutter() {
+    if (this.state !== 'aim' || this.mode === 'range' || this.lie === S.GREEN || !this.canPutt()) return;
+    this.flat = this.club.head !== 'putter';
+    this.sfx.clubs();
+    this.address();
+  }
+  // off the green the ball needs more of a hit to get there
+  puttMax() {
+    return PUTT_MAX * (this.lie === S.GREEN ? 1 : this.lie === S.FRINGE ? 1.2 : 1.7);
+  }
+
   address() {
     const b = this.ball, c = this.course;
     this.lie = c.surfaceAt(b.x, b.z);
@@ -611,8 +634,9 @@ class Game {
     this.toPin = d;
     let ci;
     if (this.mode === 'range') ci = this.rangeClub ?? 0;
-    else if (this.lie === S.GREEN || (this.lie === S.FRINGE && d < 12)) ci = CLUBS.length - 1;
+    else if (this.lie === S.GREEN || (this.canPutt() && (this.flat ?? (this.lie === S.FRINGE || this.held === null)))) ci = CLUBS.length - 1;
     else if (this.held !== null) ci = this.held;
+    else if (this.flat === false) ci = CLUBS.findIndex((k) => k.id === 'SW');
     else {
       // reach for the club you would guess at, from your own book when you have one
       const far = (k) => this.career.yardage(k.id) || toYards(k.carry) * 0.98, w = toYards(d) * (this.lie === S.TEE && this.hole.par > 3 ? 9 : 1);
@@ -636,6 +660,10 @@ class Game {
     this.sw = { pull: 0, top: 0, t: 0, thru: 0 };
     this.setClub(ci);
     this.hudIs(this.mode === 'range' ? 'range' : 'shot');
+    const two = this.mode !== 'range' && this.lie !== S.GREEN && this.canPutt();
+    $('#club').classList.toggle('two', two);
+    $('#club').dataset.k = two ? 'C' : 'E';
+    $('#club em').textContent = two ? (this.club.head === 'putter' ? 'Chip it instead' : 'Putt it instead') : 'Change';
     this.stick.show(false);
     this.action();
     this.pad.reset();
@@ -885,7 +913,7 @@ class Game {
 
   launch(power, dev, rand) {
     const putt = this.club.head === 'putter', m = this.mods(), lie = this.lie === S.TEE || this.lie === S.PATH ? S.FAIRWAY : this.lie;
-    return makeLaunch({ club: this.club, power: putt ? Math.pow(power, 1.6) : power, dev: dev * (putt ? 1 : m.dev), heading: this.aim, lie, puttRange: PUTT_MAX, rand, mods: putt ? { noise: 1.6 - this.career.g.dna.putting * 0.011 } : m });
+    return makeLaunch({ club: this.club, power: putt ? Math.pow(power, 1.6) : power, dev: dev * (putt ? 1 : m.dev), heading: this.aim, lie, puttRange: this.puttMax(), rand, mods: putt ? { noise: 1.6 - this.career.g.dna.putting * 0.011 } : m });
   }
 
   impact() {
@@ -893,6 +921,7 @@ class Game {
     this.auto = null;
     const power = clamp(this.sw.top, 0.03, 1.12) * tempo, l = this.launch(power, dev, Math.random), c = this.course, b = this.ball;
     this.prev = { ...b };
+    this.flat = undefined;
     this.strokes++;
     this.shot = (this.shot || 0) + 1;
     const w = this.windVec(this.mods().wind);
@@ -1219,7 +1248,7 @@ class Game {
     const show = this.club.head === 'putter' && this.mode !== 'range' && this.career.has('reader');
     this.line.visible = show;
     if (!show) return;
-    const c = this.course, b = this.ball, run = (p, every) => simulate(c, b, makeLaunch({ club: this.club, power: p, heading: this.aim, puttRange: PUTT_MAX }), { x: 0, z: 0 }, { cup: false, every });
+    const c = this.course, b = this.ball, run = (p, every) => simulate(c, b, makeLaunch({ club: this.club, power: p, heading: this.aim, puttRange: this.puttMax() }), { x: 0, z: 0 }, { cup: false, every });
     let lo = 0.004, hi = 1.2;
     for (let i = 0; i < 11; i++) {
       const m = (lo + hi) / 2, r = run(m, 60);
@@ -1323,7 +1352,8 @@ class Game {
       } else this.sfx.motor(this.cart.v, true, this.cart.surface === S.PATH ? 0.5 : 1);
     } else if (st === 'create' || st === 'menu' || st === 'title') this.stand();
     if (st !== 'drive') this.cart.skin.tick(dt, 0, 0, 0);
-    $('#horn').hidden = st !== 'drive';
+    $('#horn').hidden = $('#radio').hidden = st !== 'drive';
+    if (this.radio.on) this.radio.frame(st === 'drive', Math.hypot(this.me.x - this.cart.x, this.me.z - this.cart.z), this.cart.skin.on.sub);
     if (st === 'fly') this.flight(dt);
     else if (st === 'done') {
       this.doneT += dt;
