@@ -388,11 +388,12 @@ export class Menus {
 
   play() {
     const G = this.g, C = G.career;
-    this.page('Where to?', COURSES.map((c) => {
+    this.page('Where to?', h('div', { class: 'tiles' }, COURSES.map((c) => {
       const open = C.isOpen(c), low = C.boardOf(c.id).low, own = C.d.world ? low.mine : low.who === C.g.name, best = C.best(c.id), nx = C.next(c.id);
-      if (!open) return h('div', { class: 'item shut' }, h('div', {}, h('b', {}, c.tier === 'WTF' ? '???' : c.name), h('small', {}, c.need.text)), h('div', { class: 'v' }, c.tier));
-      return h('button', { class: 'item' + (c.id === G.course.id ? ' mine' : ''), onclick: () => { G.sfx.tick(); G.go(c.id); } }, h('div', {}, h('b', {}, c.name), h('small', {}, c.about), h('small', {}, `Slope ${c.slope}. ${own ? `You hold the record, ${low.v}` : `Record ${low.v}, ${low.who}`}.${best ? ` Your best ${best}.` : ''}`), nx && h('small', { class: 'next' }, `Beat ${poss(nx.name)} ${nx.v} for $${nx.pay}`), h('small', { class: 'mini', style: `--v:${C.levelAt(c.id) * 10}` }, C.levelAt(c.id) >= TOP ? 'All ten levels' : `Level ${C.levelAt(c.id)} of ${TOP}`)), h('div', { class: 'v' }, c.tier));
-    }));
+      const wtf = c.tier === 'WTF' && !open, n = C.levelAt(c.id), art = h('img', { class: 'art', alt: '', src: `assets/art/course_${c.id}.jpg` });
+      if (!open) return h('div', { class: `tile shut${wtf ? ' wtf' : ''}` }, art, h('em', {}, c.tier), h('div', {}, h('b', {}, wtf ? '???' : c.name), h('small', {}, c.need.text)));
+      return h('button', { class: 'tile', onclick: () => { G.sfx.tick(); G.go(c.id); } }, art, h('img', { class: 'crest', alt: '', src: crestUrl(c.id) }), h('em', {}, c.tier), h('div', {}, h('b', {}, c.name), h('small', {}, `${own ? `You hold the record, ${low.v}` : `Record ${low.v}, ${low.who}`}${best ? `. Your best ${best}` : ''}`), nx && h('small', { class: 'next' }, `Beat ${poss(nx.name)} ${nx.v} for $${nx.pay}`), h('i', { class: 'pips', role: 'img', 'aria-label': n >= TOP ? 'All ten levels' : `Level ${n} of ${TOP}` }, Array.from({ length: TOP }, (_, i) => h('u', { class: i < n ? 'on' : '' })))));
+    })));
   }
 
   // time of day and weather. k is {n, r}, both 0 or 1; pick hears about every change
