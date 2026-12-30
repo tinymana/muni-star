@@ -3,11 +3,40 @@ import { courseInfo } from './course.js';
 
 const KEEP = 60, SLOPE = { moon: 165 };
 export const sum = (a) => a.reduce((x, y) => x + y, 0);
+export const PARS = { mulligan: '435443454', coyote: '443543544', harbor: '445344354', quarry: '434543454', lagoon: '434534454', moon: '435434544' };
+export const parsOf = (id) => [...PARS[id]].map(Number);
+export const miles = (m, bare) => {
+  const v = (m || 0) / 1609.344, t = v < 10 ? v.toFixed(1) : String(Math.round(v));
+  return bare ? t : `${t} ${t === '1.0' ? 'mile' : 'miles'}`;
+};
+// r rounds, p strokes to par, h [aces, eagles, birdies, pars, bogeys, worse], f of d fairways, g greens, u putts, b most birdies in one nine, c rounds by course
+const blank = () => ({ r: 0, p: 0, h: [0, 0, 0, 0, 0, 0], f: 0, d: 0, g: 0, u: 0, b: 0, c: {} });
+const add = (T, e) => {
+  const P = parsOf(e.c);
+  let b = 0;
+  e.s.forEach((s, i) => {
+    const d = s - P[i], k = s === 1 ? 0 : d <= -2 ? 1 : d === -1 ? 2 : d === 0 ? 3 : d === 1 ? 4 : 5;
+    T.h[k]++;
+    if (k < 3) b++;
+  });
+  T.r++;
+  T.p += e.t - e.p;
+  T.b = Math.max(T.b, b);
+  for (const k of ['f', 'd', 'g', 'u']) T[k] += e[k] || 0;
+  T.c[e.c] = (T.c[e.c] || 0) + 1;
+  return T;
+};
 const avg = (a) => (a.length ? sum(a) / a.length : null);
 const slope = (id) => SLOPE[id] || courseInfo(id).slope;
-// how many of your last twenty count, and what comes off while there are only a few
-export const USE = (n) => (n < 3 ? null : n === 3 ? [1, 1] : n === 4 ? [1, 0.5] : n === 5 ? [1, 0] : n === 6 ? [2, 0.5] : n < 9 ? [2, 0] : n < 12 ? [3, 0] : n < 15 ? [4, 0] : n < 17 ? [5, 0] : n < 19 ? [6, 0] : n === 19 ? [7, 0] : [8, 0]);
+// how many of your last twenty count, and what comes off while there are only a few. The first two rounds give a rough number, so you have one from day one
+export const USE = (n) => (n < 1 ? null : n === 1 ? [1, 2] : n === 2 ? [1, 1.5] : n === 3 ? [1, 1] : n === 4 ? [1, 0.5] : n === 5 ? [1, 0] : n === 6 ? [2, 0.5] : n < 9 ? [2, 0] : n < 12 ? [3, 0] : n < 15 ? [4, 0] : n < 17 ? [5, 0] : n < 19 ? [6, 0] : n === 19 ? [7, 0] : [8, 0]);
 export const shown = (v) => (v === null ? '--' : v < 0 ? `+${Math.abs(v).toFixed(1)}` : v.toFixed(1));
+
+const diff = (q) => ((q.t - q.p) * 113) / slope(q.c);
+const work = (d) => {
+  const D = [...d].sort((a, b) => a - b), u = USE(D.length);
+  return u ? Math.round((avg(D.slice(0, u[0])) - u[1]) * 10) / 10 : null;
+};
 
 export const Memory = {
   // has this phone ever finished nine? Some doors in the clubhouse wait for that
@@ -24,16 +53,37 @@ export const Memory = {
     const e = { c: q.c, t: sum(q.me), p: q.par, m: q.mode, s: [...q.me], f: fw.filter((s) => s.f).length, d: fw.length, g: q.st.filter((s) => s.g).length, u: sum(q.st.map((s) => s.p)), at: Date.now() };
     if (q.sky && (q.sky.n || q.sky.r)) e.w = (q.sky.n ? 1 : 0) + (q.sky.r ? 2 : 0);
     if (q.redo) e.x = 1; // had a shot taken back, so it says nothing about your handicap
-    const was = this.handicap;
+    const was = this.handicap, low = this.lowest;
+    this.g.tot = add(this.tot, e); // before it goes on the pile, or the first time would count it twice
     L.unshift(e);
     L.length = Math.min(L.length, KEEP);
+    const now = this.handicap, best = now !== null && L.filter((x) => !x.x).length >= 3 && (low === null || now < low);
+    if (best) this.g.low = now;
     this.save();
-    return { was, now: this.handicap };
+    return { was, now, low: best && low !== null };
+  },
+  // the best it has ever been, once it has settled
+  get lowest() {
+    const v = this.g && this.g.low;
+    return typeof v === 'number' ? v : null;
+  },
+  // what it was after each of your rounds, oldest first
+  get climb() {
+    const D = this.log.filter((q) => !q.x).map(diff);
+    return D.map((_, i) => work(D.slice(i, i + 20))).reverse();
   },
   // for nine holes, worked out the way a real one is: your best few of the last twenty, evened out for how hard the course was
   get handicap() {
-    const D = this.log.filter((q) => !q.x).slice(0, 20).map((q) => ((q.t - q.p) * 113) / slope(q.c)).sort((a, b) => a - b), u = USE(D.length);
-    return u ? Math.round((avg(D.slice(0, u[0])) - u[1]) * 10) / 10 : null;
+    return work(this.log.filter((q) => !q.x).slice(0, 20).map(diff));
+  },
+  // running totals. A golfer from before these were kept gets whatever the last sixty cards can tell us
+  get tot() {
+    const g = this.g;
+    return g.tot || (g.tot = this.log.reduce(add, blank()));
+  },
+  longest(k, v) {
+    const g = this.g;
+    if (g[k] === undefined || v > g[k]) g[k] = v;
   },
   get habits() {
     const L = this.log.slice(0, 10), fw = sum(L.map((q) => q.d));

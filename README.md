@@ -10,6 +10,9 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
 - **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.
 - **Divots and ball marks** stay on the course until you fix them. Each fix pays $2. A ball that rolls into an unfixed divot plays like rough.
+- **Steps.** The watch counts every footfall. A golfer strolls, and breaks into a jog if you hold the stick over with a way to go.
+- **The phone.** Once a round, on the middle holes, somebody at home calls your watch and asks where you are. Answer, or let it ring and hear about it on the next hole. Pick who calls on your golfer's page: wife, girlfriend, husband, boyfriend, Mom or nobody.
+- **Penny.** The drink cart is parked beside the path on two holes a round. Buy something, ask for news, or tip her $10: the first tip lifts one random stat by five points until you sign your card.
 - **Watch faces.** Ten in the pro shop, from a pocket digital to a duck. They all tell you the same thing, and they are yours for good.
 - **The cart shop.** Paint, fifteen sets of wheels, motors, horns, and eighteen things to bolt on.
 - **Money.** Skins against two locals, or the City Open. Spend it in the pro shop.
@@ -18,7 +21,8 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Crews.** Up to eight players, one name, two colors, a free polo. The four best players score.
 - **Night and rain.** Pick either or both before you tee off. Floodlights, glowing balls, soft ground, and better pay. Hosts pick for friends and tournaments.
 - **Levels.** Ten at every course, sixty in all, earned only by playing there. Thirty stat points along the way, six rewards a course (tracers, paint, horns, a discount, an extra spin, local knowledge) and a gold ball at sixty. All gone when you retire.
-- **The handicap card.** Every nine you finish is kept: a handicap, your last ten rounds, fairways, greens and putts, and your best and average on every hole. The hole you are standing on shows on the raised watch.
+- **Career stats.** Aces down to doubles, fairways, greens, putts, longest drive and putt, matches, money, records held and steps walked, all on one page.
+- **The handicap card.** You have a handicap from your first nine, and it settles after three. Every nine you finish is kept: how your handicap has moved, your last ten rounds, fairways, greens and putts, and your best and average on every hole. The hole you are standing on shows on the raised watch.
 - **The group ahead.** On your own, two of the regulars are out in front of you. Wait for them, or play through. Hit into them and you owe a hot dog.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
@@ -57,6 +61,8 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/ui.js` | Watch, swing pad, stick, menus |
 | `src/world.js` | Rendering: terrain, grass, trees, water, sky, props, post |
 | `src/human.js` | Golfer: looks, swing, walk, sit, kneel |
+| `src/grip.js` | Works out how each hand holds a club or a putter |
+| `src/call.js`, `src/penny.js`, `src/lines.js` | The call from home, the drink cart, and everything they say |
 | `src/physics.js` | Ball flight, bounce, roll, clubs |
 | `src/course.js` | Loads a baked course and answers what is underfoot |
 | `src/career.js` | Golfer DNA, money, gear, yardage book, records |
@@ -67,6 +73,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/board.js` | The record board every phone shares |
 | `src/season.js` | Season standings, crews and pay day |
 | `src/level.js` | Levels, what they open, and ball tracers |
+| `src/stats.js` | The career stats page |
 | `src/history.js`, `src/memory.js` | Past rounds, the handicap, every hole you have played, and the card that shows them |
 | `src/notes.js` | Hole notes measured off the course, the pin sheet, the regulars' advice |
 | `src/ahead.js` | The group in front of you |
@@ -89,6 +96,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/course/pano.py assets/courses/<course> @<course>` paints its sky and horizon.
 - `tools/audio.py all.wav tools/audio_index.txt assets/audio` cuts a joined recording into the effects and voice sprites and the loops. It rewrites `index.json`, so run the next one after it.
 - `tools/voices.py locals.wav index.txt more.wav more.txt assets/audio` cuts the regulars' lines into one file a course.
+- `tools/calls.py folder assets/audio` cuts the phone calls and Penny. The words come from `src/lines.js`.
 - `tools/weather.py folder assets/audio` adds the rain, the crickets and the thunder. Run it after the voices.
 - `tools/horns.py folder assets/audio` trims the four cart horns you can earn.
 

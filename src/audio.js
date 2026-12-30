@@ -97,6 +97,7 @@ export class Sfx {
     g.gain.value = gain;
     s.connect(g).connect(this.master);
     s.start(this.ctx.currentTime + when, Math.max(0, t + (b.shift || 0)), d + 0.03);
+    s.g = g;
     return s;
   }
 
@@ -132,6 +133,74 @@ export class Sfx {
     this.bed.gain.setTargetAtTime(0.45, now + at, 0.08);
     this.bed.gain.setTargetAtTime(1, this.voxEnd, 0.4);
     return at + m[1];
+  }
+  // a caller, or Penny: one small file each, fetched when they are about to be needed
+  line(who) {
+    const n = `call_${who}`;
+    if (this.ctx && this.map && this.map[n] && this.buf[n] === undefined) this.file(n).catch(() => delete this.buf[n]);
+  }
+  // somebody standing in front of you
+  speak(who, k, gain = 1, out = null) {
+    const n = `call_${who}`, b = this.buf[n], m = this.map && this.map[n] && this.map[n][k];
+    if (!b || !b.getChannelData || !m) return 0;
+    const now = this.ctx.currentTime, at = Math.max((this.voxEnd || 0) - now + 0.1, 0);
+    this.vox = this.play(k, gain, { sheet: n, when: at });
+    if (out && this.vox) this.vox.g.disconnect(), this.vox.g.connect(out);
+    this.voxEnd = now + at + m[1];
+    this.bed.gain.setTargetAtTime(0.4, now + at, 0.08);
+    this.bed.gain.setTargetAtTime(1, this.voxEnd, 0.4);
+    return at + m[1];
+  }
+  // the same, down a phone line
+  onPhone(who, k) {
+    if (!this.ctx) return 0;
+    if (!this.wire) {
+      const c = this.ctx, hp = c.createBiquadFilter(), lp = c.createBiquadFilter(), pk = c.createBiquadFilter(), g = c.createGain();
+      hp.type = 'highpass';
+      hp.frequency.value = 420;
+      lp.type = 'lowpass';
+      lp.frequency.value = 3300;
+      pk.type = 'peaking';
+      pk.frequency.value = 1700;
+      pk.gain.value = 5;
+      g.gain.value = 1.25;
+      hp.connect(lp).connect(pk).connect(g).connect(this.master);
+      this.wire = hp;
+    }
+    return this.speak(who, k, 1, this.wire);
+  }
+  // two bars of a cheerful little ringtone
+  ringing() {
+    if (!this.ctx) return;
+    this.hush();
+    const g = (this.bell = this.ctx.createGain()), t0 = this.ctx.currentTime + 0.02;
+    g.gain.value = 0.16;
+    g.connect(this.master);
+    [[0, 1318.5], [0.13, 1661.2], [0.26, 1975.5], [0.39, 1661.2], [0.62, 1318.5], [0.75, 1661.2], [0.88, 1975.5], [1.01, 2637]].forEach(([t, f]) => {
+      for (const [m, a, d] of [[1, 1, 0.34], [3.93, 0.22, 0.07]]) {
+        const o = this.ctx.createOscillator(), e = this.ctx.createGain();
+        o.frequency.value = f * m;
+        e.gain.setValueAtTime(0.0001, t0 + t);
+        e.gain.exponentialRampToValueAtTime(a, t0 + t + 0.004);
+        e.gain.exponentialRampToValueAtTime(0.0001, t0 + t + d);
+        o.connect(e).connect(g);
+        o.start(t0 + t);
+        o.stop(t0 + t + d + 0.03);
+      }
+    });
+  }
+  hush() {
+    if (this.bell) this.bell.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
+    this.bell = null;
+  }
+  // they put the phone down
+  click2() {
+    this.tone(480, 0.12, { gain: 0.05 });
+    setTimeout(() => this.tone(480, 0.12, { gain: 0.05 }), 220);
+  }
+  // something about you just got better
+  lift() {
+    [523, 659, 784, 1047].forEach((f, i) => setTimeout(() => this.tone(f, 0.22, { gain: 0.07, type: 'triangle' }), i * 70));
   }
   get talking() {
     return !!this.ctx && this.ctx.currentTime < (this.voxEnd || 0);

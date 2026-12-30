@@ -918,6 +918,7 @@ export class World {
   prop(n) {
     const m = new THREE.Mesh(this.props[n], this.propMat);
     m.castShadow = m.receiveShadow = true;
+    if (n === 'putter') m.scale.y = 0.92; // a proper 34 inches
     return m;
   }
 

@@ -21,7 +21,7 @@ export function bindKeys(G) {
       return void (b && b.click());
     }
     if (G.state === 'walk') return void (G.eFn && G.eFn());
-    if (G.state === 'drive') return G.hopOut();
+    if (G.state === 'drive') return G.dFn ? G.dFn() : G.hopOut();
     if (G.state === 'aim' && G.mode === 'range') return G.openBag();
     if (G.state === 'aim' && vis($('#act'))) $('#act').click();
   };

@@ -23,10 +23,10 @@ def ao(o, bvh, n=40, dist=.22):
             if h[0]: hit += 1 - h[3]/dist*.6
         out[i] = 1 - hit/n
     return out
-def run(SEX, OUT, PARTS, HI, V, MD, bones, B, J, W, WAIST):
+def run(SEX, OUT, PARTS, HI, V, MD, bones, B, J, W, WAIST, SEW):
     for n, h in HI.items(): bake_normal(PARTS[n][0], h, f'{OUT}/{SEX}_{n}_n.png', 1024)
     base = [PARTS[n][0] for n in ('polo', 'pants', 'collar', 'head', 'arms', 'belt', 'shoes', 'soles')]; bvh = occlusion(base, 0); own = occlusion([PARTS['legs'][0]], 0); bare = occlusion([o for o in base if o.name not in ('pants', 'shoes')] + [PARTS['legs'][0]], 0); mk = list(MD)
-    blob, head = [], {'bones': [{'n': b, 'p': bones.index(B[b]['parent']) if B[b]['parent'] in bones else -1, 'h': [round(float(x), 5) for x in J(b)], 't': [round(float(x), 5) for x in J(b, 'tail')]} for b in bones], 'morphs': mk, 'waist': WAIST, 'parts': []}; off = 0
+    blob, head = [], {'bones': [{'n': b, 'p': bones.index(B[b]['parent']) if B[b]['parent'] in bones else -1, 'h': [round(float(x), 5) for x in J(b)], 't': [round(float(x), 5) for x in J(b, 'tail')]} for b in bones], 'morphs': mk, 'waist': WAIST, 'sew': SEW, 'parts': []}; off = 0
     def put(a):
         nonlocal off
         b = a.tobytes(); b += b'\0'*(-len(b) % 4); blob.append(b); o = off; off += len(b); return o

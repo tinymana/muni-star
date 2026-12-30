@@ -245,8 +245,13 @@ export class Career {
   }
 
   // everything the physics needs to know about this golfer hitting this club
+  // what you are made of, plus whatever a good tip got you this round
+  get form() {
+    const d = this.g.dna, k = this.lift;
+    return k ? { ...d, [k]: d[k] + 5 } : d;
+  }
   mods(club) {
-    const g = this.g, d = g.dna, q = g.gear, orb = this.wear.ball, wood = club.head === 'wood', wedge = ['PW', 'GW', 'SW', 'LW'].includes(club.id), iron = club.head === 'iron';
+    const g = this.g, d = this.form, q = g.gear, orb = this.wear.ball, wood = club.head === 'wood', wedge = ['PW', 'GW', 'SW', 'LW'].includes(club.id), iron = club.head === 'iron';
     let power = (0.84 + 0.0027 * d.power) * (orb === 'quarry' ? 1.03 : 1);
     if (club.id === 'DR') power *= [1, 1.03, 1.07][q.driver] * (this.has('stick') ? 1.06 : 1);
     let straight = 1.5 - 0.0095 * d.accuracy;
@@ -262,7 +267,7 @@ export class Career {
   }
   cup(distM) {
     const g = this.g;
-    return (0.92 + 0.003 * g.dna.putting) * [1, 1.08, 1.16][g.gear.putter] * (this.has('ice') && distM < 2.44 ? 1.35 : 1);
+    return (0.92 + 0.003 * this.form.putting) * [1, 1.08, 1.16][g.gear.putter] * (this.has('ice') && distM < 2.44 ? 1.35 : 1);
   }
 
   // yardage book: average of your last five full swings on the range

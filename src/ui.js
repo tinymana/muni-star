@@ -8,7 +8,8 @@ import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf, lockOf, PLACES, PA
 import { TOP, MOST, PERKS, GOLD, TRACERS, need, whereOf } from './level.js';
 import { crestUrl } from './merch.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
-import { shown as hcp } from './history.js';
+import { shown as hcp, miles } from './history.js';
+import { CALLERS } from './lines.js';
 import { FACES, faceOf, drawFace, shell, glass, arrow, beat } from './faces.js';
 import { skySay } from './sky.js';
 
@@ -344,7 +345,7 @@ export class Menus {
     G.lobby();
     const known = Object.keys(g.book).length, all = G.career.seasoned;
     let el;
-    this.put(el = h('div', { class: 'sheet' }, h('div', { class: 'who' }, h('div', {}, h('h1', {}, g.name), h('span', {}, `Level ${G.career.level}, ${SKILLS.find((s) => s.id === g.skill).name}`, g.best ? `, best ${g.best}` : ''), G.career.log.length ? h('button', { class: 'link', onclick: () => this.handicap() }, G.career.handicap === null ? 'Handicap card' : `Handicap ${hcp(G.career.handicap)}`) : null), h('b', {}, `$${g.money}`)),
+    this.put(el = h('div', { class: 'sheet' }, h('div', { class: 'who' }, h('div', {}, h('h1', {}, g.name), h('span', {}, `Level ${G.career.level}, ${SKILLS.find((s) => s.id === g.skill).name}`, g.best ? `, best ${g.best}` : '')), h('b', {}, `$${g.money}`)), h('div', { class: 'badges' }, this.badge(), h('button', { class: 'btn', onclick: () => this.career() }, 'Stats')),
       h('div', { class: 'stack' }, G.career.d.round ? h('button', { class: 'btn go', onclick: () => G.resume() }, `Back to hole ${G.career.d.round.r.i + 1}`) : null, h('button', { class: G.career.d.round ? 'btn' : 'btn go', onclick: () => this.play() }, G.career.d.round ? 'Start a new round' : 'Play nine'),
         h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, known ? 'Range' : 'Range: start here'), h('button', { class: 'btn', onclick: () => G.toGreen() }, 'Practice green'), h('button', { class: 'btn', onclick: () => this.records() }, 'Records'), h('button', { class: 'btn', onclick: () => this.golfer() }, G.career.lv.pts ? `Golfer: ${G.career.lv.pts} ${G.career.lv.pts === 1 ? 'point' : 'points'}` : 'Your golfer'), all && h('button', { class: 'btn', onclick: () => this.season() }, 'Season'), all && h('button', { class: 'btn', onclick: () => this.clan() }, G.career.d.crew ? G.career.d.crew.name : 'Your crew'), h('button', { class: 'btn', onclick: () => this.friends() }, 'Friends'), (all || G.net.me) && h('button', { class: 'btn', onclick: () => this.cups() }, 'Tournaments'), h('button', { class: 'btn', onclick: () => this.shop() }, 'Pro shop'), all && h('button', { class: 'btn', onclick: () => G.garage() }, 'Cart shop')), all ? null : h('p', { class: 'later' }, `Finish nine and the rest of the clubhouse opens: seasons, crews${G.net.me ? '' : ', tournaments'} and the cart shop.`),
         h('button', { class: 'btn quiet', onclick: () => (G.net.me ? this.me() : this.login(() => this.home())) }, G.net.me ? `Logged in as ${G.net.me.name}` : 'Log in to save your golfer'),
@@ -588,8 +589,8 @@ export class Menus {
 
   golfer() {
     const G = this.g, g = G.career.g, ids = Object.keys(g.book);
-    this.page(g.name, this.ladder(), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(G.career.look); }), g.fixed ? h('p', {}, `${g.fixed} ${g.fixed === 1 ? 'divot or ball mark' : 'divots and ball marks'} fixed.`) : null, h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('div', {}, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), this.parts(c, 'small', true)), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
-      h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.handicap() }, 'Handicap card'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.wall() }, 'The wall'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.retire() }, 'Retire'));
+    this.page(g.name, this.badge(), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.career() }, 'Career stats'), this.ladder(), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Who calls you mid-round', Object.entries(CALLERS).map(([k, q]) => [k, q[0]]), G.caller, (v) => { G.career.d.caller = v; G.career.save(); }), h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('div', {}, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), this.parts(c, 'small', true)), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
+      h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.wall() }, 'The wall'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.retire() }, 'Retire'));
   }
 
   // levels: how far along, points to place, and what each course still has for you
@@ -665,8 +666,10 @@ export class Menus {
     this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, o.head), h('p', {}, o.text),
       h('table', { class: 'score' }, row('Hole', pars.map((_, i) => i + 1), 'head'), row('Par', pars, 'par'), row(C.g.name, o.me, 'me'), o.opp.map((p) => row(p.name, p.scores))),
       full ? h('div', { class: 'trio' }, stat(`${fw.filter((q) => q.f).length}/${fw.length}`, 'Fairways'), stat(`${st.filter((q) => q.g).length}/9`, 'Greens in reg'), stat(String(tot(st.map((q) => q.p))), 'Putts')) : null,
+      o.hc && o.hc.now !== null ? h('div', { class: 'badge flat' }, h('b', {}, hcp(o.hc.now)), h('span', {}, 'Handicap', h('small', {}, o.hc.was === null ? 'Your first. It settles after three rounds' : o.hc.low ? 'The lowest it has ever been' : o.hc.now === o.hc.was ? 'Same as before' : `${Math.abs(o.hc.now - o.hc.was).toFixed(1)} ${o.hc.now < o.hc.was ? 'better' : 'worse'} than before`))) : null,
       o.lines.map((l) => h('p', { class: 'news' }, l)),
       h('div', { class: 'pays' }, o.post.lines.map(([t, v]) => h('div', {}, h('span', {}, t), h('b', {}, `$${v}`)))),
+      o.steps > 0 && h('p', {}, `You walked ${o.steps.toLocaleString('en-US')} ${o.steps === 1 ? 'step' : 'steps'}, ${miles(o.walk)}.`),
       this.climbed(o.up),
       h('p', {}, !o.took && gap > 0 ? `${gap} off the course record${nx ? `. Next up: ${poss(nx.name)} ${nx.v}, worth $${nx.pay}` : ''}.` : o.took ? 'The course record is yours.' : gap === 0 ? 'That ties the course record. One better takes it.' : 'Lower than the course record.'),
       h('button', { class: 'btn go wide', onclick: () => { G.lobby(); if (o.cup) this.cupBoard(o.cup); else if (o.live) this.friends(); else this.games(); } }, o.cup ? 'Leaderboard' : o.live ? 'Play with friends again' : 'Play it again'),

@@ -1,6 +1,6 @@
 // Somebody else out on the course: a local, or a friend on another phone. Same body, same clubs, same ball physics as you.
 import * as THREE from 'three';
-import { loadBody, Human } from './human.js';
+import { loadBody, Human, gait } from './human.js';
 import { BallSim, CLUBS, BALL_R } from './physics.js';
 import { Cart } from './cart.js';
 import { S } from './course.js';
@@ -11,7 +11,7 @@ import { clamp, damp, lerp, smoothstep, easeOutCubic } from './util.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 export const MODEL = (c) => (c.id === 'DR' ? 'driver' : c.head === 'wood' ? 'wood' : c.head === 'putter' ? 'putter' : ['GW', 'SW', 'LW', 'PW'].includes(c.id) ? 'wedge' : 'iron');
-export const LEN = { driver: 1.02, wood: 0.97, iron: 0.85, wedge: 0.82, putter: 0.8 };
+export const LEN = { driver: 1.02, wood: 0.97, iron: 0.85, wedge: 0.82, putter: 0.736 };
 // one ball color each, so you can tell whose is whose
 export const BALLS = ['#f6f5f0', '#ffd21f', '#ff6a3d', '#ff7ac8'];
 
@@ -255,7 +255,11 @@ export class Mate {
     else if (this.vel > 0.05) m.walk(this.phase, this.vel);
     else if (this.joy > 0) {
       this.joy -= dt;
+      m.mood = 1;
       m.cheer(this.t, smoothstep(0, 0.35, this.joy) * smoothstep(1.9, 1.5, this.joy));
+    } else if (this.hi > 0) {
+      this.hi -= dt;
+      m.hello(this.t, smoothstep(0, 0.35, this.hi) * smoothstep(2.4, 2.0, this.hi));
     } else if (d < 120) m.idle(this.t);
     if (this.mode !== 'swing') this.club.visible = false;
     if (this.sim) this.flight(dt);
@@ -310,7 +314,7 @@ export class Mate {
       if (g.then) g.then();
       return;
     }
-    this.vel = damp(this.vel, d > 9 ? 4.2 : d > 2.2 ? 1.9 : 1.1, 5, dt);
+    this.vel = damp(this.vel, d > 9 ? 3.1 : d > 1.6 ? 1.5 : 0.9, 3, dt);
     this.yaw += wrap(Math.atan2(dx, dz) - this.yaw) * (1 - Math.exp(-7 * dt));
     const k = Math.min(this.vel * dt, d);
     let nx = this.x + (dx / d) * k, nz = this.z + (dz / d) * k;
@@ -319,7 +323,7 @@ export class Mate {
       if (e < r) [nx, nz] = [t.x + (ex / e) * r - (ez / e) * k, t.z + (ez / e) * r + (ex / e) * k];
     }
     [this.x, this.z] = [nx, nz];
-    this.phase += dt * (this.vel < 2 ? 3.9 * Math.max(this.vel, 0.7) : 5.2 + this.vel * 1.15);
+    this.phase += dt * gait(this.vel / (this.man.root.scale.y || 1)).rate;
     this.stand();
   }
   swing(dt) {
@@ -352,7 +356,7 @@ export class Mate {
     m.root.updateMatrixWorld(true);
     const L = V(m.side, 1, 1), up = m.clubDir.clone().negate().multiply(L), fx = m.clubFace.clone().multiply(L), z = V().crossVectors(fx, up);
     g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(fx, up, z)).premultiply(m.root.quaternion);
-    g.position.copy(m.hands).multiply(L).applyMatrix4(m.root.matrixWorld);
+    m.clubAt(g.position).multiply(L).applyMatrix4(m.root.matrixWorld);
   }
   flight(dt) {
     const s = this.sim, q = this.q;

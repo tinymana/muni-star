@@ -46,6 +46,7 @@
       <div id="spin"><i></i><b></b><span></span></div>
       <div id="pad"><i></i><u></u><b></b></div>
       <div id="stick"><b></b></div>
+      <div id="call" hidden></div>
       <button id="act"></button>
       <button id="radio" data-k="R" aria-label="Next radio station"><b></b><span></span><em></em></button>
       <button id="horn" data-k="H" aria-label="Horn"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h4l7 5V5L7 10H3zM17.5 9.2a4 4 0 0 1 0 5.6M20 6.8a7.4 7.4 0 0 1 0 10.4"/></svg></button>
@@ -66,7 +67,7 @@
           if (sessionStorage.getItem('muni.fresh')) return;
           sessionStorage.setItem('muni.fresh', '1');
         } catch (x) { return; }
-        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch board practice react sky level season history memory notes ahead faces parts'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
+        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch board practice react sky level season history memory notes ahead faces parts lines call penny stats grip'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
           .then(function () { location.reload(); });
       });
     </script>

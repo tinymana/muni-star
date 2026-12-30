@@ -8,14 +8,14 @@ bl.reset(); bl.light(); rng = np.random.default_rng(7 if FEM else 3)
 u = f'macrodetails/universal-{SEX}-young-'; race = 'macrodetails/%s-' + SEX + '-young'
 BASE = ({u+'averagemuscle-averageweight': .8, u+'maxmuscle-averageweight': .2, race % 'caucasian': .5, race % 'african': .35, race % 'asian': .15,
          f'macrodetails/proportions/{SEX}-young-averagemuscle-averageweight-idealproportions': .7} if FEM else
-        {u+'averagemuscle-averageweight': .6, u+'maxmuscle-averageweight': .4, race % 'caucasian': .7, race % 'african': .15, race % 'asian': .15,
+        {u+'averagemuscle-averageweight': .84, u+'maxmuscle-averageweight': .16, race % 'caucasian': .7, race % 'african': .15, race % 'asian': .15,
          f'macrodetails/proportions/{SEX}-young-averagemuscle-averageweight-idealproportions': .6})
 def mix(**k): d = dict(BASE); d.update(k.pop('d', {})); return d
 def swap(dst, amt=1):
     d = dict(BASE); tot = d[u+'averagemuscle-averageweight'] + d[u+'maxmuscle-averageweight']
     d[u+'averagemuscle-averageweight'] *= 1-amt; d[u+'maxmuscle-averageweight'] *= 1-amt; d[u+dst] = d.get(u+dst, 0) + tot*amt; return d
 def races(c, a, s): d = dict(BASE); d[race % 'caucasian'], d[race % 'african'], d[race % 'asian'] = c, a, s; return d
-for t_ in ('l-eye-height2-decr', 'r-eye-height2-decr'): BASE['eyes/' + t_] = .45
+for t_ in ('l-eye-height2-decr', 'r-eye-height2-decr'): BASE['eyes/' + t_] = .62 if FEM else .48
 old = dict(BASE); w0 = .75
 for k in list(old):
     if 'universal' in k: old[k] *= 1-w0
@@ -42,6 +42,8 @@ for k, p in MORPHS.items():
             t = np.clip(((V[i] - h0) @ a) / max(L, 1e-9), -.3, 1.3)[:, None]; acc[i] += ((h1 - h0) * (1-t) + (t1 - t0) * t) * ww[:, None]; tot[i] += ww
         d = d - acc / np.maximum(tot, 1e-6)[:, None] * (tot > 0)[:, None]
     MD[k] = d
+FACE = {'blink': (('eye-left-closure', 1), ('eye-right-closure', 1)), 'smile': (('mouth-corner-puller', .75), ('mouth-elevation', .12), ('eye-left-slit', .3), ('eye-right-slit', .3))}  # these move while you play, so only the head has them
+for k, l in FACE.items(): MD[k] = mh.to_b(sum(mh.target('expression/units/caucasian/' + n)*w for n, w in l))
 nv = len(V); bones = [b for b in B if b != 'Root' ]; WM = np.zeros((nv, len(bones)), np.float32)
 for bi, bn in enumerate(bones):
     if W.get(bn): a = np.array(W[bn]); WM[a[:, 0].astype(int), bi] = a[:, 1]
@@ -69,7 +71,8 @@ class Bind:
 bt = Bind('helper-tights'); bb = Bind('body'); PARTS = {}
 def add(o, bind=None, src=None, weights=None):
     """register a finished object; src = positions used for binding (defaults to its own)"""
-    PARTS[o.name] = (o, weights if weights else bind(src if src is not None else bl.verts(o)))
+    w, md = weights if weights else bind(src if src is not None else bl.verts(o))
+    PARTS[o.name] = (o, (w, md if o.name == 'head' else {k: d*(k not in FACE) for k, d in md.items()}))
 
 nk, hd, up, el, wr, th, kn, an = [J(b) for b in ('neck_01', 'head', 'upperarm_l', 'lowerarm_l', 'hand_l', 'thigh_l', 'calf_l', 'foot_l')]
 mir = lambda q: np.array([-q[0], q[1], q[2]]); WAIST = .135 if not FEM else .165
@@ -120,21 +123,63 @@ def cloth(name, planes, sleeve=None, grow=.06, pin=None, shapef=None, frames=45,
     v = bl.verts(o).copy(); G.set_verts(o, shapef(v, G.normals(o))); G.subdivide(o, 2); v = bl.verts(o).copy(); q = v*38; v += (np.stack([np.sin(q[:, 1]*1.3 + q[:, 2]*.9 + 1), np.sin(q[:, 0]*1.1 - q[:, 2]*.7 + 2), 0*q[:, 0]], 1) + rng.normal(size=v.shape)*.5)*.0011; G.set_verts(o, v)
     G.drape(o, suit, np.clip(pin(v), 0, 1), frames, grow=grow, bend=bend, mass=mass); G.push_out(o, sbvh, .0035); o.data.shade_smooth()
     hi, s = lowpoly(o, src, ratio); unwrap(o); o.data.shade_smooth(); HI[name] = hi; add(o, bt, s); return o
-neckP, neckN = np.array([0, nk[1] - .04, nk[2] - .012]), np.array([0, -.42, .9]); neckN /= np.linalg.norm(neckN)
+neckP, neckN = np.array([0, nk[1] - .04, nk[2] - .004]), np.array([0, -.42, .9]); neckN /= np.linalg.norm(neckN)
 d = (el - up) / np.linalg.norm(el - up); sl = up + (el - up) * (.62 if not FEM else .5)
 def shf(v, n): return v + n * (.005 + .015 * np.clip((v[:, 2] - WAIST) / .1, 0, 1))[:, None]
-polo = cloth('polo', [((0, 0, WAIST - .02), (0, 0, -1)), (neckP, neckN)], (sl, d), .06,
+polo = cloth('polo', [((0, 0, WAIST - .02), (0, 0, -1)), (neckP, neckN)], (sl, d), .045 if not FEM else .038,
              lambda v: (v[:, 2] < WAIST + .002) * 1. + (((v - neckP) @ neckN) > -.018), shf, 45, .2, .25)
+def tailor(v):
+    """Trousers are cut for a seat, not for two halves of one: across the hips the cloth goes straight from side to side,
+    and from the fullest point it falls, it does not follow the leg back in."""
+    v = v.copy(); mid = v[(np.abs(v[:, 0]) < .012)]; zc = mid[:, 2].min(); cy = th[1]
+    dz, dx = .01, .012; zs = np.arange(WAIST + .02, kn[2], -dz); xs = np.arange(-.30, .3001, dx)
+    from scipy.spatial import ConvexHull
+    prof = {}
+    for sgn in (1, -1):  # 1 back, -1 front
+        own = np.full((len(zs), len(xs)), np.nan)
+        for i, z in enumerate(zs):
+            s = v[np.abs(v[:, 2] - z) < .016]
+            if len(s) < 8: continue
+            for part in ([s] if z > zc - .004 else [s[s[:, 0] > 0], s[s[:, 0] < 0]]):
+                if len(part) < 4: continue
+                try: h = part[ConvexHull(part[:, :2]).vertices][:, :2]
+                except Exception: continue
+                a, b = h, np.roll(h, -1, 0); x0, x1 = part[:, 0].min(), part[:, 0].max()
+                for j, x in enumerate(xs):
+                    if x < x0 or x > x1: continue
+                    ok = (np.minimum(a[:, 0], b[:, 0]) <= x) & (np.maximum(a[:, 0], b[:, 0]) >= x) & (np.abs(a[:, 0] - b[:, 0]) > 1e-6)
+                    if ok.any(): y = a[ok, 1] + (x - a[ok, 0])/(b[ok, 0] - a[ok, 0])*(b[ok, 1] - a[ok, 1]); own[i, j] = np.nanmax([own[i, j], (sgn*(y - cy)).max()])
+        fall = own.copy(); slope = .20 if sgn > 0 else .34
+        for i in range(1, len(zs)): fall[i] = np.where(np.isnan(own[i]), np.nan, np.fmax(own[i], fall[i-1] - slope*dz*(1 + 1.6*max(0, (zc - .12 - zs[i])/.2))))
+        prof[sgn] = fall
+    from scipy.interpolate import RegularGridInterpolator as RG_
+    for sgn in (1, -1):
+        a = prof[sgn]; b = np.where(np.isnan(a), 0, a); it = RG_((zs[::-1], xs), b[::-1], bounds_error=False, fill_value=0.)
+        t = (sgn*(v[:, 1] - cy) > 0) & (v[:, 2] < WAIST + .012) & (v[:, 2] > kn[2] + .02); q = v[t]; want = it(np.c_[q[:, 2], np.clip(q[:, 0], -.29, .29)]); have = sgn*(q[:, 1] - cy)
+        # how much of the way round to the back this point is: the side seam stays where it was
+        zi = np.clip(np.round((zs[0] - q[:, 2])/dz).astype(int), 0, len(zs) - 1); mx = np.nanmax(np.where(np.isnan(a), 0, a), 1)[zi]; k = np.clip(have/np.maximum(mx*.45, 1e-3), 0, 1); k = k*k*(3 - 2*k); k *= np.clip((WAIST + .004 - q[:, 2])/.03, 0, 1)
+        q[:, 1] += sgn*np.maximum(0, want - have)*k; v[t] = q
+    low = np.clip(1 - np.abs(v[:, 0])/.045, 0, 1)*np.clip(1 - np.abs(v[:, 2] - zc)/.05, 0, 1); v[:, 2] -= .016*low; return v
+def loosen(o, n=16):
+    """the seat moves with the hips, not with one leg or the other"""
+    w, md = PARTS[o.name][1]; v = bl.verts(o); E = np.array([e.vertices[:] for e in o.data.edges]); deg = np.bincount(E.ravel(), minlength=len(v)).clip(1)[:, None]
+    zc = th[2] - .08; k = np.clip((v[:, 2] - (zc - .16))/.14, 0, 1)[:, None]*np.clip((WAIST + .012 - v[:, 2])/.02, 0, 1)[:, None]
+    def go(a):
+        a = a.astype(np.float64)
+        for _ in range(n): s = np.zeros_like(a); np.add.at(s, E[:, 0], a[E[:, 1]]); np.add.at(s, E[:, 1], a[E[:, 0]]); a = a + (s/deg - a)*.6*k
+        return a
+    PARTS[o.name] = (o, (go(w).astype(np.float32), {q: go(x) for q, x in md.items()}))
 def legs(knee, ankle, zcut, seat=.012):
     def f(v, n):
         z = v[:, 2]; s = np.sign(v[:, 0]); c = np.stack([np.interp(z, [an[2], kn[2], th[2]], [q[i] for q in (an, kn, th)]) for i in (0, 1)], 1); c[:, 0] *= s
         r = v[:, :2] - c; R = np.linalg.norm(r, axis=1); want = np.interp(z, [an[2], kn[2], kn[2] + .2, th[2] - .05], [ankle, knee, knee + .012, 0])
         w = np.clip((th[2] - .05 - z) / .12, 0, 1); nr = np.maximum(R + .01, want * w + (R + .009) * (1-w)); o = v.copy(); o[:, :2] = c + r * (nr / np.maximum(R, 1e-5))[:, None]
-        t = z > th[2] - .1; o[t] += n[t] * .003; return o
+        t = z > th[2] - .1; o[t] += n[t] * .004; o = tailor(o); hm = np.clip((an[2] + .075 - o[:, 2])/.05, 0, 1); o[:, 1] -= .017*hm*np.clip((an[1] + .02 - o[:, 1])/.05, 0, 1); return o  # and the front of the hem breaks over the shoe
     return f
 k_ = .9 if FEM else 1
-pants = cloth('pants', [((0, 0, WAIST + .012), (0, 0, 1)), ((0, 0, an[2] + .012), (0, 0, -1))], None, .045, lambda v: (v[:, 2] > WAIST - .04) * 1., legs(.077 * k_, .067 * k_, 0), 50, .2, 1.2, .35)
-shorts = cloth('shorts', [((0, 0, WAIST + .012), (0, 0, 1)), ((0, 0, kn[2] + (.07 if not FEM else .17)), (0, 0, -1))], None, .03, lambda v: (v[:, 2] > WAIST - .04) * 1., legs(.1 * k_, .1 * k_, 0), 40, .22, 1.2, .35)
+pants = cloth('pants', [((0, 0, WAIST + .012), (0, 0, 1)), ((0, 0, an[2] + .012), (0, 0, -1))], None, .028, lambda v: (v[:, 2] > WAIST - .04) * 1., legs(.072 * k_, .061 * k_, 0), 50, .2, 1.2, .35)
+shorts = cloth('shorts', [((0, 0, WAIST + .012), (0, 0, 1)), ((0, 0, kn[2] + (.07 if not FEM else .17)), (0, 0, -1))], None, .022, lambda v: (v[:, 2] > WAIST - .04) * 1., legs(.1 * k_, .1 * k_, 0), 40, .22, 1.2, .35)
+loosen(pants); loosen(shorts)
 # ---- helpers for modelled bits
 def BV(o): return BVHTree.FromPolygons([tuple(x) for x in bl.verts(o)], [tuple(p.vertices) for p in o.data.polygons])
 def ray(bvh, o, d, far=2.): h = bvh.ray_cast(Vector(o), Vector(d).normalized(), far); return np.array(h[0]) if h[0] else None
@@ -163,12 +208,15 @@ def sm(a, n):
     for _ in range(n): a[1:-1] = (a[:-2] + 2*a[1:-1] + a[2:])/4
     return a
 RG = sm(RG, 6); rows = []
+def on_shirt(p, dr):
+    h = pbvh.find_nearest(Vector(p)); n = np.array(h[1]); return np.array(h[0]), n if n @ (dr + [0, 0, .6]) > 0 else -n
 for p, q in zip(phis, RG):
-    dr = np.array([math.sin(p), -math.cos(p), 0]); fr = (1 + math.cos(p))/2; pt = max(0, fr - .55)/.45
-    top = q + [0, 0, .016 - .004*fr] - dr*.004; rim_ = top + dr*.007 + [0, 0, .002]
-    want = q + dr*(.034 + .010*pt) - [0, 0, .010 + .042*pt + .012*fr]; h = pbvh.find_nearest(Vector(want)); n_ = np.array(h[1]); n_ = n_ if n_ @ (dr + [0, 0, .6]) > 0 else -n_; low_ = np.array(h[0]) + n_*.0065
-    mid_ = (rim_ + low_)/2; h = pbvh.find_nearest(Vector(mid_)); n_ = np.array(h[1]); n_ = n_ if n_ @ (dr + [0, 0, .6]) > 0 else -n_; e = (mid_ - np.array(h[0])) @ n_; mid_ = mid_ + n_*max(0, .009 - e)
-    rows.append([q - [0, 0, .006], top, rim_, mid_ + dr*.002, low_])
+    # the leaf walks down the shirt from the neckline: short round the back, long at the two points in front
+    dr = np.array([math.sin(p), -math.cos(p), 0]); fr = (1 + math.cos(p))/2; pt = np.clip((fr - .80)/.2, 0, 1)**1.3; long_ = .037 + .026*pt; go = np.array([math.sin(p)*.6 + np.sign(math.sin(p))*.42*pt, -math.cos(p)*.35*(1 - pt), -1.])
+    top = q + [0, 0, .020 - .010*fr] - dr*.003; fold = top + dr*.0055 + [0, 0, .0015]; r_ = [q - [0, 0, .006], top, fold]; at, n_ = on_shirt(q, dr); path = []
+    for i in range(12): g = go - n_*(go @ n_); at, n_ = on_shirt(at + g/np.linalg.norm(g)*long_/12, dr); path.append((at, n_))
+    for f_ in (2, 5, 8, 11): c_, n_ = path[f_]; r_.append(c_ + n_*np.interp(f_, [0, 11], [.0108, .0068 - .0014*pt]))
+    rows.append(r_)
 R_ = np.array(rows); sm(R_, 5); collar = grid('collar', R_.transpose(1, 0, 2)); collar.modifiers.new('s', 'SOLIDIFY').thickness = .0024; G.apply(collar)
 # placket + buttons
 pl = []
@@ -179,6 +227,7 @@ for i in range(9):
 placket = grid('placket', [r[::-1] for r in pl]); btn = []
 for i in (1, 4, 7):
     c = np.array(pl[i][2]); bpy.ops.mesh.primitive_cylinder_add(vertices=10, radius=.0055, depth=.0025, location=c + [0, -.001, 0], rotation=(math.pi/2, 0, 0)); btn.append(bpy.context.active_object)
+for q_ in btn: bpy.ops.object.select_all(action='DESELECT'); q_.select_set(True); bpy.context.view_layer.objects.active = q_; bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
 buttons = join('buttons', btn)
 for o in (collar, placket, buttons): add(o, bt)
 collar = None
@@ -194,7 +243,7 @@ belt = grid('belt', L, True); fr = np.array(L[1])[np.argmin(np.array(L[1])[:, 1]
 for (x, z, sx, sz) in ((0, .015, .044, .005), (0, -.015, .044, .005), (.0195, 0, .005, .034), (-.0195, 0, .005, .034), (0, 0, .004, .03)): bk.append(box((x, fr[1] - .004, WAIST + .002 + z), (sx, .004, sz)))
 buckle = join('buckle', bk); lp = []
 for p in (.55, 2.2, math.pi, 2*math.pi - 2.2, 2*math.pi - .55):
-    q = L[1][int(p/(2*math.pi)*64) % 64]; dr = np.array([math.sin(p), -math.cos(p), 0]); lp.append(box(q + dr*.002, (.011, .004, .044), Vector(dr).to_track_quat('Y', 'Z')))
+    q = L[1][int(p/(2*math.pi)*64) % 64]; dr = np.array([math.sin(p), -math.cos(p), 0]); lp.append(box(q + dr*.002 + [0, 0, .016], (.011, .004, .046), Vector(dr).to_track_quat('Y', 'Z')))
 loops = join('loops', lp); wl = []
 for s in (-1, 1):
     P = []
@@ -292,7 +341,7 @@ def cards(name, spec):
             fs.append([b+2*i, b+2*i+1, b+2*i+3, b+2*i+2]); u0, u1 = col/4 + .004, (col+1)/4 - .004; a, c = i/(k-1), (i+1)/(k-1); uv += [(u0, 1-a), (u1, 1-a), (u1, 1-c), (u0, 1-c)]
     o = bl.mesh(name, vs, fs, uv); return o
 def hairline(t, ph):  # is this scalp direction covered by hair?
-    c = math.cos(t); lo = np.interp(c, [-1, -.35, .05, .45, .75, 1], [-.62, -.45, -.05, .30, .62, .72]); return ph > lo
+    c = math.cos(t); lo = np.interp(c, [-1, -.35, .05, .45, .75, 1], [-.62, -.45, -.05, .27, .33, .31]); return ph > lo
 def flow(style, t, ph):
     dr = sph(t, ph)
     if style == 'short': f = np.array([dr[0]*.5, .75, -.45]) if ph > .3 else np.array([dr[0]*.15, .35, -.9])
@@ -318,13 +367,14 @@ def scalp_cards(style, n, length, width, lift, col, below=None, above=None, k=4,
         out.append((P, np.array(Wd), int(rng.choice(col)))); c += 1
     return out
 if FEM:
-    lower = scalp_cards('back', 260, .055, .011, .004, [0, 1], below=.10); upper = scalp_cards('back', 330, .06, .012, .005, [0, 1], above=.03)
+    lower = scalp_cards('back', 260, .055, .011, .004, [0, 1], below=.10); upper = scalp_cards('back', 460, .06, .012, .005, [0, 1], above=.03)
     root = scalp((0, 1, .30), .012)[0]; tail = []
     for i in range(110):
         a = rng.uniform(0, 2*math.pi); r = .018*math.sqrt(rng.uniform()); o = np.array([math.cos(a)*r, 0, math.sin(a)*r]); L = rng.uniform(.75, 1.05); P = []
         for j in range(8):
-            s = j/7*L; P.append(root + o*(1 + 1.9*math.sin(math.pi*min(1, s*.9))) + np.array([.012*math.sin(s*6 + a), .035 + .052*math.sin(s*2.0) - .05*s*s, .018*math.sin(s*3) - .30*s**1.35]) + [0, r*math.sin(a)*1.5, 0])
-        P = np.array(P); sd = np.array([math.sin(a + 1.57), math.cos(a + 1.57), .1]); tail.append((P, np.array([sd*.013*(1 - .45*j/7) for j in range(8)]), int(rng.integers(0, 3))))
+            s = j/7*L; P.append(root + o*(.42 + 1.35*math.sin(math.pi*min(1, s*.9))) + np.array([.012*math.sin(s*6 + a)*min(1, s*4), -.004 + .062*math.sin(min(s*4.2, math.pi/2)) + .02*math.sin(s*2.0) - .05*s*s, .018*math.sin(s*3) - .30*s**1.35]) + [0, r*math.sin(a)*1.5*min(1, s*3), 0])
+        P = np.array(P); sd = np.array([math.sin(a + 1.57), math.cos(a + 1.57), .1]); tail.append((P, np.array([sd*.013*(.36 if j == 0 else .55 if j == 1 else .8 if j == 2 else 1 - .5*j/7) for j in range(8)]), int(rng.integers(0, 3))))
+    bpy.ops.mesh.primitive_torus_add(major_radius=.0125, minor_radius=.0052, major_segments=18, minor_segments=8, location=root + [0, .012, .003], rotation=(math.radians(82), 0, 0)); bpy.ops.object.transform_apply(location=True, rotation=True, scale=True); tie = bpy.context.active_object; tie.name = 'tie'; add(tie, headb)
     puff = []
     pc = scalp((0, .9, .62), .058)[0]
     for i in range(420):
@@ -338,12 +388,13 @@ if FEM:
         sd = np.cross(dr, [0, 0, 1.]); sd /= np.linalg.norm(sd); bob.append((np.array(P), np.array([sd*.013*(1 if j < 5 else .7) for j in range(7)]), int(rng.integers(0, 3))))
     H = {'hairLow': lower, 'hairTop': upper, 'hairTail': tail, 'hairPuff': puff, 'hairBob': bob}
 else:
-    H = {'hairLow': scalp_cards('short', 300, .026, .0095, .004, [0, 1], below=.10), 'hairTop': scalp_cards('short', 430, .036, .011, .008, [0, 1], above=.02),
-         'curlLow': scalp_cards('curl', 330, .030, .014, .006, [3], below=.10, k=2, curl=.003), 'curlTop': scalp_cards('curl', 480, .036, .016, .012, [3], above=.02, k=2, curl=.004)}
+    H = {'hairLow': scalp_cards('short', 300, .026, .0095, .004, [0, 1], below=.10), 'hairTop': scalp_cards('short', 600, .036, .011, .008, [0, 1], above=.02),
+         'curlLow': scalp_cards('curl', 330, .030, .014, .006, [3], below=.10, k=2, curl=.003), 'curlTop': scalp_cards('curl', 620, .036, .016, .012, [3], above=.02, k=2, curl=.004)}
 for n, s in H.items():
     o = cards(n, s); src = bl.verts(o).copy(); hi_ = bones.index('head'); wt = np.zeros((len(src), len(bones)), np.float32); wt[:, hi_] = 1; _, md = headb(np.where((np.linalg.norm(src - HC, axis=1) > .19)[:, None], root if FEM and n == 'hairTail' else src, src)); add(o, weights=(wt, md))
     # shade hair like a volume, not like flat cards
     nr = src - HC; nr /= np.linalg.norm(nr, axis=1)[:, None]
+    if n == 'hairTail': q_ = src.reshape(len(s), 8, 2, 3); c_ = q_.mean((0, 2)); nr = (q_ - c_[None, :, None, :]).reshape(-1, 3) + [0, .012, .006]; nr /= np.linalg.norm(nr, axis=1)[:, None]
     if n == 'hairPuff': nr = (src - pc)/np.linalg.norm(src - pc, axis=1)[:, None]
     o.data.normals_split_custom_set_from_vertices([tuple(x) for x in nr])
 
@@ -352,10 +403,12 @@ def bodypart(name, keep, sub=0):
     F = [f for f in mh.FACES if f[0] == 'body' and keep(V[f[1]].mean(0), f[1])]; i_ = sorted({i for f in F for i in f[1]}); m = {a: b for b, a in enumerate(i_)}
     o = bl.mesh(name, V[i_], [[m[i] for i in f[1]] for f in F], [mh.VT[t] for f in F for t in f[2]]); add(o, weights=(WM[i_], {k: d[i_] for k, d in MD.items()})); return o
 hl, hr = bones.index('hand_l'), bones.index('hand_r'); lh = [i for i, b in enumerate(bones) if b.endswith('_l') and b.split('_')[0] in ('hand', 'thumb', 'index', 'middle', 'ring', 'pinky')]
-gl = WM[:, lh].sum(1) > .55; armcut = up + (el - up)*(.42 if not FEM else .32)
+gl = WM[:, lh].sum(1) > .55; cuffd = (wr - el)/np.linalg.norm(wr - el); armcut = up + (el - up)*(.42 if not FEM else .32)
 bodypart('head', lambda c, f: c[2] > nk[2] - .075 and abs(c[0]) < .13)
-bodypart('arms', lambda c, f: c[2] > th[2] - .12 and abs(c[0]) > up[0] and (np.array([abs(c[0]), c[1], c[2]]) - armcut) @ d > 0 and not all(gl[i] for i in f))
-g_ = bodypart('glove', lambda c, f: any(gl[i] for i in f)); v = bl.verts(g_).copy(); G.set_verts(g_, v + G.normals(g_)*.0016)
+trunk = [i for i, b in enumerate(bones) if b.split('_')[0] in ('pelvis', 'thigh', 'spine')]
+bodypart('arms', lambda c, f: WM[f][:, trunk].sum(1).mean() < .5 and c[2] > th[2] - .12 and abs(c[0]) > up[0] and (np.array([abs(c[0]), c[1], c[2]]) - armcut) @ d > 0 and not (gl.take(f).all() and (c - wr) @ cuffd > .016))
+F = [f for f in mh.FACES if f[0] == 'body' and V[f[1]].mean(0)[0] > 0 and (V[f[1]].mean(0) - wr) @ cuffd > -.05 and WM[f[1]][:, lh].sum(1).max() > .02]; i_ = sorted({i for f in F for i in f[1]}); m = {a: b for b, a in enumerate(i_)}
+g_ = bl.mesh('glove', V[i_], [[m[i] for i in f[1]] for f in F], [mh.VT[t] for f in F for t in f[2]]); G.cut(g_, [(tuple(wr - cuffd*.006), tuple(-cuffd))]); src = bl.verts(g_).copy(); e_ = np.clip(1 - ((src - wr) @ cuffd + .006)/.012, 0, 1); G.set_verts(g_, src + G.normals(g_)*(.0016 + .0012*e_)[:, None]); add(g_, bb, src)
 bodypart('legs', lambda c, f: c[2] < th[2] - (.10 if not FEM else .02) and c[2] > an[2] - .0)
 ev, eu, ef = [], [], []
 for nme in ('helper-l-eye', 'helper-r-eye'):
@@ -372,4 +425,5 @@ cl = {'polo': (.03, .13, .085), 'collar': (.03, .13, .085), 'placket': (.03, .13
 for n, (o, _) in PARTS.items():
     o.data.materials.clear(); o.data.materials.append(bl.mat(n, cl.get(n, (.035, .02, .012) if 'hair' in n or 'curl' in n else (.55, .33, .22)), .8 if n != 'buckle' else .3, float(n == 'buckle')))
 bpy.ops.wm.save_as_mainfile(filepath=OUT + f'/{SEX}.blend')
-import export; export.run(SEX, OUT, PARTS, HI, V, MD, bones, B, J, W, WAIST)
+SEW = {'sleeve': [float(x) for x in sl], 'arm': [float(x) for x in d], 'ankle': float(an[2])}
+import export; export.run(SEX, OUT, PARTS, HI, V, MD, bones, B, J, W, WAIST, SEW)

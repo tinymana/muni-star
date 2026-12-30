@@ -37,9 +37,9 @@ fr = ss(-.02, -.09, y)*ss(chin - .03, chin, z)
 cheek = np.exp(-(((ax - .042)/.022)**2 + ((z - (nose[2] + .004))/.022)**2))*fr; nt = np.exp(-((ax/.018)**2 + ((z - nose[2])/.016)**2))*ss(nose[1] + .05, nose[1] + .01, y)
 red = .55*cheek + .5*nt + .5*ear + .12*(noise(N, 20, 5) > .3)*fr; red = gf(red, 2) + .06*noise(N, 6, 6)
 val -= .05*np.exp(-(((ax - .034)/.02)**2 + ((z - (e[2] - .017))/.007)**2))*fr  # under-eye
-bx = (ax - .012)/(.052 - .012); bz = e[2] + (.0215 if FEM else .0195) + .0065*np.sin(np.clip(bx, 0, 1)*2.2) - .004*np.clip(bx, 0, 1)**3; hw = (.0036 if FEM else .0056)*(1.05 - .55*np.clip(bx, 0, 1)**2)
+bx = (ax - .012)/(.052 - .012); bz = e[2] + (.0215 if FEM else .0195) + .0065*np.sin(np.clip(bx, 0, 1)*2.2) - .004*np.clip(bx, 0, 1)**3; hw = (.0036 if FEM else .0056)*(1.0 - .62*np.clip(bx, 0, 1)**1.6)*(.72 + .28*np.clip(bx*5, 0, 1))
 wob = x*0 + noise(N, 2, 8)*.0006; st = np.sin((ax*np.cos(.55) - (z - bz)*np.sin(.55)*np.sign(1))*5200 + noise(N, 3, 9)*1.6)*.5 + .5
-brow = np.exp(-np.abs((z - bz + wob)/hw)**3)*ss(-.04, .10, bx)*ss(1.06, .86, bx)*fr*(.55 + .45*st)
+brow = np.exp(-np.abs((z - bz + wob)/hw)**3)*ss(-.04, .10, bx)*ss(1.06, .86, bx)*fr*(.34 + .56*st)*(.86 + .14*np.clip(noise(N, 1.4, 21), -1, 1))
 lash = np.clip(lid*1.0, 0, 1); d_e = np.sqrt(((ax - e[0])/.0175)**2 + ((z - e[2] - .0005)/.0085)**2); line = np.exp(-((d_e - .92)/.16)**2)*fr*(z > e[2] - .001)
 brow = np.clip(brow + .75*line, 0, 1)
 zl = np.interp(ax, [0, .022, .03, .045, .058, .068, .075], [nose[2] - .012, nose[2] - .013, lc[2] + .004, lc[2] + .002, nose[2] - .004, e[2] - .01, e[2] + .02]); beard = ss(.004, -.006, z - zl)*ss(chin - .045, chin - .012, z + .35*np.clip(y + .06, 0, .05))*ss(.03, .0, y)*(1 - gf(lips, 1.5))*(1 - np.exp(-((ax/.012)**2 + ((z - (lc[2] - .017))/.004)**2))*.25)
@@ -47,7 +47,7 @@ ep = p[(ear > .5) & m & (ax > .05)]; ey, ez0, ez1 = np.quantile(ep[:, 1], .03), 
 beard *= ss(ey - .001, ey - .009, y + np.where(z < ez0 + .004, -.022, 0)*ss(ez0 + .010, ez0 - .012, z))*(1 - ss(.02, .3, gf(ear, 3)))  # stops in front of the ear; the shader draws the hairs
 beard = np.clip(gf(beard, 7)*(1 - gf(lips, 1.2)), 0, 1)
 hl = np.interp(-(y - e[1]), [-.2, -.12, -.075, -.06, 0], [e[2] - .055, e[2] - .045, e[2] - .012, e[2] + .035, e[2] + .062]); front = np.where(y < e[1] + .055, e[2] + .060 + .01*np.cos(ax*40), hl); scalp = ss(-.004, .010, z - front + noise(N, 2.5, 12)*.002)*(1 - ear)
-im0 = np.stack([val, np.clip(red, 0, 1), brow], -1); im1 = np.stack([beard, scalp, np.clip(lips, 0, 1)], -1)
+im0 = np.stack([val, np.clip(red, 0, 1), brow], -1); im1 = np.stack([beard, scalp, np.clip(lips, 0, 1)*(1 if FEM else .55)], -1)
 sv = lambda a, f: Image.fromarray((np.clip(a, 0, 1)*255).astype(np.uint8)).save(f, quality=90, method=6)
 sv(im0, f'{OUT}/{SEX}_head0.webp'); sv(im1, f'{OUT}/{SEX}_head1.webp')
 N = 512; p, m = raster(N, 0, 0, 1, 1); nails = mask('fingernails', N, 0, 0, 1, 1); val = .93 + .02*noise(N, .8, 1) + .03*noise(N, 8, 2) + .05*nails; elb = np.zeros((N, N)); sv(np.stack([val, np.clip(.10 + .07*noise(N, 6, 3) + .25*nails, 0, 1), elb], -1), f'{OUT}/{SEX}_body0.webp')

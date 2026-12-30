@@ -3,10 +3,7 @@ import { h, Menus } from './ui.js';
 import { COURSES, courseInfo } from './course.js';
 import { crestUrl } from './merch.js';
 import { toPar } from './util.js';
-import { sum, shown, USE } from './history.js';
-
-const PARS = { mulligan: '435443454', coyote: '443543544', harbor: '445344354', quarry: '434543454', lagoon: '434534454', moon: '435434544' };
-const parsOf = (id) => [...PARS[id]].map(Number);
+import { sum, shown, USE, parsOf } from './history.js';
 
 const day = (t) => {
   const d = Math.floor((new Date().setHours(0, 0, 0, 0) - new Date(t).setHours(0, 0, 0, 0)) / 864e5);
@@ -21,12 +18,26 @@ Object.assign(Menus.prototype, {
     const G = this.g, C = G.career, L = C.log, H = C.handicap, a = C.habits, real = L.filter((q) => !q.x).length, use = USE(Math.min(real, 20));
     const holes = COURSES.filter((c) => C.isOpen(c) && C.g.holes && C.g.holes[c.id] && C.g.holes[c.id].some(Boolean));
     this.page('Handicap card',
-      h('div', { class: 'hcp' }, h('b', {}, shown(H)), h('div', {}, h('strong', {}, C.g.name), h('span', {}, H === null ? (real ? `${3 - real} more ${real === 2 ? 'round' : 'rounds'} and you have a handicap.` : 'Finish three rounds and you have a handicap.') : `Over nine holes, from your best ${use[0] === 1 ? 'round' : `${use[0]} rounds`} of the last ${Math.min(real, 20)}. Harder courses count for more.`))),
+      h('div', { class: 'hcp' }, h('b', {}, shown(H)), h('div', {}, h('strong', {}, C.g.name), h('span', {}, H === null ? 'Finish nine holes and you have a handicap.' : real < 3 ? `A first guess from ${real === 1 ? 'one round' : 'two rounds'}. It settles after three.` : `Over nine holes, from your best ${use[0] === 1 ? 'round' : `${use[0]} rounds`} of the last ${Math.min(real, 20)}. Harder courses count for more.`, C.lowest !== null && h('em', {}, C.lowest === H ? 'The lowest it has been.' : `Lowest ${shown(C.lowest)}.`)))),
+      this.climbLine(C.climb),
       a && h('div', { class: 'trio' }, stat(a.f === null ? '--' : `${Math.round(a.f * 100)}%`, 'Fairways'), stat(`${a.g.toFixed(1)}`, 'Greens of 9'), stat(a.u.toFixed(1), 'Putts')),
       h('h2', { style: 'margin-top:20px' }, L.length > 1 ? `Last ${Math.min(L.length, 10)} rounds` : 'Your rounds'),
       L.length ? h('div', {}, L.slice(0, 10).map((q) => this.oldCard(q))) : h('p', {}, 'Every nine you finish goes up here.'),
       holes.length > 0 && h('h2', { style: 'margin-top:26px' }, 'Hole by hole'),
       holes.map((c, i) => this.holeCard(c, holes.length === 1 || c.id === G.course.id)));
+  },
+  // your handicap over time. A line going down is a golfer getting better
+  climbLine(all) {
+    const v = all.slice(-20);
+    if (v.length < 3) return null;
+    const W = 320, H = 96, lo = Math.min(...v), hi = Math.max(...v), r = Math.max(hi - lo, 2), m = (hi + lo) / 2, x = (i) => 6 + (i / (v.length - 1)) * (W - 12), y = (q) => H / 2 - ((q - m) / r) * (H - 34), e = h('div', { class: 'climb' }), n = v.length - 1;
+    e.innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Handicap over your last ${v.length} rounds, from ${shown(v[0])} to ${shown(v[n])}"><polyline points="${v.map((q, i) => `${x(i).toFixed(1)},${y(q).toFixed(1)}`).join(' ')}"/><circle cx="${x(n)}" cy="${y(v[n])}" r="5"/></svg><div><span>${shown(v[0])}</span><span>Last ${v.length} rounds</span><span>${shown(v[n])}</span></div>`;
+    return e;
+  },
+  // big number on the clubhouse and golfer pages
+  badge() {
+    const C = this.g.career, H = C.handicap, t = C.climb, was = t.length > 1 ? t[t.length - 2] : null, d = was === null || H === null ? 0 : Math.round((H - was) * 10) / 10;
+    return h('button', { class: 'badge', onclick: () => this.handicap() }, h('b', {}, shown(H)), h('span', {}, 'Handicap', h('small', {}, H === null ? 'Finish nine to get one' : d ? `${Math.abs(d).toFixed(1)} ${d < 0 ? 'better' : 'worse'} last round` : C.lowest === H ? 'Your lowest yet' : 'See the card')));
   },
   oldCard(q) {
     const c = courseInfo(q.c), box = h('div', {});
