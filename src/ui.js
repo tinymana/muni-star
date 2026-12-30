@@ -1,5 +1,5 @@
 // Everything drawn in HTML: the watch, the swing pad, the stick and the menus.
-import { clamp, toYards, toPar } from './util.js';
+import { prefs, clamp, toYards, toPar } from './util.js';
 import { COURSES, S, courseInfo } from './course.js';
 import { localsOf, stakeFor, CROWN, short } from './crew.js';
 import { MERCH, KINDS, merchPrice, perk } from './merch.js';
@@ -301,6 +301,12 @@ export class Menus {
     return h('div', { class: 'skill' }, h('b', {}, s.name), s.text);
   }
 
+  // four settings on one button. Auto suits nearly everybody
+  gfxButton() {
+    const G = this.g, L = ['auto', 'low', 'medium', 'high'], say = () => `Graphics: ${prefs.get('muni.gfx') || 'auto'}`;
+    return h('button', { class: 'btn quiet', onclick: (e) => { G.graphics(L[(L.indexOf(prefs.get('muni.gfx') || 'auto') + 1) % 4]); G.sfx.tick(); e.currentTarget.textContent = say(); } }, say());
+  }
+
   title() {
     const G = this.g;
     this.put(h('div', { id: 'title' }, h('img', { src: 'assets/art/logo.png', alt: 'MUNI STAR' }), h('button', { class: 'btn go', style: 'min-width:230px', onclick: () => { G.sfx.unlock(); G.sfx.tick(); G.enter(); } }, G.career.g ? 'Back to the course' : 'Tee off')));
@@ -385,7 +391,8 @@ export class Menus {
       h('div', { class: 'stack' }, G.career.d.round ? h('button', { class: 'btn go', onclick: () => G.resume() }, `Back to hole ${G.career.d.round.r.i + 1}`) : null, h('button', { class: G.career.d.round ? 'btn' : 'btn go', onclick: () => this.play() }, G.career.d.round ? 'Start a new round' : 'Play nine'),
         h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, known ? 'Range' : 'Range: start here'), h('button', { class: 'btn', onclick: () => G.toGreen() }, 'Practice green'), h('button', { class: 'btn', onclick: () => this.records() }, 'Records'), h('button', { class: 'btn', onclick: () => this.golfer() }, G.career.lv.pts ? `Golfer: ${G.career.lv.pts} ${G.career.lv.pts === 1 ? 'point' : 'points'}` : 'Your golfer'), all && h('button', { class: 'btn', onclick: () => this.season() }, 'Season'), all && h('button', { class: 'btn', onclick: () => this.clan() }, G.career.d.crew ? G.career.d.crew.name : 'Your crew'), h('button', { class: 'btn', onclick: () => this.friends() }, 'Friends'), (all || G.net.me) && h('button', { class: 'btn', onclick: () => this.cups() }, 'Tournaments'), h('button', { class: 'btn', onclick: () => this.shop() }, 'Pro shop'), all && h('button', { class: 'btn', onclick: () => G.garage() }, 'Cart shop')), all ? null : h('p', { class: 'later' }, `Finish nine and the rest of the clubhouse opens: seasons, crews${G.net.me ? '' : ', tournaments'} and the cart shop.`),
         h('button', { class: all && !G.net.me && G.career.d.world ? 'btn keep' : 'btn quiet', onclick: () => (G.net.me ? this.me() : this.login(() => this.home())) }, G.net.me ? `Logged in as ${G.net.me.name}` : 'Log in to save your golfer'),
-        h('button', { class: 'btn quiet', onclick: (e) => { const m = (G.career.d.muted = !G.career.d.muted); G.sfx.setMuted(m); G.career.save(); e.currentTarget.textContent = m ? 'Sound is off' : 'Sound is on'; } }, G.career.d.muted ? 'Sound is off' : 'Sound is on'))));
+        h('button', { class: 'btn quiet', onclick: (e) => { const m = (G.career.d.muted = !G.career.d.muted); G.sfx.setMuted(m); G.career.save(); e.currentTarget.textContent = m ? 'Sound is off' : 'Sound is on'; } }, G.career.d.muted ? 'Sound is off' : 'Sound is on'),
+        this.gfxButton())));
     G.pull().then(() => { if (el.isConnected) { G.fetchNews(el); this.payday(el); } });
   }
 

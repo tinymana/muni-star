@@ -194,6 +194,11 @@ export function setBall(mesh, aim, tip = 0.62) {
   X.crossVectors(Y, Z);
   mesh.quaternion.setFromRotationMatrix(M.makeBasis(X, Y, Z));
 }
+// the same ball looked at from straight above, with the line you are aiming down pointing up the picture
+export function fromAbove(mesh, aim) {
+  const fx = Math.sin(aim), fz = -Math.cos(aim);
+  return new THREE.Quaternion().setFromRotationMatrix(M.set(-fz, 0, fx, 0, fx, 0, fz, 0, 0, 1, 0, 0, 0, 0, 0, 1)).multiply(mesh.quaternion);
+}
 // somewhere it was never put
 export const tumble = (mesh) => mesh.quaternion.random();
 // turn it by as much as it moved. In the air it goes by its spin, slowed to where you can see it
@@ -250,9 +255,9 @@ export class SpinBall {
     m.emissive.set(0);
     m.needsUpdate = true;
   }
-  // the mark towards you, turning over backwards the way a struck ball does
-  start() {
-    this.ball.quaternion.setFromEuler(new THREE.Euler(0.1, -0.1, 0.06)); // the way it sat on the swing pad
+  // it leaves the way it sat on the swing pad, turning over backwards the way a struck ball does
+  start(q) {
+    if (q) this.ball.quaternion.copy(q);
     this.w.set(1.6, 0, 0);
   }
   // b: back is 1, top is -1. s: right is 1

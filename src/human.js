@@ -561,6 +561,7 @@ export class Human {
   constructor(data, look) {
     this.data = data;
     this.root = new THREE.Group(); // origin on the ground between the feet, facing the ball line
+    this.root.userData.weight = [0.33, 0.5];
     this.inner = new THREE.Group();
     this.root.add(this.inner);
     this.B = {};
@@ -1386,6 +1387,15 @@ export class Human {
       px: 0, py: 0.985 + b, pz: 0, pyaw: 0, pbend: 0, cyaw: 0, cbend: lerp(3, -6, k), cside: 0,
       footL: { x: 0.12, z: 0.02, yaw: 14 }, footR: { x: -0.12, z: -0.02, yaw: -14 },
       hands: { l: [0.3, lerp(0.84, 1.75 + b, k), lerp(0.07, 0.12, k)], r: [-0.3, lerp(0.84, 1.75 + b, k), lerp(0.07, 0.12, k)] }, look: V(0, 1.6, 8), curl: lerp(0.3, 0.95, k),
+    });
+  }
+
+  // holding a pinch of grass out and letting it go. k: how far out the arm is, open: the hand
+  toss(k, open) {
+    this.relaxed({
+      px: 0, py: 0.992, pz: 0, pyaw: 3 * k, pbend: 1.5, cyaw: 5 * k, cbend: 3, cside: -2 * k,
+      footL: { x: 0.115, z: 0.03, yaw: 16 }, footR: { x: -0.115, z: -0.02, yaw: -17 },
+      hands: (s) => (s === 'l' ? V(0.27 - 0.05 * k, lerp(0.86, 1.36, k), lerp(0.08, 0.50, k)) : this.hang('r', 3, 15, 8.5)), look: V(0.7 * k, 1.32, 3), curl: lerp(lerp(0.3, 0.9, k), 0.05, open * k),
     });
   }
 

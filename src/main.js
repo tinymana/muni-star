@@ -1,7 +1,7 @@
 // MUNI STAR: the round. Address, swing, find it, drive, putt, get paid.
 import * as THREE from 'three';
 import { loadCourse, S, courseInfo } from './course.js';
-import { World, isIOS } from './world.js';
+import { World, GFX } from './world.js';
 import { loadBody, Human, gait, sunShade } from './human.js';
 import { BallSim, setPlace, simulate, makeLaunch, CLUBS, BALL_R } from './physics.js';
 import { Cart } from './cart.js';
@@ -25,7 +25,8 @@ import { Radio } from './radio.js';
 import { Brag } from './brag.js';
 import { Studio } from './studio.js';
 import { clubGeo, dressed } from './merch.js';
-import { paintBall, setBall, turnBall, markOf } from './ball.js';
+import { paintBall, setBall, turnBall, fromAbove, markOf } from './ball.js';
+import { Toss } from './toss.js';
 import { Net } from './net.js';
 import { Live } from './live.js';
 import './online.js';
@@ -39,7 +40,7 @@ import { Nerve } from './nerve.js';
 import { slopeAt, lieWords, shapesFor, SHAPES } from './shots.js';
 import { Tracer } from './level.js';
 import './season.js';
-import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName, LITE, LoadError, reloadLite, started, wait } from './util.js';
+import { prefs, clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName, LITE, LoadError, reloadLite, started, wait } from './util.js';
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MPH = 0.44704, PUTT_MAX = 18.3;
@@ -84,7 +85,7 @@ class Game {
     this.held = null;
     this.hints = [];
     this.state = 'title';
-    this.scale = Math.min(devicePixelRatio || 1, LITE ? 1.25 : isIOS ? 1.7 : 1.75);
+    this.scale = Math.min(devicePixelRatio || 1, (GFX[prefs.get('muni.gfx')] || GFX.auto).dots);
     this.ms = 16;
     this.bind();
     await this.level(this.career.d.course);
@@ -124,12 +125,15 @@ class Game {
     this.career.d.course = id;
     this.career.save();
     const w = (this.world = new World(this.r)), c = (this.course = await loadCourse(id));
+    w.gfx = GFX[prefs.get('muni.gfx')] || GFX.auto;
     this.loading(0.3);
     this.today(id);
     this.moon = (c.data.phys && c.data.phys.g < 1 && c.data.phys.g) || 0;
     this.bodies = loadBody(look.sex || 'male', look);
     await Promise.all([w.load(c, (p) => this.loading(0.3 + p * 0.6)), this.bodies]);
     this.cart = new Cart(w, c);
+    if (this.toss) this.toss.dispose();
+    this.toss = new Toss(this);
     this.watch = new Watch(c);
     this.clubMesh = new THREE.Group();
     this.clubParts = {};
@@ -216,7 +220,18 @@ class Game {
     paintBall(w.ballMat, g ? C.wear.ball || (g.goldBall ? 'gold' : null) : null, this.sky.n, { mark: markOf(g), big: true });
     w.spinBall.wear(w.ballMat);
     // the ball on the swing pad is yours too
+    this.padKey = null;
     if (g && !LITE) this.studio.ball(C.wear.ball || (g.goldBall ? 'gold' : null), markOf(g)).then((u) => $('#pad').style.setProperty('--ball', `url(${u})`)).catch(() => {});
+  }
+  // and it is the very ball at your feet, seen from right above: if it rolled to a stop on its clean side, a clean side is what you see
+  padBall() {
+    if (LITE || !this.career.g || (this.padT || 0) > this.t) return;
+    this.padT = this.t + 0.22;
+    const q = (this.padQ = fromAbove(this.world.ball, this.aim)), k = [q.x, q.y, q.z, q.w].map((v) => Math.round(v * Math.sign(q.w || 1) * 22)).join();
+    // while you are still turning, wait
+    if (k === this.padKey || (k !== this.padWas && this.padKey)) return void (this.padWas = k);
+    this.padKey = this.padWas = k;
+    this.studio.lying(q).then((u) => k === this.padKey && $('#pad').style.setProperty('--ball', `url(${u})`)).catch(() => {});
   }
   // what the day is doing at a course. Night is always up to you; rain is up to the day until you say otherwise
   today(id) {
@@ -616,6 +631,16 @@ class Game {
     this.pad.fire = (top) => { if (this.state === 'back') this.down(top); };
   }
 
+  // the graphics setting, straight away. Auto starts where it always has and eases off when a phone struggles
+  graphics(k) {
+    if (k) prefs.set('muni.gfx', k); // belongs to the phone, not to the golfer
+    const o = GFX[prefs.get('muni.gfx')] || GFX.auto;
+    this.scale = Math.min(devicePixelRatio || 1, o.dots);
+    this.world.quality = 1;
+    this.slow = 0;
+    this.world.setGfx(o);
+    this.resize();
+  }
   resize() {
     const w = innerWidth, q = innerHeight;
     this.r.setPixelRatio(this.scale);
@@ -1436,7 +1461,7 @@ class Game {
   }
   // normal, punch or flop. It is all in your head until you tap it, and lit when you have something other than normal in mind
   shapeBar() {
-    const e = $('#mind'), L = this.club ? shapesFor(this.club) : [], on = this.state === 'aim' && L.length > 1;
+    const e = $('#mind'), L = this.club ? shapesFor(this.club) : [], on = this.state === 'aim' && (L.length > 1 || this.windy());
     if (!L.includes(this.shape)) this.shape = 'normal';
     e.hidden = !on;
     e.classList.toggle('set', this.shape !== 'normal');
@@ -1450,11 +1475,21 @@ class Game {
     e.hidden = !open;
     $('#mind').setAttribute('aria-expanded', String(open));
     if (!open) return;
-    const q = stay ? null : lieWords(slopeAt(this.course, this.ball.x, this.ball.z, this.aim), this.man.side)[0];
-    e.replaceChildren(...shapesFor(this.club).map((k) => h('button', { 'aria-pressed': String(k === this.shape), onclick: () => this.pickShape(k) }, SHAPES[k].n)), q ? h('p', {}, `${q.t}. ${q.why}`) : '');
+    const L = shapesFor(this.club), q = stay ? null : lieWords(slopeAt(this.course, this.ball.x, this.ball.z, this.aim), this.man.side)[0];
+    e.replaceChildren(...(L.length > 1 ? L : []).map((k) => h('button', { 'aria-pressed': String(k === this.shape), onclick: () => this.pickShape(k) }, SHAPES[k].n)), !stay && this.windy() ? h('button', { class: 'toss', onclick: () => this.throwGrass() }, 'Throw some grass') : '', q ? h('p', {}, `${q.t}. ${q.why}`) : '');
     if (stay) return;
     this.sfx.tick();
     this.thinkT = setTimeout(() => this.think(false), 6000);
+  }
+  // is there a sky over this shot to ask about
+  windy() {
+    return !!this.round && !!this.club && this.club.head !== 'putter' && this.mode !== 'range' && this.mode !== 'green';
+  }
+  throwGrass() {
+    if (this.state !== 'aim' || !this.windy()) return;
+    this.think(false);
+    this.upT = 0;
+    this.toss.start();
   }
   pickShape(k) {
     if (this.state !== 'aim' || !shapesFor(this.club).includes(k)) return;
@@ -1549,7 +1584,7 @@ class Game {
     $('span', e).replaceChildren(...Array.from({ length: n }, (_, i) => h('i', { class: i < f.spins ? 'used' : '' })));
     if (!b && !s) {
       $('b', e).textContent = '';
-      return this.world.spinBall.start();
+      return this.world.spinBall.start(this.padQ);
     }
     this.world.spinBall.flick(b, s);
     e.dataset.d = b > 0 ? 'back' : b < 0 ? 'top' : s > 0 ? 'right' : 'left';
@@ -2136,9 +2171,9 @@ class Game {
   frame(dt) {
     const m = this.man, sw = this.sw, st = this.state, golf = this.pose === 'golf';
     this.t = (this.t || 0) + dt;
-    const looking = this.upT > 0 && !$('#hud').hidden && ['aim', 'walk', 'drive'].includes(st), stood = golf && st === 'aim' && looking;
+    const looking = this.upT > 0 && !$('#hud').hidden && ['aim', 'walk', 'drive'].includes(st), tossing = golf && st === 'aim' && this.toss.on && this.toss.t < 2.1, stood = golf && st === 'aim' && (looking || tossing);
     // ease between poses rather than snapping
-    const pk = this.pose + (stood ? 'w' : '') + (st === 'back' ? '' : '');
+    const pk = this.pose + (tossing ? 't' : stood ? 'w' : '') + (st === 'back' ? '' : '');
     if (pk !== this.posed) {
       if (this.posed && this.state !== 'create' && !this.snap) m.fade(golf && st === 'back' ? 0.12 : 0.32);
       this.posed = pk;
@@ -2147,11 +2182,13 @@ class Game {
     if (golf) {
       if (stood) {
         this.placeAddress();
-        m.idle(this.t);
+        if (tossing) m.toss(this.toss.arm, this.toss.open);
+        else m.idle(this.t);
         if (this.lineDirty) this.readLine();
       } else if (st === 'aim') {
         sw.pull = damp(sw.pull, 0, 12, dt);
         if (this.lie === S.TEE || this.lie === S.GREEN || this.mode) setBall(this.world.ball, this.aim);
+        this.padBall();
         this.placeAddress();
         m.swing('back', sw.pull + (0.5 + 0.5 * Math.sin(this.t * 1.5)) * 0.008);
         if (this.lineDirty) this.readLine();
@@ -2218,6 +2255,7 @@ class Game {
     if (this.crew) this.crew.tick(dt);
     if (this.ahead) this.ahead.tick(dt);
     if (this.penny) this.penny.tick(dt);
+    if (this.toss.on || this.toss.mesh.parent) this.toss.step(dt, m.B.hand_l.getWorldPosition(this.handAt || (this.handAt = V())));
     this.phoneStep(dt);
     this.prompts();
     if (this.board && this.t > this.board.at && this.t > (this.sayEnd || 0) + 0.35 && ['walk', 'aim', 'drive'].includes(st) && !this.hints.some((q) => q.k === 'bag')) {

@@ -12,6 +12,7 @@ export class Cart {
     this.w = world;
     this.c = course;
     this.g = new THREE.Group();
+    this.g.userData.weight = [0.95, 0.62]; // how wide and how dark the shade under it is
     this.body = new THREE.Group();
     this.shell = world.prop('cart');
     this.body.add(this.shell);

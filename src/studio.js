@@ -124,6 +124,19 @@ export class Studio {
       return { o: b, at: [0, 0, 0], from: [0, 0, 1], fov: (360 / Math.PI) * Math.atan(BALL_R * (close ? Math.sin(PATCH / 2) : 1.04)), done: () => m.dispose() };
     });
   }
+  // the ball at your feet, turned the way it is really lying
+  lying(q) {
+    const k = `lying${(this.nth = (this.nth || 0) + 1)}`, w = this.G.world, p = this.take(k, 148, 148, async () => {
+      const m = w.ballMat.clone(), b = new THREE.Mesh(w.ball.geometry, m);
+      m.envMap = w.env;
+      m.emissiveMap = null;
+      m.emissive.set(0);
+      b.quaternion.copy(q);
+      return { o: b, at: [0, 0, 0], from: [0, 0, 1], fov: (360 / Math.PI) * Math.atan(BALL_R * 1.04), done: () => m.dispose() };
+    });
+    cache.delete(k); // never the same twice
+    return p;
+  }
   trio(m, w) {
     const g = new THREE.Group(), R = BALL_R;
     for (const [x, y, z, r] of [[-R * 1.02, R, 0, 0.4], [R * 1.02, R, 0, -0.7], [0, R + R * 1.62, -R * 0.45, 0.15]]) {

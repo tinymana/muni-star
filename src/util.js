@@ -99,6 +99,11 @@ const store = {
   get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } },
   set(k, v) { try { sessionStorage.setItem(k, v); return true; } catch (e) { return false; } },
 };
+// choices that belong to this phone or computer, not to the golfer
+export const prefs = {
+  get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* kept until the page closes */ } },
+};
 export const LITE = store.get('muni.lite') === '1'; // smaller pictures, after a start that failed
 // Reload once or twice in the lighter mode. False when that has been tried already.
 export function reloadLite() {
