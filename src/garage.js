@@ -7,15 +7,17 @@ export const STOCK = { body: '#f3f1ea', body2: '#ee6c1f', roof: '#f3f1ea', seat:
 // one price opens a whole color section for good; everything else is bought one piece at a time
 export const PACKS = { body: ['Paint booth', 150], roof: ['Roof colors', 90], seat: ['Upholstery', 120], bag: ['Bag colors', 60], plate: ['Custom plate', 50] };
 export const SHOP = {
-  pat: ['Paint job', [['solid', 'Solid', 0], ['stripes', 'Racing stripes', 300], ['two', 'Two-tone', 350], ['check', 'Checkers', 450], ['camo', 'Camo', 600], ['flames', 'Flames', 900]]],
-  fin: ['Finish', [['gloss', 'Gloss', 0], ['matte', 'Matte', 250], ['metal', 'Metallic', 700], ['chrome', 'Chrome', 2500], ['gold', 'Solid gold', 6000]]],
+  pat: ['Paint job', [['solid', 'Solid', 0], ['stripes', 'Racing stripes', 300], ['two', 'Two-tone', 350], ['check', 'Checkers', 450], ['camo', 'Camo', 600], ['flames', 'Flames', 900], ['zebra', 'Zebra', 0, 8]]],
+  fin: ['Finish', [['gloss', 'Gloss', 0], ['matte', 'Matte', 250], ['metal', 'Metallic', 700], ['chrome', 'Chrome', 2500], ['gold', 'Solid gold', 6000], ['candy', 'Candy', 0, 3]]],
   rim: ['Rims', [['steel', 'Steel', 0], ['black', 'Blackout', 200], ['white', 'Whitewalls', 250], ['match', 'Second color', 300], ['gold', 'Gold', 800], ['spin', 'Spinners', 1500]]],
   tire: ['Tires', [['turf', 'Turf', 0], ['off', 'Off-road, quick in the rough', 1200]]],
   motor: ['Motor', [['stock', 'Stock', 0], ['tune', 'Tuned, 12% faster', 600], ['rod', 'Hot rod, 25% faster', 2200]]],
-  horn: ['Horn', [['beep', 'Beep', 0], ['truck', 'Big rig', 150], ['tune', 'Show tune', 400]]],
+  horn: ['Horn', [['beep', 'Beep', 0], ['truck', 'Big rig', 150], ['tune', 'Show tune', 400], ['duck', 'Duck call', 0, 6]]],
 };
 export const EXTRAS = { flag: ['Whip flag', 100], dice: ['Fuzzy dice', 120], horns: ['Steer horns', 350], lights: ['Roof lights', 450], wing: ['Rear wing', 500], under: ['Underglow', 800], sub: ['Big speakers', 400] };
 export const priceOf = (k, v) => (PACKS[k] ? PACKS[k][1] : EXTRAS[k] ? (v ? EXTRAS[k][1] : 0) : SHOP[k] ? SHOP[k][1].find((q) => q[0] === v)[2] : 0);
+// some things cannot be bought, only earned: the level that opens them
+export const levelOf = (k, v) => (SHOP[k] && (SHOP[k][1].find((q) => q[0] === v) || [])[3]) || 0;
 export const idOf = (k, v) => (PACKS[k] || EXTRAS[k] ? k : `${k}:${v}`);
 export const nameOf = (k, v) => (PACKS[k] ? PACKS[k][0] : EXTRAS[k] ? EXTRAS[k][0] : SHOP[k][1].find((q) => q[0] === v)[1].split(',')[0]);
 
@@ -36,8 +38,8 @@ function regions(g, wheel) {
   g.setAttribute('reg', new THREE.BufferAttribute(r, 1));
 }
 
-const PAT = { solid: 0, stripes: 1, two: 2, check: 3, camo: 4, flames: 5 };
-const FIN = { gloss: [0.26, 0], matte: [0.82, 0], metal: [0.3, 0.62], chrome: [0.07, 1], gold: [0.2, 1] };
+const PAT = { solid: 0, stripes: 1, two: 2, check: 3, camo: 4, flames: 5, zebra: 6 };
+const FIN = { gloss: [0.26, 0], matte: [0.82, 0], metal: [0.3, 0.62], chrome: [0.07, 1], gold: [0.2, 1], candy: [0.13, 0.42] };
 
 export class Skin {
   constructor(world, cart) {
@@ -65,6 +67,7 @@ export class Skin {
             vec2 g = roof ? vec2(ax - 0.44, q.z) * 11.0 : vec2(q.y - 0.40, abs(q.z) > 1.05 ? q.x : q.z) * 10.0; float c = mod(floor(g.x) + floor(g.y), 2.0); return mix(base, uBody2, c);
           }
           if (uPat == 4) { vec2 g = vec2(q.z + q.x * 0.5, q.y + q.x * 0.6) * 6.5; float a = cn(g) * 0.65 + cn(g * 2.3 + 7.0) * 0.35, b = cn(g * 0.9 + 31.0) * 0.65 + cn(g * 2.1 + 3.0) * 0.35; vec3 c = mix(base, uBody2, edge(0.52 - a)); return mix(c, base * uBody2 * 0.5 + 0.012, edge(0.60 - b)); }
+          if (uPat == 6) { float w = (roof ? q.x * 0.5 + q.z : q.z + q.x * 0.6) * 15.0 + (cn(vec2(q.z * 2.6, q.y * 5.0 + q.x * 3.0)) - 0.5) * 9.0 + q.y * 5.0; return mix(base, uBody2, edge((0.05 - sin(w)) * 0.05)); }
           if (uPat == 5 && !roof) {
             float s = q.z > 0.0 ? (1.18 - q.z) / 0.66 : (-0.24 - q.z) / 0.92, a = atan((q.y - 0.42) * 1.4, q.x) * 3.4 + sin(s * 8.0) * 0.16, id = floor(a), f = abs(fract(a) - 0.5) * 2.0;
             float L = 0.42 + 0.46 * ch(vec2(id, q.z > 0.0 ? 1.0 : 9.0)), t = s - L * (1.0 - pow(f, 0.75)) - 0.10; vec3 fire = mix(vec3(1.0, 0.72, 0.06), uBody2, smoothstep(0.02, 0.62, s));

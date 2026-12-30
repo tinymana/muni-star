@@ -200,7 +200,7 @@ export const HOME_PAY = 0.25; // what a hat or a shirt adds at its own course
 export const perk = (id, kind) => (kind === 'hat' ? `Rounds at ${MERCH[id].town} pay 25% more.` : kind === 'ball' ? MERCH[id].ball.text : `Beating the locals at ${MERCH[id].town} pays 25% more.`);
 
 // a golfer as dressed: their own clothes, with anything from the shop over the top
-export function dressed(look, wear) {
+export function dressed(look, wear, crew) {
   if (!look || !wear) return look;
   const o = { ...look }, H = wear.hat && MERCH[wear.hat], s = wear.shirt && String(wear.shirt).split(':'), T = s && MERCH[s[0]];
   if (H) {
@@ -211,6 +211,7 @@ export function dressed(look, wear) {
     const { name, ...q } = T[s[1] || 'shirt'];
     Object.assign(o, q, { shirtLogo: s[0] });
   }
+  if (wear.shirt === 'crew' && crew) Object.assign(o, { shirt: crew.c1, shirt2: crew.c2, pattern: 'block', shirtLogo: null });
   return o;
 }
 
@@ -253,16 +254,18 @@ export function ballSkin(id) {
   return (balls[id] = { map: t, glow: b.glow || null });
 }
 export function paintBall(mat, id, night) {
-  const s = id && MERCH[id] ? ballSkin(id) : null;
+  const s = id && MERCH[id] ? ballSkin(id) : null, gold = id === 'gold';
   mat.map = s ? s.map : null;
-  mat.color.set(s ? '#ffffff' : '#f6f5f0');
+  mat.color.set(s ? '#ffffff' : gold ? '#ffb928' : '#f6f5f0');
+  mat.metalness = gold ? 0.9 : 0;
+  mat.roughness = gold ? 0.24 : 0.32;
   mat.emissive.set(s && s.glow ? s.glow : '#1c1b18');
   mat.emissiveIntensity = s && s.glow ? 0.9 : 1;
   mat.emissiveMap = null;
   if (night) {
     // night balls light up from the inside, in their own paint
     mat.emissiveMap = s ? s.map : null;
-    mat.emissive.set(s ? '#ffffff' : '#d8ff2e');
+    mat.emissive.set(s ? '#ffffff' : gold ? '#ffab14' : '#d8ff2e');
     mat.emissiveIntensity = s ? 1.5 : 1.7;
   }
   mat.needsUpdate = true;

@@ -364,3 +364,31 @@ body:has(#hud.drill) #hud #say:not(#x) { top: calc(var(--t) + 262px) !important;
 .sky .tabs button { min-width: 0; }
 .sky .tabs button[aria-pressed='true'] { background: var(--lime); color: var(--ink); font-weight: 700; }
 .sky .tip { margin: 8px 0 0; font-size: 17px; }
+
+/* levels */
+.lvl { display: grid; grid-template-columns: 1fr auto; align-items: baseline; gap: 6px 12px; margin: 4px 0 14px; }
+.lvl b { font: italic 800 25px/1 var(--display); color: var(--lime); }
+.lvl span { font-size: 17px; color: var(--dim); font-weight: 600; }
+.lvl i { grid-column: 1 / -1; height: 12px; border-radius: 6px; background: rgba(248, 237, 208, 0.13); overflow: hidden; }
+.lvl i::after { content: ''; display: block; height: 100%; width: calc(var(--v) * 1%); border-radius: 6px; background: var(--lime); }
+.stat.up { grid-template-columns: 120px 1fr 30px 48px; }
+.stat.up .btn { min-height: 44px; padding: 0; font-size: 26px; background: var(--lime); color: var(--ink); border: 0; }
+.perks { margin: 18px 0; }
+.perks summary { min-height: 44px; display: flex; align-items: center; font-weight: 700; font-size: 19px; color: var(--lime); cursor: pointer; }
+.perks summary::before { content: '+'; width: 24px; font: 800 24px/1 var(--display); }
+.perks[open] summary::before { content: '\2212'; }
+.perks p { margin-top: 12px; }
+.rise { margin: 14px 0; }
+.rise .lvl { margin: 0 0 6px; }
+.rise small { font-size: 16px; color: var(--dim); font-weight: 500; }
+.rise.on { padding: 14px; border-radius: 16px; background: rgba(223, 255, 0, 0.1); }
+.rise .btn { margin-top: 8px; }
+
+/* seasons and crews */
+.chip { display: inline-block; width: 15px; height: 15px; border-radius: 4px; margin-right: 8px; vertical-align: -1px; border: 1px solid rgba(248, 237, 208, 0.4); }
+.crewhead { display: grid; grid-template-columns: 58px 1fr; gap: 14px; align-items: center; margin: 4px 0 6px; }
+.crewhead i { width: 58px; height: 58px; border-radius: 14px; border: 1px solid var(--line); }
+.crewhead h1 { margin: 0; overflow-wrap: anywhere; }
+.due { margin: 0 0 14px; padding: 12px 14px 14px; border-radius: 16px; background: rgba(223, 255, 0, 0.12); border: 1px solid rgba(223, 255, 0, 0.5); }
+.due b { font: italic 800 22px/1.1 var(--display); color: var(--lime); }
+.due p { margin: 6px 0 0; }

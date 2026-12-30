@@ -8,6 +8,7 @@
   try { const d = await n.call('ping'); say(d.ok ? 'Clubhouse answers: yes' : 'Clubhouse answers: no'); } catch (e) { say('Clubhouse answers: no, ' + e.message); }
   try { const d = await n.call('load', { p_token: 'x' }); say('Turns away strangers: ' + (d.err === 'login' ? 'yes' : 'no')); } catch (e) { say('Turns away strangers: ' + e.message); }
   try { const d = await n.call('board', {}); say('Record board: ' + (d.marks && d.marks.mulligan ? `yes, ${d.marks.mulligan.low.who} holds Mulligan at ${d.marks.mulligan.low.v}` : 'no')); } catch (e) { say('Record board: not switched on yet'); }
+  try { const d = await n.call('season', {}); say('Season: ' + (d.id ? `yes, ${d.id}, ${d.players} playing, ends ${new Date(d.ends).toLocaleDateString()}` : 'no')); } catch (e) { say('Season and crews: not switched on yet'); }
   const room = 'muni-check-' + Math.random().toString(36).slice(2), t0 = performance.now(); let up = 0, got = 0;
   const go = () => { if (++up === 2) { say(`Both lines open: yes, ${Math.round(performance.now() - t0)} ms`); const t = performance.now(); A.at = t; A.say({ hello: 1 }); } };
   const A = new Line(room, () => { say(`Round trip: ${Math.round(performance.now() - A.at)} ms`); say('DONE'); A.close(); B.close(); }, go), B = new Line(room, (m) => { got++; if (m.hello) B.say({ back: 1 }); }, go);

@@ -87,7 +87,7 @@ Object.assign(Menus.prototype, {
   },
   kit() {
     const C = this.g.career;
-    return { look: C.look, ball: C.wear.ball || null, cart: { ...(C.g.cart ? C.g.cart.on : {}) } };
+    return { look: C.look, ball: C.wear.ball || (C.g.goldBall ? 'gold' : null), cart: { ...(C.g.cart ? C.g.cart.on : {}) } };
   },
   async crewDoor(code = '') {
     const G = this.g;
@@ -156,7 +156,7 @@ Object.assign(Menus.prototype, {
   },
   teamCard(o) {
     const G = this.g;
-    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, o.head), h('p', {}, o.text), this.sheetOf(o.pars, [['Team', o.me, 'me']]), h('p', {}, `With ${o.who.slice(1).join(', ')}.`), go('Play with friends again', () => { G.lobby(); this.friends(); }, 'go wide'), h('button', { class: 'btn wide', style: 'margin-top:10px', 'data-back': true, onclick: () => this.home() }, 'Clubhouse'))));
+    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, o.head), h('p', {}, o.text), this.sheetOf(o.pars, [['Team', o.me, 'me']]), this.climbed(o.up), h('p', {}, `With ${o.who.slice(1).join(', ')}.`), go('Play with friends again', () => { G.lobby(); this.friends(); }, 'go wide'), h('button', { class: 'btn wide', style: 'margin-top:10px', 'data-back': true, onclick: () => this.home() }, 'Clubhouse'))));
   },
 
   // ---------- tournaments ----------
@@ -218,11 +218,12 @@ Object.assign(Menus.prototype, {
 
   // somebody sent you a link
   door() {
-    const q = new URLSearchParams(location.search), g = q.get('g'), cup = q.get('cup');
-    if (!g && !cup) return false;
+    const q = new URLSearchParams(location.search), g = q.get('g'), cup = q.get('cup'), crew = q.get('crew');
+    if (!g && !cup && !crew) return false;
     history.replaceState(null, '', location.pathname);
     if (g) this.friends(g.slice(0, 5));
-    else this.cups(cup.slice(0, 5));
+    else if (cup) this.cups(cup.slice(0, 5));
+    else this.clan(crew.slice(0, 5));
     return true;
   },
 });

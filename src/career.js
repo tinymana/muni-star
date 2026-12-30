@@ -2,7 +2,8 @@
 import { makeRng } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
 import { COURSES, courseInfo } from './course.js';
-import { STOCK, priceOf, idOf } from './garage.js';
+import { STOCK, priceOf, idOf, levelOf } from './garage.js';
+import { Levels } from './level.js';
 import { MERCH, dressed, merchPrice, HOME_PAY } from './merch.js';
 
 const KEY = 'munistar.v2';
@@ -68,7 +69,7 @@ const BOARD = (id) => {
   const [l, d, p, a, b] = HOLD[id], pin = ([n, who, v]) => ({ [`pin${n}`]: { label: `Closest to the pin, ${nth(n)}`, who, v } });
   return { low: { label: 'Low round', who: l[0], v: l[1] }, drive: { label: 'Longest drive', who: d[0], v: d[1] }, putt: { label: 'Longest putt holed', who: p[0], v: p[1] }, ...pin(a), ...pin(b) };
 };
-const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {}, thumb: null, cups: {}, merch: {}, world: null, top: {}, newsSeen: 0 });
+const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {}, thumb: null, cups: {}, merch: {}, world: null, top: {}, newsSeen: 0, season: null, stop: {}, crew: null, paid: '' });
 
 export class Career {
   constructor() {
@@ -83,7 +84,7 @@ export class Career {
   }
   // a copy from another phone
   adopt(d) {
-    this.d = { ...fresh(), ...d, muted: this.d.muted, marks: this.d.marks, world: this.d.world, top: this.d.top, newsSeen: this.d.newsSeen, at: d.saved || Date.now() };
+    this.d = { ...fresh(), ...d, muted: this.d.muted, marks: this.d.marks, world: this.d.world, top: this.d.top, season: this.d.season, stop: this.d.stop, newsSeen: this.d.newsSeen, at: d.saved || Date.now() };
     this.write();
   }
   save() {
@@ -117,6 +118,14 @@ export class Career {
       return b;
     }
     return this.d.boards[id] || (this.d.boards[id] = BOARD(id));
+  }
+  // this month's board, when there is one
+  seasonOf(id) {
+    const w = this.d.season && this.d.season.marks && this.d.season.marks[id];
+    if (!w) return null;
+    const b = BOARD(id);
+    for (const k in b) if (w[k]) Object.assign(b[k], { v: w[k].v, who: w[k].who, mine: !!w[k].mine });
+    return b;
   }
   // divots and ball marks belong to the course they were made on
   get scars() {
@@ -158,7 +167,7 @@ export class Career {
     this.d.round = null;
     const g = this.g;
     if (!g) return;
-    this.d.retired.unshift({ name: g.name, rounds: g.rounds, best: g.best, won: g.won, skill: g.skill });
+    this.d.retired.unshift({ name: g.name, rounds: g.rounds, best: g.best, won: g.won, skill: g.skill, level: this.level });
     this.d.retired.length = Math.min(this.d.retired.length, 30);
     this.d.golfer = null;
     this.save();
@@ -172,7 +181,7 @@ export class Career {
     return (this.g && this.g.wear) || {};
   }
   get look() {
-    return this.g ? dressed(this.g.look, this.wear) : {};
+    return this.g ? dressed(this.g.look, this.wear, this.d.crew) : {};
   }
   hasMerch(id, kind) {
     return !!this.d.merch[`${id}:${kind}`];
@@ -190,7 +199,7 @@ export class Career {
     return kind === 'hat' || kind === 'ball' ? w[kind] === id : w.shirt === `${id}:${kind}`;
   }
   buyMerch(id, kind) {
-    const p = merchPrice(kind, courseInfo(id).k);
+    const p = this.price(merchPrice(kind, courseInfo(id).k));
     if (kind === 'champ' || this.hasMerch(id, kind) || this.g.money < p) return false;
     this.g.money -= p;
     this.d.merch[`${id}:${kind}`] = 1;
@@ -265,7 +274,7 @@ export class Career {
     return { ...STOCK, ...g.cart.on };
   }
   owns(k, v) {
-    return this.cart && (!priceOf(k, v) || !!this.g.cart.own[idOf(k, v)]);
+    return this.cart && levelOf(k, v) <= this.level && (!priceOf(k, v) || !!this.g.cart.own[idOf(k, v)]);
   }
   fit(k, v) {
     if (!this.owns(k, v)) return false;
@@ -274,16 +283,16 @@ export class Career {
     return true;
   }
   buyPart(k, v) {
-    const g = this.g, p = priceOf(k, v);
+    const g = this.g, p = this.price(priceOf(k, v));
     if (this.owns(k, v) || g.money < p) return false;
     g.money -= p;
     g.cart.own[idOf(k, v)] = 1;
     return this.fit(k, v);
   }
   buy(k) {
-    const g = this.g, t = GEAR[k].tiers[g.gear[k] + 1];
-    if (!t || g.money < t[1]) return false;
-    g.money -= t[1];
+    const g = this.g, t = GEAR[k].tiers[g.gear[k] + 1], p = t && this.price(t[1]);
+    if (!t || g.money < p) return false;
+    g.money -= p;
     g.gear[k]++;
     if (k === 'driver') {
       delete g.book.DR;
@@ -336,6 +345,8 @@ export class Career {
     return old;
   }
 }
+
+Object.defineProperties(Career.prototype, Object.getOwnPropertyDescriptors(Levels));
 
 // a local plays a hole
 export function localScore(par, skill, r = Math.random) {

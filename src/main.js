@@ -21,6 +21,8 @@ import { Board } from './board.js';
 import { Practice } from './practice.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
+import { Tracer } from './level.js';
+import './season.js';
 import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName, LITE, LoadError, reloadLite, started, wait } from './util.js';
 
 const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -119,6 +121,7 @@ class Game {
     this.beacon.rotation.x = Math.PI;
     this.line.visible = this.beacon.visible = false;
     w.scene.add(this.clubMesh, this.line, this.beacon);
+    this.trail = new Tracer(w.scene);
     w.scars(this.career.scars);
     const L = c.data.lobby || [-52, 250];
     this.lobbyAt = [L[0], L[1], Math.atan2(w.sun.x, w.sun.z) - 0.5];
@@ -176,7 +179,7 @@ class Game {
     this.world.windMph = w.mph;
   }
   repaint() {
-    paintBall(this.world.ballMat, this.career.g ? this.career.wear.ball : null, this.sky.n);
+    paintBall(this.world.ballMat, this.career.g ? this.career.wear.ball || (this.career.g.goldBall ? 'gold' : null) : null, this.sky.n);
   }
   newDay() {
     const c = this.course, w = c.data.wind;
@@ -359,7 +362,7 @@ class Game {
   }
   // see it on before you pay for it
   tryOn(w) {
-    if (this.career.g) this.setGolfer(w ? dressed(this.career.g.look, { ...this.career.wear, ...w }) : this.career.look);
+    if (this.career.g) this.setGolfer(w ? dressed(this.career.g.look, { ...this.career.wear, ...w }, this.career.d.crew) : this.career.look);
     if (!w) this.kitOut();
   }
   // the clubs and the ball you own, looking like it
@@ -1200,7 +1203,7 @@ class Game {
     return true;
   }
   spinMax() {
-    return (this.career.has('spin') ? 6 : 3) + (this.career.localKit ? 1 : 0);
+    return (this.career.has('spin') ? 6 : 3) + (this.career.localKit ? 1 : 0) + (this.career.level >= 7 ? 1 : 0);
   }
   // a little ball that turns the way you flicked it, with a dot for each flick you have left
   spinShow(b, s) {
@@ -1500,8 +1503,9 @@ class Game {
       this.sfx.voice('champ');
     } else if (opened.length) this.sfx.win();
     C.bonus = 1;
+    const up = C.gain(this.earned(r, tot, pars, post, head));
     this.brag.clear();
-    this.menus.results({ head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores] })), pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
+    this.menus.results({ up, head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores] })), pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
     const beat = r.mode === 'match' && tot !== this.crew.P[0].scores.reduce((a, b) => a + b, 0) ? this.crew.P[0] : null, lag = beat ? this.sfx.local(beat.w.id, tot > beat.scores.reduce((a, b) => a + b, 0) ? 'win' : 'lose', 1, 0.7) * 1000 + 900 : 0;
     if (!old && post.passed.length) {
       this.sfx.applause(0.7);
@@ -1514,6 +1518,19 @@ class Game {
     }
   }
 
+  // what the round taught your golfer
+  earned(r, tot, pars, post, head) {
+    const k = courseInfo(this.course.id).k, L = [['Finished nine', Math.round(60 * (1 + (k - 1) * 0.25))]], n = (f) => r.me.filter((s, i) => f(s, pars[i])).length, add = (t, c, x) => c && L.push([c > 1 ? `${c} ${t}s` : `${t[0].toUpperCase()}${t.slice(1)}`, c * x]);
+    add('birdie', n((s, p) => s === p - 1 && s > 1), 12);
+    add('eagle', n((s, p) => s <= p - 2 && s > 1), 40);
+    add('hole in one', n((s) => s === 1), 100);
+    add('record', r.recs || 0, 60);
+    if (post.was !== null && tot < post.was) L.push(['Your best here', 30]);
+    if (/^You beat /.test(head)) L.push(['Beat a local', 40]);
+    if (head === 'City champion') L.push(['Won the Open', 80]);
+    return L;
+  }
+
   // a team score is not yours alone, so it stays off the board
   teamOver() {
     const r = this.round, info = courseInfo(this.course.id), f = this.crew.finish(r, info.k, (v) => this.career.earn(v)), pars = this.course.holes.map((q) => q.par);
@@ -1523,7 +1540,7 @@ class Game {
     if (f.win) this.sfx.win();
     this.career.bonus = 1;
     this.brag.clear();
-    this.menus.teamCard({ ...f, me: r.me, pars, who: ['You', ...this.crew.F.map((p) => p.name)] });
+    this.menus.teamCard({ ...f, up: this.career.gain([['Finished nine', 40]]), me: r.me, pars, who: ['You', ...this.crew.F.map((p) => p.name)] });
   }
 
   // ---------- range ----------
@@ -1812,6 +1829,7 @@ class Game {
     if (st === 'garage') f.set(this.cart.x, this.cart.y, this.cart.z);
     this.world.shadowBox(face ? 1.5 : st === 'garage' ? 4.2 : this.pose === 'drive' || st === 'walk' || st === 'menu' || st === 'title' ? 6.5 : 3.4);
     sunShade.value = damp(sunShade.value, this.course.sunAt(f.x, f.y + 1, f.z, this.world.sun), 8, dt || 1);
+    this.trace(dt);
     this.world.headlights(this.cart, this.pose === 'drive' || st === 'garage' ? 1 : 0.6);
     if (this.sky.r && dt && st !== 'title') {
       // a storm that stays on the far side of town
@@ -1823,6 +1841,16 @@ class Game {
       }
     }
     this.world.render(dt, this.cam, f);
+  }
+
+  // the line you earned. Hangs a moment after the ball stops, then goes
+  trace(dt) {
+    const f = this.fly, g = this.career.g, k = g && g.tracer, on = f && !f.putt && k && k !== 'off' && this.career.level > 1 && ['fly', 'done', 'holed'].includes(this.state);
+    if (!on) return this.trail.hide();
+    if (this.state === 'fly' && this.sim.mode === 'air') f.end = [this.sim.x, this.sim.y, this.sim.z, f.path.length];
+    if (!f.end) return this.trail.hide();
+    if (this.sim.mode !== 'air' || this.state !== 'fly') f.old = (f.old || 0) + dt;
+    this.trail.draw(k, f.path.slice(0, f.end[3]), f.end, this.cam, clamp(1.4 - (f.old || 0) / 1.6, 0, 1));
   }
 
   flight(dt) {

@@ -11,7 +11,11 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.
 - **Divots and ball marks** stay on the course until you fix them. Each fix pays $2. A ball that rolls into an unfixed divot plays like rough.
 - **Money.** Skins against two locals, or the City Open. Spend it in the pro shop.
-- **Records.** Low round, longest drive, longest putt and two closest-to-the-pins.
+- **Records.** Low round, longest drive, longest putt and two closest-to-the-pins. One board for all time, and one that starts over on the 1st.
+- **Seasons.** Each month your best nine on every course scores points. Standings, a crew race, and prize money at the end.
+- **Crews.** Up to eight players, one name, two colors, a free polo. The four best players score.
+- **Night and rain.** Pick either or both before you tee off. Floodlights, glowing balls, soft ground, and better pay. Hosts pick for friends and tournaments.
+- **Levels.** Ten of them: two stat points each, plus tracers, paint, a horn, a discount, a spin and a gold ball. All gone when you retire.
 
 Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and drive, mouse to aim and swing, and E for the obvious next thing (get a club, tee up, play it, drive, brake and get out). Q is the other button, C the clubs, F fixes a divot, Tab the watch.
 
@@ -52,10 +56,13 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/mates.js`, `src/live.js` | Anybody else on the course, and live play with friends |
 | `src/net.js`, `src/online.js` | Log-in, saving, tournaments, the live line between phones |
 | `src/board.js` | The record board every phone shares |
+| `src/season.js` | Season standings, crews and pay day |
+| `src/level.js` | Levels, what they open, and ball tracers |
+| `src/sky.js` | Night and rain: light, sky, floodlights, wet ground |
 | `src/practice.js` | Practice green |
 | `src/react.js` | Emoji reactions |
 | `src/merch.js`, `src/studio.js` | Pro shop goods and their product pictures |
-| `db/muni.sql`, `db/records.sql` | The database, run in that order in the Supabase SQL editor |
+| `db/muni.sql`, `db/records.sql`, `db/seasons.sql` | The database, run in that order in the Supabase SQL editor |
 | `src/audio.js` | Effects, the starter's voice, ambience and music. `LINES` holds what he says |
 
 `dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.
@@ -70,6 +77,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/course/pano.py assets/courses/<course> @<course>` paints its sky and horizon.
 - `tools/audio.py all.wav tools/audio_index.txt assets/audio` cuts a joined recording into the effects and voice sprites and the loops. It rewrites `index.json`, so run the next one after it.
 - `tools/voices.py locals.wav index.txt assets/audio` cuts the regulars' lines into one file a course.
+- `tools/weather.py folder assets/audio` adds the rain, the crickets and the thunder. Run it after the voices.
 
 ## Credits
 

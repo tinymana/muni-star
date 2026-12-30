@@ -99,7 +99,8 @@ export const Weather = {
   // ---------- floodlights ----------
   // where they stand: by the tee, down both sides of the hole, and round the green
   lampSpots() {
-    const c = this.course, out = [], clear = (x, z, wet) => {
+    const c = this.course, L = c.data.lobby || [-52, 250], out = [], keep = [...c.holes.map((q) => [...q.cart, 4.5]), [L[0] + 1, L[1] + 2, 11], ...(this.furniture ? [...this.furniture.bench, ...this.furniture.wash, ...this.furniture.bin, ...this.furniture.signs].map((q) => [q[0], q[1], 1.8]) : [])], clear = (x, z, wet) => {
+      if (keep.some((q) => Math.hypot(q[0] - x, q[1] - z) < q[2])) return false;
       if (!c.inBounds(x, z, 6)) return false;
       if (wet && c.surfaceAt(x, z) === S.WATER) return true;
       if (c.surfaceAt(x, z) !== S.ROUGH || c.dist(x, z, 3) < 2 || c.dist(x, z, 4) < 1.2 || c.dist(x, z, 1) < 4 || c.dist(x, z, 6) < 2) return false;
@@ -112,12 +113,13 @@ export const Weather = {
         const a = x + nx * d - nz * s, b = z + nz * d + nx * s;
         if (!clear(a, b, wet)) continue;
         if (!out.some((q) => Math.hypot(q[0] - a, q[1] - b) < 17)) out.push([a, b, x, z]);
-        return;
+        return true;
       }
+      return false;
     };
     for (const q of c.holes) {
       const a = (q.heading * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)];
-      put(q.tee[0] + f[0] * 4, q.tee[1] + f[1] * 4, f[1], -f[0], 9);
+      put(q.tee[0] + f[0] * 4, q.tee[1] + f[1] * 4, f[1], -f[0], 9, 24) || put(q.tee[0], q.tee[1], -f[1], f[0], 9, 24) || put(q.tee[0], q.tee[1], -f[0], -f[1], 9, 40);
       let side = 1, left = 58;
       const R = q.route;
       for (let i = 0; i < R.length - 1; i++) {
@@ -137,8 +139,7 @@ export const Weather = {
     put(r[0], r[1], 1, 0, 16);
     put(r[0], r[1] - 62, -1, 0, 18, 60);
     put(r[0], r[1] - 125, 1, 0, 18, 60);
-    const L = c.data.lobby || [-52, 250];
-    put(L[0], L[1], 0.7, 0.7, 6);
+    put(L[0], L[1], 0.7, 0.7, 12, 40);
     return out;
   },
   towers() {

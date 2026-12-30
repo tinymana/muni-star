@@ -22,7 +22,7 @@ export class Mate {
     this.seat = o.seat ?? 1;
     this.look = o.look || {};
     this.cartOn = o.cart || null;
-    this.orbOf = MERCH[o.orb] ? o.orb : null;
+    this.orbOf = MERCH[o.orb] || o.orb === 'gold' ? o.orb : null;
     this.color = o.color || BALLS[this.seat % 4];
     this.mode = 'stand'; // stand, walk, ride (your passenger), drive (own cart), swing
     this.x = this.z = this.yaw = 0;

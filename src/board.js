@@ -22,17 +22,21 @@ export const Board = {
       if (!d.marks) return false;
       this.pulled = { who, at: now };
       C.d.world = d.marks;
+      C.d.season = d.season || null;
       if (d.top) (C.d.top || (C.d.top = {}))[course] = d.top;
+      if (d.stop) (C.d.stop || (C.d.stop = {}))[course] = d.stop;
       C.write();
       return true;
     } catch (e) {
-      if (e instanceof Closed) C.d.world = null; // not switched on: this phone keeps its own board
+      if (e instanceof Closed) C.d.world = C.d.season = null; // not switched on: this phone keeps its own board
       return false;
     }
   },
   hearMark(course, k, d) {
     const W = this.career.d.world;
     if (W && W[course] && W[course][k] && d.v) W[course][k] = { v: d.v, who: d.who, mine: d.mine, real: true };
+    const s = d.season, Z = this.career.d.season && this.career.d.season.marks[course];
+    if (Z && Z[k] && s && s.v) Z[k] = { v: s.v, who: s.who, mine: s.mine, real: true };
     this.career.write();
   },
 
@@ -57,13 +61,14 @@ export const Board = {
     return p;
   },
   tryRecord(k, v, lower, text) {
-    const C = this.career, r = this.round, b = C.board[k];
-    if (!b || !(lower ? v < b.v : v > b.v)) return;
-    const cheer = (label, from, own) => {
+    const C = this.career, r = this.round, b = C.board[k], z = C.seasonOf(this.course.id), better = (q) => !!q && (lower ? v < q.v : v > q.v), all = better(b);
+    if (!all && !better(z && z[k])) return;
+    const cheer = (label, from, own, what = 'Course record') => {
+      r.recs = (r.recs || 0) + 1;
       r.news.push(`${label}: ${text}, beating ${own ? 'your own' : from}.`);
-      this.shout('Course record', `${label}: ${text}`, 3800);
-      this.sfx.voice('record');
-      this.sfx.applause(1);
+      this.shout(what, `${label}: ${text}`, 3800);
+      if (what === 'Course record') this.sfx.voice('record');
+      this.sfx.applause(what === 'Course record' ? 1 : 0.6);
     };
     if (!C.d.world) {
       const o = C.record(k, v, lower);
@@ -72,6 +77,7 @@ export const Board = {
     }
     if (r.redo) return;
     if (!this.net.me) {
+      if (!all) return;
       r.news.push(`${b.label}: ${text}. That beats ${b.who}. Log in before you play and it goes on the board.`);
       setTimeout(() => this.shout('Better than the record', 'Log in to put your name on the board', 3800), 2300);
       return;
@@ -79,6 +85,7 @@ export const Board = {
     const at = performance.now(), course = this.course.id;
     this.claim(r, course, { k, v }).then((d) => {
       if (d && d.took) setTimeout(() => cheer(b.label, d.from, !d.from), Math.max(0, 2300 - (performance.now() - at)));
+      else if (d && d.season && d.season.took) setTimeout(() => cheer(`${b.label} this season`, d.season.from, !d.season.from, 'Season record'), Math.max(0, 2300 - (performance.now() - at)));
       else if (d === null) setTimeout(() => this.say('No signal. That one goes on the board when you are back.', 4200), 2300);
     });
   },
@@ -112,13 +119,18 @@ export const Board = {
       if (!d || d.err) return;
       this.hearMark(course, 'low', d);
       this.signed = { ...d, r };
+      if (d.took || (d.season && d.season.took)) r.recs = (r.recs || 0) + 1;
     })().catch(() => {}).finally(() => (this.handing = null));
   },
   // what the card did to the board: { who, v } of the record you broke, or null
   brokeIt(tot, lines) {
     const C = this.career, r = this.round, low = C.board.low;
     if (!C.d.world) return C.record('low', tot, true);
-    const s = this.signed && this.signed.r === r ? this.signed : null;
+    const s = this.signed && this.signed.r === r ? this.signed : null, z = s && s.season;
+    if (z && z.rank) {
+      if (z.took && !s.took) lines.unshift(`Low round of the season. ${z.from ? `${z.from} had` : 'You had'} ${z.was}.`);
+      lines.push(z.gain > 0 ? `${z.gain} season points. You are ${nth(z.rank)} with ${z.pts.toLocaleString('en-US')}.` : `${nth(z.rank)} this season with ${z.pts.toLocaleString('en-US')} points.`);
+    }
     if (s && s.took) return { label: 'Low round', who: s.from || 'You', v: s.was };
     if (s && s.pos <= 25) lines.push(s.pos === 1 ? 'Nobody but the regulars has gone lower here.' : `${nth(s.pos)} best of everyone who has played here.`);
     if (!s && tot < low.v) lines.unshift(r.redo ? 'That beats the course record, but you used your mulligan.' : this.net.me ? 'That beats the course record, but the clubhouse could not be reached to sign for it.' : 'That beats the course record. Log in before you play and your name goes on the board.');
