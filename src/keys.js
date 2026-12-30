@@ -2,7 +2,7 @@
 import { $ } from './ui.js';
 
 const vis = (e) => e && !e.hidden && !e.disabled && e.getClientRects().length > 0;
-const typing = () => document.activeElement && document.activeElement.tagName === 'INPUT' && document.activeElement.type === 'text';
+const typing = () => document.activeElement && (document.activeElement.tagName === 'SELECT' || (document.activeElement.tagName === 'INPUT' && document.activeElement.type !== 'range'));
 
 export function bindKeys(G) {
   const pc = () => document.body.classList.add('pc');
@@ -57,6 +57,10 @@ export function bindKeys(G) {
       }
     }
     if (hud && G.mode === 'range' && G.state === 'aim' && /^arrow(left|right)$/.test(k)) return G.stepClub(k === 'arrowleft' ? -1 : 1);
+    if (hud && G.state === 'fly' && !e.repeat) {
+      const d = { arrowleft: [-9, 0], arrowright: [9, 0], arrowup: [0, -9], arrowdown: [0, 9], a: [-9, 0], d: [9, 0], w: [0, -9], s: [0, 9] }[k];
+      if (d) return void G.airSpin(...d);
+    }
     if (e.repeat) return;
     const f = { e: press, q: other, escape: hud && $('#face').hidden && !shot() ? null : other, b: () => vis($('#brag')) && !shot() && $('#brag').click(), c: hud ? () => ((vis($('#tagBag')) || (G.state === 'aim' && G.mode === 'range')) && $('#face').hidden ? G.openBag() : G.swapPutter()) : null, f: hud ? () => G.fix() : null, h: hud ? () => G.honk() : null, r: hud ? () => G.state === 'drive' && G.radio.next(e.shiftKey ? -1 : 1) : null }[k];
     if (!f) return;

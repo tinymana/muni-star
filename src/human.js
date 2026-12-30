@@ -3,6 +3,7 @@
 
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep, fetchBin, loadImage } from './util.js';
+import { crest } from './merch.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const Q = () => new THREE.Quaternion();
@@ -200,7 +201,7 @@ function skinMaterial(maps, look, headUv) {
       reflectedLight.directDiffuse += diffuseColor.rgb * vec3(0.13, 0.04, 0.022) * smoothstep(-0.45, 0.02, ndl) * (1.0 - smoothstep(0.02, 0.5, ndl)) * vAo;`,
   });
 }
-function clothMaterial(c, rough, normalMap, look) {
+function clothMaterial(c, rough, normalMap, look, at) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0, side: THREE.DoubleSide });
   if (normalMap) {
     m.normalMap = normalMap;
@@ -208,18 +209,23 @@ function clothMaterial(c, rough, normalMap, look) {
   }
   const pat = look ? { solid: 0, stripes: 1, block: 2, pin: 3, camo: 4 }[look.pattern] || 0 : 0;
   return patch(m, {
-    uniforms: { uC: { value: col(c) }, uC2: { value: col(look ? look.shirt2 : c) }, uPat: { value: pat } },
-    pars: 'uniform vec3 uC; uniform vec3 uC2; uniform int uPat;\nfloat h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }\nfloat n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }',
+    uniforms: { uC: { value: col(c) }, uC2: { value: col(look ? look.shirt2 : c) }, uPat: { value: pat }, ...badge(at && look.shirtLogo, at) },
+    pars: `${SEW}` + 'uniform vec3 uC; uniform vec3 uC2; uniform int uPat;\nfloat h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }\nfloat n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }',
     color: `vec3 cc = uC;
       if (uPat == 1) cc = mix(uC, uC2, smoothstep(0.32, 0.36, abs(fract(vRest.y * 15.0) - 0.5)));
       else if (uPat == 2) cc = mix(uC, uC2, smoothstep(0.462, 0.466, vRest.y));
       else if (uPat == 3) cc = mix(uC, uC2, 1.0 - smoothstep(0.03, 0.05, abs(fract(vRest.y * 42.0) - 0.5)));
       else if (uPat == 4) { float a = n2(vRest.xy * 22.0 + vRest.z * 9.0); cc = mix(mix(uC, uC2, step(0.52, a)), uC * 0.55, step(0.62, n2(vRest.yx * 27.0 + 7.0))); }
       float wv = n2(vRest.xy * 900.0) * 0.5 + n2(vRest.zy * 900.0) * 0.5;
-      diffuseColor.rgb = cc * (0.93 + 0.12 * wv);`,
+      diffuseColor.rgb = cc * (0.93 + 0.12 * wv);
+      ${SEWN}`,
     after: `float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0); reflectedLight.indirectDiffuse += diffuseColor.rgb * rim * 0.12;`,
   });
 }
+// a course crest sewn on. at: [x, y] of its middle on the body as modelled, how wide, and how far forward the cloth has to be
+const SEW = 'uniform sampler2D uLogo; uniform vec4 uLg;', SEWN = 'if (uLg.z > 0.0 && vRest.z > uLg.w) { vec2 lq = (vRest.xy - uLg.xy) / uLg.z + 0.5; if (lq.x > 0.0 && lq.x < 1.0 && lq.y > 0.0 && lq.y < 1.0) { vec4 lt = texture2D(uLogo, lq); diffuseColor.rgb = mix(diffuseColor.rgb, lt.rgb, lt.a); } }';
+const badge = (id, at) => ({ uLogo: { value: crest(id || 'none') }, uLg: { value: new THREE.Vector4(...(id ? at : [0, 0, 0, 0])) } });
+const cap = (c, rough, id, at) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: rough, side: THREE.DoubleSide }), { pars: SEW, color: SEWN, uniforms: badge(id, at) });
 const plain = (c, rough = 0.8, metal = 0) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal, side: THREE.DoubleSide }), {});
 function hairMaterial(t, c, tail) {
   const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.4 });
@@ -442,7 +448,7 @@ export class Human {
     add('arms', body);
     add('eyes', eyeMaterial(d.tex.eye, L.eyes));
     add('glove', plain('#eeece6', 0.7));
-    add('polo', clothMaterial(L.shirt, 0.86, nm.polo, L));
+    add('polo', clothMaterial(L.shirt, 0.86, nm.polo, L, d.sex === 'female' ? [0.066, 0.35, 0.052, 0.02] : [0.088, 0.475, 0.06, 0.02]));
     const collar = clothMaterial(L.pattern === 'solid' || L.pattern === 'camo' ? L.shirt : L.shirt2, 0.88);
     add('collar', collar);
     add('placket', collar);
@@ -462,11 +468,11 @@ export class Human {
     add('laces', plain(new THREE.Color(L.shoes).multiplyScalar(0.8), 0.85));
     const hc = L.hatColor;
     if (L.hat === 'cap') {
-      const m = plain(hc, 0.85);
+      const m = cap(hc, 0.85, L.hatLogo, d.sex === 'female' ? [0, 0.762, 0.05, 0.06] : [0, 0.884, 0.052, 0.06]);
       add('cap', m);
       add('capbrim', m);
     } else if (L.hat === 'visor') add('visor', plain(hc, 0.8));
-    else if (L.hat === 'bucket') add('bucket', plain(hc, 0.9));
+    else if (L.hat === 'bucket') add('bucket', cap(hc, 0.9, L.hatLogo, d.sex === 'female' ? [0, 0.757, 0.05, 0.04] : [0, 0.879, 0.052, 0.04]));
     if (L.hair !== 'bald') {
       const hm = hairMaterial(d.tex.hair, L.hairColor);
       const covered = L.hat === 'cap' || L.hat === 'bucket';
@@ -835,6 +841,25 @@ export class Human {
       px: 0, py: 0.64, pz: -0.04, pyaw: 0, pbend: -4, cyaw: -steer * 8, cbend: 13, cside: 0,
       footL: { x: 0.13, z: 0.42, y: 0.03, yaw: 8, pitch: -16 }, footR: { x: -0.11, z: 0.45, y: 0.03, yaw: -4, pitch: -20 },
       hands: { l: w(1.15 + steer * 0.6), r: w(-1.15 + steer * 0.6) }, look: V(-steer * 5, 0.9, 14), curl: 0.95, thumbs: [-0.5, 0.8, 0.2], pole: [0.7, -0.8, -0.3],
+    });
+  }
+
+  // along for the ride: hands in the lap, looking about
+  ride(t) {
+    this.relaxed({
+      px: 0, py: 0.64, pz: -0.04, pyaw: 0, pbend: -6, cyaw: Math.sin(t * 0.35) * 5, cbend: 8, cside: 0,
+      footL: { x: 0.14, z: 0.43, y: 0.03, yaw: 10, pitch: -16 }, footR: { x: -0.13, z: 0.43, y: 0.03, yaw: -10, pitch: -16 },
+      hands: { l: [0.16, 0.6, 0.3], r: [-0.16, 0.6, 0.3] }, look: V(Math.sin(t * 0.35) * 6, 1.0, 14), curl: 0.4, pole: [0.7, -0.8, -0.3],
+    });
+  }
+
+  // both arms up. k 0 standing, 1 all the way
+  cheer(t, k) {
+    const b = Math.abs(Math.sin(t * 7)) * 0.03 * k;
+    this.relaxed({
+      px: 0, py: 0.985 + b, pz: 0, pyaw: 0, pbend: 0, cyaw: 0, cbend: lerp(3, -6, k), cside: 0,
+      footL: { x: 0.12, z: 0.02, yaw: 14 }, footR: { x: -0.12, z: -0.02, yaw: -14 },
+      hands: { l: [0.3, lerp(0.84, 1.75 + b, k), lerp(0.07, 0.12, k)], r: [-0.3, lerp(0.84, 1.75 + b, k), lerp(0.07, 0.12, k)] }, look: V(0, 1.6, 8), curl: lerp(0.3, 0.95, k),
     });
   }
 

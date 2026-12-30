@@ -24,6 +24,7 @@
       <button id="next" aria-label="Shorter club">&rsaquo;</button>
       <button id="tagBag" class="tag">Clubs</button>
       <button id="tagFix" data-k="F" class="tag"></button>
+      <div id="spin"><i></i><b></b><span></span></div>
       <div id="pad"><i></i><u></u><b></b></div>
       <div id="stick"><b></b></div>
       <button id="act"></button>
@@ -32,6 +33,8 @@
       <button id="brag" data-k="B" hidden>Share it</button>
       <button id="act2" data-k="Q"></button>
     </div>
+    <div id="tags"></div>
+    <div id="pick" hidden></div>
     <div id="face" hidden></div>
     <div id="shot" hidden></div>
     <div id="screen"></div>
@@ -44,7 +47,7 @@
           if (sessionStorage.getItem('muni.fresh')) return;
           sessionStorage.setItem('muni.fresh', '1');
         } catch (x) { return; }
-        Promise.all('main util world human course physics cart career ui audio keys garage radio brag'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
+        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
           .then(function () { location.reload(); });
       });
     </script>

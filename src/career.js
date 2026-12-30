@@ -3,6 +3,7 @@ import { makeRng } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
 import { COURSES, courseInfo } from './course.js';
 import { STOCK, priceOf, idOf } from './garage.js';
+import { MERCH, dressed, merchPrice, HOME_PAY } from './merch.js';
 
 const KEY = 'munistar.v2';
 export const STATS = [
@@ -67,7 +68,7 @@ const BOARD = (id) => {
   const [l, d, p, a, b] = HOLD[id], pin = ([n, who, v]) => ({ [`pin${n}`]: { label: `Closest to the pin, ${nth(n)}`, who, v } });
   return { low: { label: 'Low round', who: l[0], v: l[1] }, drive: { label: 'Longest drive', who: d[0], v: d[1] }, putt: { label: 'Longest putt holed', who: p[0], v: p[1] }, ...pin(a), ...pin(b) };
 };
-const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {}, thumb: null });
+const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {}, thumb: null, cups: {}, merch: {} });
 
 export class Career {
   constructor() {
@@ -80,7 +81,17 @@ export class Career {
     this.d = { ...fresh(), ...(d || {}) };
     if (!HOLD[this.d.course]) this.d.course = 'mulligan';
   }
+  // a copy from another phone
+  adopt(d) {
+    this.d = { ...fresh(), ...d, muted: this.d.muted, marks: this.d.marks, at: d.saved || Date.now() };
+    this.write();
+  }
   save() {
+    this.d.at = Date.now();
+    this.write();
+    if (this.onsave) this.onsave();
+  }
+  write() {
     try {
       localStorage.setItem(KEY, JSON.stringify(this.d));
     } catch (e) {
@@ -149,20 +160,64 @@ export class Career {
     return this.g && this.g.skill === s;
   }
 
+  // ---------- course merch. It is yours for good, whoever is wearing it ----------
+  get wear() {
+    return (this.g && this.g.wear) || {};
+  }
+  get look() {
+    return this.g ? dressed(this.g.look, this.wear) : {};
+  }
+  hasMerch(id, kind) {
+    return !!this.d.merch[`${id}:${kind}`];
+  }
+  // put it on, or take it off when it is already on
+  putOn(id, kind) {
+    const w = this.g.wear || (this.g.wear = {}), slot = kind === 'champ' ? 'shirt' : kind, v = slot === 'shirt' ? `${id}:${kind}` : id;
+    if (!this.hasMerch(id, kind)) return;
+    if (w[slot] === v) delete w[slot];
+    else w[slot] = v;
+    this.save();
+  }
+  wearing(id, kind) {
+    const w = this.wear;
+    return kind === 'hat' || kind === 'ball' ? w[kind] === id : w.shirt === `${id}:${kind}`;
+  }
+  buyMerch(id, kind) {
+    const p = merchPrice(kind, courseInfo(id).k);
+    if (kind === 'champ' || this.hasMerch(id, kind) || this.g.money < p) return false;
+    this.g.money -= p;
+    this.d.merch[`${id}:${kind}`] = 1;
+    this.putOn(id, kind);
+    return true;
+  }
+  award(id) {
+    this.d.merch[`${id}:champ`] = 1;
+    this.save();
+  }
+  // hat, shirt and ball from the course you are standing on
+  get localKit() {
+    const w = this.wear, id = this.d.course;
+    return w.hat === id && w.ball === id && String(w.shirt || '').startsWith(`${id}:`);
+  }
+  homePay(kind, id = this.d.course) {
+    const w = this.wear;
+    return (kind === 'hat' ? w.hat === id : String(w.shirt || '').startsWith(`${id}:`)) ? 1 + HOME_PAY : 1;
+  }
+
   // everything the physics needs to know about this golfer hitting this club
   mods(club) {
-    const g = this.g, d = g.dna, q = g.gear, wood = club.head === 'wood', wedge = ['PW', 'GW', 'SW', 'LW'].includes(club.id), iron = club.head === 'iron';
-    let power = 0.84 + 0.0027 * d.power;
+    const g = this.g, d = g.dna, q = g.gear, orb = this.wear.ball, wood = club.head === 'wood', wedge = ['PW', 'GW', 'SW', 'LW'].includes(club.id), iron = club.head === 'iron';
+    let power = (0.84 + 0.0027 * d.power) * (orb === 'quarry' ? 1.03 : 1);
     if (club.id === 'DR') power *= [1, 1.03, 1.07][q.driver] * (this.has('stick') ? 1.06 : 1);
     let straight = 1.5 - 0.0095 * d.accuracy;
     if (iron) straight *= [1, 0.85, 0.7][q.irons] * (this.has('iron') ? 0.5 : 1);
     const t = d.touch / 100;
     return {
       power, dev: straight, noise: (wedge ? 2.3 - 1.7 * t : 1.9 - 0.012 * d.accuracy) * (iron ? [1, 0.9, 0.8][q.irons] : 1),
-      rough: this.has('grinder') ? 0 : (1.45 - 0.009 * d.recovery) * (wedge ? [1, 0.8, 0.6][q.wedges] : 1),
+      rough: this.has('grinder') ? 0 : (1.45 - 0.009 * d.recovery) * (wedge ? [1, 0.8, 0.6][q.wedges] : 1) * (orb === 'coyote' ? 0.67 : 1),
       sand: this.has('sand') ? 0 : (1.45 - 0.009 * d.recovery) * [1, 0.8, 0.6][q.wedges],
       spin: (wedge ? 0.8 + 0.35 * t : 1) * [1, 1.02, 1.1][q.ball] * (wedge ? [1, 1.1, 1.22][q.wedges] : 1),
-      wind: (this.has('wind') ? 0.5 : 1) * [1, 0.88, 0.67][q.ball], wood,
+      wind: (this.has('wind') ? 0.5 : 1) * [1, 0.88, 0.67][q.ball] * (orb === 'harbor' ? 0.75 : 1), wood,
     };
   }
   cup(distM) {
@@ -246,16 +301,16 @@ export class Career {
   // a finished round: who you passed and what it paid
   post(id, tot) {
     const g = this.g, was = this.best(id), k = courseInfo(id).k, L = this.ladder(id).filter((q) => !q.beat && tot < q.v), out = { was, passed: L.map((q) => q.name), pay: 0, lines: [] };
-    const show = this.earn(10 * k);
+    const show = this.earn(10 * k * this.homePay('hat', id));
     out.pay += show;
     out.lines.push([`Finished nine`, show]);
     if (was !== null && tot < was) {
-      const v = this.earn(20 * k);
+      const v = this.earn(20 * k * this.homePay('hat', id));
       out.pay += v;
       out.lines.push([`Your best here, was ${was}`, v]);
     }
     L.reverse().forEach((q) => {
-      const v = this.earn(q.pay);
+      const v = this.earn(q.pay * this.homePay('hat', id));
       out.pay += v;
       out.lines.push([`Passed ${poss(q.name)} ${q.v}`, v]);
     });

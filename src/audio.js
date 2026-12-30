@@ -244,6 +244,10 @@ export class Sfx {
   tick() {
     this.tone(880, 0.04, { gain: 0.06, type: 'triangle' });
   }
+  spin(n) {
+    this.noise(0.16, { f0: 900 + n * 260, f1: 2600 + n * 300, q: 2.2, gain: 0.13 });
+    this.tone(620 + n * 110, 0.05, { gain: 0.05, type: 'triangle', f1: 900 + n * 160 });
+  }
   whoosh(power = 1) {
     this.play('whoosh', 0.18 + 0.4 * power, { rate: 0.8 + power * 0.3 }) || this.noise(0.28, { f0: 500, f1: 2600, q: 0.8, gain: 0.1 + 0.16 * power, attack: 0.12 });
   }

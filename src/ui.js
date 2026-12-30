@@ -1,6 +1,8 @@
 // Everything drawn in HTML: the watch, the swing pad, the stick and the menus.
 import { clamp, toYards, toPar } from './util.js';
 import { COURSES, S, courseInfo } from './course.js';
+import { localsOf, stakeFor, CROWN } from './crew.js';
+import { MERCH, KINDS, merchPrice, perk } from './merch.js';
 import { STATS, SKILLS, GEAR, Career, LOCALS, poss } from './career.js';
 import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf } from './garage.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
@@ -194,7 +196,8 @@ export class Watch {
     T(o.b, 0, -0.27, 0.23, '#f8edd0');
     T(o.m, 0, 0.21, 0.62, '#dfff00', 'italic 800', 'Kanit, Arial Black');
     T(o.f, 0, 0.45, 0.23, '#f8edd0');
-    T(`${o.score}   SHOT ${o.shot}`, 0, 0.66, 0.18, '#f8edd0', 700);
+    T(`${o.score}   SHOT ${o.shot}`, 0, o.vs ? 0.61 : 0.66, o.vs ? 0.16 : 0.18, '#f8edd0', 700);
+    if (o.vs) T(o.vs, 0, 0.745, o.vs.length > 22 ? 0.095 : 0.125, '#dfff00', 700);
     const top = [o.plays != null ? `PLAYS ${o.plays}` : '', o.pot ? `$${o.pot}` : ''].filter(Boolean).join('  ');
     if (top) T(top, 0, -0.655, 0.14, '#dfff00', 700);
   }
@@ -341,11 +344,13 @@ export class Menus {
   home() {
     const G = this.g, g = G.career.g;
     if (!g) return this.creator();
+    if (this.door && this.door()) return;
     G.lobby();
     const known = Object.keys(g.book).length;
     this.put(h('div', { class: 'sheet' }, h('div', { class: 'who' }, h('div', {}, h('h1', {}, g.name), h('span', {}, SKILLS.find((s) => s.id === g.skill).name, g.best ? `, best ${g.best}` : '')), h('b', {}, `$${g.money}`)),
       h('div', { class: 'stack' }, G.career.d.round ? h('button', { class: 'btn go', onclick: () => G.resume() }, `Back to hole ${G.career.d.round.r.i + 1}`) : null, h('button', { class: G.career.d.round ? 'btn' : 'btn go', onclick: () => this.play() }, G.career.d.round ? 'Start a new round' : 'Play nine'),
-        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, known ? 'Range' : 'Range: start here'), h('button', { class: 'btn', onclick: () => this.shop() }, 'Pro shop'), h('button', { class: 'btn', onclick: () => this.records() }, 'Records'), h('button', { class: 'btn', onclick: () => this.golfer() }, 'Your golfer'), h('button', { class: 'btn', style: 'grid-column:1/-1', onclick: () => G.garage() }, 'Cart shop')),
+        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, known ? 'Range' : 'Range: start here'), h('button', { class: 'btn', onclick: () => this.shop() }, 'Pro shop'), h('button', { class: 'btn', onclick: () => this.records() }, 'Records'), h('button', { class: 'btn', onclick: () => this.golfer() }, 'Your golfer'), h('button', { class: 'btn', onclick: () => this.friends() }, 'Friends'), h('button', { class: 'btn', onclick: () => this.cups() }, 'Tournaments'), h('button', { class: 'btn', style: 'grid-column:1/-1', onclick: () => G.garage() }, 'Cart shop')),
+        h('button', { class: 'btn quiet', onclick: () => (G.net.me ? this.me() : this.login(() => this.home())) }, G.net.me ? `Logged in as ${G.net.me.name}` : 'Log in to save your golfer'),
         h('button', { class: 'btn quiet', onclick: (e) => { const m = (G.career.d.muted = !G.career.d.muted); G.sfx.setMuted(m); G.career.save(); e.currentTarget.textContent = m ? 'Sound is off' : 'Sound is on'; } }, G.career.d.muted ? 'Sound is off' : 'Sound is on'))));
   }
 
@@ -379,10 +384,22 @@ export class Menus {
     this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about),
       h('div', { class: 'stack' },
         h('button', { class: 'btn go', onclick: () => go('casual') }, 'Play for the record'),
+        h('button', { class: 'btn', onclick: () => this.locals() }, 'Play a local'),
         h('button', { class: 'btn', disabled: m < skin, onclick: () => go('skins') }, `Skins with two locals, $${skin} a hole`),
         h('button', { class: 'btn', disabled: m < fee, onclick: () => go('open') }, `City Open, $${fee} entry, $${600 * c.k} to win`),
         h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => this.play(), 'data-back': true }, 'Other courses'))),
       m < fee && h('p', { style: 'margin:12px 0 0' }, `You have $${m}.`)));
+  }
+
+  // the regulars at this course, easiest first
+  locals() {
+    const G = this.g, C = G.career, L = C.g.locals || {}, id = G.course.id, all = localsOf(id), won = all.filter((q) => L[q.id] && L[q.id].w).length;
+    this.page('The regulars', h('p', {}, won === 3 ? `You have beaten everyone at ${courseInfo(id).name}. They want their money back.` : `Nine holes, low score takes the money. Beat all three and they pass the hat for $${CROWN * courseInfo(id).k} more.`),
+      all.map((q) => {
+        const s = stakeFor(G, q.rung), r = L[q.id];
+        return h('button', { class: 'item local', onclick: () => { G.sfx.tick(); G.startRound('match', { who: [q], round: { wager: s } }); } }, h('i', { class: 'face', style: `background:${q.look.shirt}` }, h('img', { alt: '', 'data-face': q.id })), h('div', {}, h('b', {}, q.name), h('small', {}, `${q.tag}.`), r ? h('small', { class: r.w ? 'next' : '' }, `You have won ${r.w}, lost ${r.l}`) : null), h('div', { class: 'v' }, `$${s}`));
+      }), h('button', { class: 'btn wide', style: 'margin-top:14px', onclick: () => this.games() }, 'Other games'));
+    G.faces(all, this.el);
   }
 
   // ---------- the cart shop. Tap to try it on, pay to keep it ----------
@@ -433,12 +450,74 @@ export class Menus {
     draw();
   }
 
-  shop() {
-    const G = this.g, C = G.career, g = C.g;
-    this.page('Pro shop', h('p', {}, `You have $${g.money}.`), Object.keys(GEAR).map((k) => {
-      const q = GEAR[k], i = g.gear[k], n = q.tiers[i + 1];
-      return h('div', { class: 'item' }, h('div', {}, h('b', {}, q.tiers[i][0]), h('small', {}, n ? `Next: ${n[0]}. ${n[2]}.` : 'Best in the shop.')), n ? h('button', { class: 'btn', disabled: g.money < n[1], onclick: () => { if (C.buy(k)) { G.sfx.cash(); this.shop(); } } }, `$${n[1]}`) : h('div', { class: 'v' }, 'Maxed'));
-    }), h('p', { style: 'margin-top:12px' }, 'A new driver flies differently, so you will need to hit it on the range again.'));
+  // clubs that help, clothes worth wearing, and everything you already own
+  shop(tab) {
+    const G = this.g, C = G.career, g = C.g, id = G.course.id, info = courseInfo(id), T = MERCH[id];
+    let at = tab || 'Clubs', sel = null;
+    const box = h('div', { class: 'shelf' }), blurb = h('p', { class: 'blurb' }), cash = h('b', {}), act = h('button', { class: 'btn go wide pin' });
+    const tabs = h('div', { class: 'tabs' }, ['Clubs', T.town, 'Closet'].map((t) => h('button', { onclick: () => { at = t; sel = null; G.sfx.tick(); G.tryOn(); draw(true); } }, t)));
+    // one thing on the shelf
+    const card = (key, src, name, tag, o = {}) => {
+      const im = h('img', { alt: '' });
+      Promise.resolve(src).then((u) => { im.src = u; im.className = 'on'; }).catch(() => {});
+      return h('button', { class: `prod${o.own ? ' own' : ''}${o.shut ? ' shut' : ''}`, 'aria-pressed': String(sel === key), onclick: () => { sel = sel === key ? null : key; G.sfx.tick(); if (o.pick) o.pick(sel === key); draw(); } }, h('span', { class: 'pic' }, im), h('b', {}, name), h('small', {}, tag));
+    };
+    const done = () => { act.textContent = 'Done'; act.disabled = false; act.onclick = () => this.home(); };
+    const offer = (label, price, buy) => {
+      const short = price > g.money;
+      act.textContent = short ? `$${(price - g.money).toLocaleString('en-US')} short` : `${label}, $${price.toLocaleString('en-US')}`;
+      act.disabled = short;
+      act.onclick = () => { if (buy()) { G.sfx.cash(); G.sfx.applause(0.25); sel = null; G.tryOn(); draw(); } };
+    };
+    const clubs = () => {
+      box.replaceChildren(...Object.keys(GEAR).map((k) => {
+        const q = GEAR[k], i = g.gear[k], n = q.tiers[i + 1], show = n ? i + 1 : i;
+        return card(k, G.studio.gear(k, show), q.tiers[show][0], n ? `$${n[1]}` : 'Yours, best there is', { own: !n });
+      }));
+      const k = sel, q = k && GEAR[k], i = k && g.gear[k], n = k && q.tiers[i + 1];
+      blurb.textContent = !k ? 'Tap something to see what it does.' : n ? `${n[2]}. You have ${q.tiers[i][0].toLowerCase()}.${k === 'driver' ? ' It flies differently, so hit it on the range again.' : ''}` : 'Nothing better in the shop.';
+      if (n) offer('Buy it', n[1], () => C.buy(k));
+      else done();
+    };
+    const wear = (m, kind) => (kind === 'hat' || kind === 'ball' ? { [kind]: m } : { shirt: `${m}:${kind}` });
+    const merch = () => {
+      box.replaceChildren(...KINDS.map((k) => {
+        const own = C.hasMerch(id, k), on = C.wearing(id, k);
+        return card(k, G.studio.merch(id, k), T[k].name, on ? (k === 'ball' ? 'In play' : 'Wearing it') : own ? 'Yours' : k === 'champ' ? 'Win it' : `$${merchPrice(k, info.k)}`, { own, shut: k === 'champ' && !own, pick: (on_) => k !== 'ball' && G.tryOn(on_ ? wear(id, k) : null) });
+      }));
+      const k = sel;
+      if (!k) {
+        blurb.textContent = C.localKit ? 'You are wearing the full set here: one extra spin on every shot.' : 'Yours to keep, even after you retire. Hat, shirt and ball together, worn here, add a spin to every shot.';
+        return done();
+      }
+      const own = C.hasMerch(id, k);
+      blurb.textContent = k === 'champ' && !own ? `Not for sale. Beat all three regulars at ${T.town} and it is yours.` : perk(id, k);
+      if (own) {
+        const on = C.wearing(id, k);
+        act.disabled = false;
+        act.textContent = on ? (k === 'ball' ? 'Play your own ball' : 'Take it off') : k === 'ball' ? 'Play this ball' : 'Wear it';
+        act.onclick = () => { C.putOn(id, k); sel = null; G.sfx.tick(); G.tryOn(); draw(); };
+      } else if (k === 'champ') {
+        act.disabled = false;
+        act.textContent = 'See the regulars';
+        act.onclick = () => this.locals();
+      } else offer('Buy it', merchPrice(k, info.k), () => C.buyMerch(id, k));
+    };
+    const closet = () => {
+      const L = Object.keys(C.d.merch).map((q) => q.split(':')).filter(([m, k]) => MERCH[m] && MERCH[m][k]);
+      box.replaceChildren(...L.map(([m, k]) => card(`${m}:${k}`, G.studio.merch(m, k), MERCH[m][k].name, C.wearing(m, k) ? (k === 'ball' ? 'In play' : 'Wearing it') : MERCH[m].town, { own: true, pick: () => { C.putOn(m, k); sel = null; G.tryOn(); } })));
+      blurb.textContent = L.length ? 'Tap to put it on or take it off.' : 'Nothing in here yet. Every course sells its own.';
+      done();
+    };
+    const draw = (top) => {
+      const el = this.el.querySelector('.sheet'), y = el ? el.scrollTop : 0;
+      cash.textContent = `$${g.money.toLocaleString('en-US')}`;
+      [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === at)));
+      (at === 'Clubs' ? clubs : at === 'Closet' ? closet : merch)();
+      if (el) el.scrollTop = top ? 0 : y;
+    };
+    this.put(h('div', { class: 'sheet mk shop' }, h('div', { class: 'wallet' }, h('h2', {}, 'Pro shop'), cash), tabs, blurb, box, act, h('button', { class: 'btn wide quiet', style: 'margin-top:4px', 'data-back': true, onclick: () => this.home() }, 'Back to the clubhouse')));
+    draw();
   }
 
   records() {
@@ -453,7 +532,7 @@ export class Menus {
 
   golfer() {
     const G = this.g, g = G.career.g, ids = Object.keys(g.book);
-    this.page(g.name, this.stats(g.dna), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(g.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(g.look); }), g.fixed ? h('p', {}, `${g.fixed} ${g.fixed === 1 ? 'divot or ball mark' : 'divots and ball marks'} fixed.`) : null, h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
+    this.page(g.name, this.stats(g.dna), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(G.career.look); }), g.fixed ? h('p', {}, `${g.fixed} ${g.fixed === 1 ? 'divot or ball mark' : 'divots and ball marks'} fixed.`) : null, h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
       h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.retire() }, 'Retire'));
   }
 
@@ -465,6 +544,12 @@ export class Menus {
       h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => { C.retire(); this.creator(); } }, 'Retire, start fresh'));
   }
 
+  // a bare scorecard
+  sheetOf(pars, rows) {
+    const tot = (a) => a.reduce((x, y) => x + y, 0), cell = (v, p) => h('td', {}, h('i', { class: v < p ? (v < p - 1 ? 'm u2' : 'm u1') : v > p ? (v > p + 1 ? 'm o2' : 'm o1') : 'm' }, String(v)));
+    const row = (n, a, cls) => h('tr', { class: cls || '' }, h('th', {}, n), a.map((v, i) => (cls === 'head' || cls === 'par' ? h('td', {}, String(v)) : cell(v, pars[i]))), h('td', { class: 'tot' }, cls === 'head' ? 'Tot' : String(tot(a))));
+    return h('table', { class: 'score' }, row('Hole', pars.map((_, i) => i + 1), 'head'), row('Par', pars, 'par'), rows.map((r) => row(...r)));
+  }
   results(o) {
     const pars = o.pars, tot = (a) => a.reduce((x, y) => x + y, 0), G = this.g, C = G.career;
     // circles under par, squares over, doubled for two or more
@@ -478,7 +563,7 @@ export class Menus {
       o.lines.map((l) => h('p', { class: 'news' }, l)),
       h('div', { class: 'pays' }, o.post.lines.map(([t, v]) => h('div', {}, h('span', {}, t), h('b', {}, `$${v}`)))),
       h('p', {}, gap > 0 ? `${gap} off the course record${nx ? `. Next up: ${poss(nx.name)} ${nx.v}, worth $${nx.pay}` : ''}.` : gap === 0 ? 'That ties the course record. One better takes it.' : 'The course record is yours.'),
-      h('button', { class: 'btn go wide', onclick: () => { G.lobby(); this.games(); } }, 'Play it again'),
+      h('button', { class: 'btn go wide', onclick: () => { G.lobby(); if (o.cup) this.cupBoard(o.cup); else if (o.live) this.friends(); else this.games(); } }, o.cup ? 'Leaderboard' : o.live ? 'Play with friends again' : 'Play it again'),
       h('div', { class: 'cols', style: 'margin-top:10px' }, h('button', { class: 'btn', onclick: () => G.brag.round(o) }, 'Share your card'), h('button', { class: 'btn', 'data-back': true, onclick: () => this.home() }, 'Clubhouse')))));
   }
 }

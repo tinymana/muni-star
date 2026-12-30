@@ -39,6 +39,9 @@ export class Cart {
     this.seat = new THREE.Group();
     this.seat.position.set(0.262, 0.3, -0.33);
     this.body.add(this.seat);
+    this.seat2 = new THREE.Group(); // room for one more
+    this.seat2.position.set(-0.262, 0.3, -0.33);
+    this.body.add(this.seat2);
     world.scene.add(this.g);
     this.x = this.z = this.yaw = this.v = this.steer = this.bob = this.bobV = 0;
     this.pitch = this.roll = 0;

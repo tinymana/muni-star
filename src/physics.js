@@ -24,6 +24,7 @@ SURF[S.WATER] = SURF[S.ROUGH];
 SURF[S.TEE] = SURF[S.FAIRWAY];
 SURF[S.OB] = SURF[S.ROUGH];
 SURF[S.PATH] = { e: 0.62, tf: 0.86, grip: 0.05, mu: 0.1 };
+const SPIN_GRIP = 2.8; // a green takes all of a swipe's spin, a fairway about half, rough very little
 const GREEN_MU = SURF[S.GREEN].mu;
 export const GREEN_DECEL = GREEN_MU * G;
 export function setPlace({ g = 1, air = 1 } = {}, stimp = 8.5) {
@@ -217,6 +218,8 @@ export class BallSim {
     this.wy = l.spin[1];
     this.wz = l.spin[2];
     this.mode = l.putt ? 'roll' : 'air';
+    this.bite = this.hook = 0;
+    this.bounceDir = null;
     this.time = 0;
     this.bounces = 0;
     this.firstLand = null;
@@ -234,15 +237,39 @@ export class BallSim {
     if (this.onEvent) this.onEvent(type, data);
   }
 
-  // Mid-air spin from the player's swipes. back > 0 adds backspin, side > 0 curves right.
+  // Mid-air spin from the player's swipes, one unit a swipe. back > 0 bites and zips back, back < 0 runs on, side > 0 curves right.
+  // It bends the flight a little; most of it is saved for the ground, where you can see it.
   addSpin(back, side) {
     if (this.mode !== 'air') return;
     const h = Math.hypot(this.vx, this.vz) || 1;
     const rx = -this.vz / h;
     const rz = this.vx / h;
-    this.wx += rx * back;
-    this.wz += rz * back;
-    this.wy -= side;
+    this.bite = (this.bite || 0) + back;
+    if (back > 0) {
+      this.wx += rx * 22 * back;
+      this.wz += rz * 22 * back;
+    } else if (back < 0) {
+      this.wx *= 0.93;
+      this.wz *= 0.93;
+    }
+    this.wy -= side * 34;
+    this.hook = (this.hook || 0) + side;
+  }
+  // what is left of those swipes when the ball meets the ground
+  grab(sv) {
+    const b = this.bite || 0, s = this.hook || 0;
+    if ((!b && !s) || !this.bounceDir) return;
+    const [ux, uz] = this.bounceDir, g = clamp(sv.grip * SPIN_GRIP, 0, 1.15);
+    const less = (v, m) => Math.sign(v) * m * (1 - Math.exp(-Math.abs(v) / m)); // each swipe adds a little less than the last
+    const dv = b > 0 ? -less(b, 3) * 0.98 * g : -less(b, 3) * (sv.grip < 0.1 ? 0.8 : 0.25 + 6 * sv.mu), k = less(s, 3) * 0.42 * g;
+    this.vx += ux * dv - uz * k;
+    this.vz += uz * dv + ux * k;
+    // even the best wedge only comes back so far
+    const v = this.vx * ux + this.vz * uz, over = b > 0 ? Math.min(0, v + 3) : 0;
+    this.vx -= ux * over;
+    this.vz -= uz * over;
+    this.bite = b * 0.5;
+    this.hook = s * 0.4;
   }
 
   get speed() {
@@ -258,9 +285,12 @@ export class BallSim {
   }
 
   // advance by a frame's worth of time
-  advance(dt) {
+  advance(dt, each) {
     let n = Math.min(Math.ceil(dt / DT), 12);
-    while (n-- > 0 && (this.mode === 'air' || this.mode === 'roll')) this.step();
+    while (n-- > 0 && (this.mode === 'air' || this.mode === 'roll')) {
+      if (each) each();
+      this.step();
+    }
   }
 
   settle() {
@@ -386,6 +416,10 @@ export class BallSim {
       return;
     }
 
+    if (!this.bounceDir) {
+      const h = Math.hypot(this.vx, this.vz) || 1;
+      this.bounceDir = [this.vx / h, this.vz / h];
+    }
     let tx = this.vx - vn * nx;
     let ty = this.vy - vn * ny;
     let tz = this.vz - vn * nz;
@@ -401,6 +435,7 @@ export class BallSim {
     this.vx = tx - e * vn * nx;
     this.vy = ty - e * vn * ny;
     this.vz = tz - e * vn * nz;
+    this.grab(sv);
     this.wx *= 0.45;
     this.wy *= 0.45;
     this.wz *= 0.45;
