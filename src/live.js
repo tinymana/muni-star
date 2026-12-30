@@ -124,6 +124,9 @@ export class Live {
     this.lastId = o.id;
     this.say({ k: 's', c: o.ci, a: r4(o.aim), t: r2(o.top), l: { putt: o.l.putt, vel: o.l.vel.map(r4), spin: o.l.spin.map(r4) }, id: o.id, w: [r4(o.w.x), r4(o.w.z)], e: o.tee ? 1 : 0, u: r4(o.cup), x: r4(o.from.x), z: r4(o.from.z) });
   }
+  react(i) {
+    this.say({ k: 'e', e: i });
+  }
   spin(t, b, s) {
     this.say({ k: 'k', id: this.lastId, t, b, v: s });
   }
@@ -176,6 +179,13 @@ export class Live {
       return;
     }
     if (m.k === 'q') return void (M.live && M.far() < 90 && G.sfx.horn(M.cart && M.cart.skin.on.horn));
+    if (m.k === 'e') {
+      // no more than one every half second from anybody
+      const now = performance.now();
+      if (now - (p.faced || -1e9) < 500) return;
+      p.faced = now;
+      return void G.showFace(p.name, m.e | 0, M);
+    }
     if (m.k === 'x') return void this.skip.add(m.who);
     if (m.k === 'c') return void this.take(m.S);
     if (m.k === 'h') {

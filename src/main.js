@@ -17,6 +17,9 @@ import { clubGeo, paintBall, dressed } from './merch.js';
 import { Net } from './net.js';
 import { Live } from './live.js';
 import './online.js';
+import { Board } from './board.js';
+import { Practice } from './practice.js';
+import { React } from './react.js';
 import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName, LITE, LoadError, reloadLite, started, wait } from './util.js';
 
 const MPH = 0.44704, PUTT_MAX = 18.3;
@@ -60,6 +63,7 @@ class Game {
     await this.level(this.career.d.course);
     if (r.getContext().isContextLost()) throw new Error('3D graphics stopped');
     this.menus.title();
+    this.pull();
     this.loading(false);
     r.setAnimationLoop(() => this.tick());
     this.live = true;
@@ -201,6 +205,7 @@ class Game {
     this.startRound('live', { setup: v.setup, live: v, round: { me: [...me.card], st: me.card.map(() => ({ f: null, g: 0, p: 0 })), kind: v.mode, i: me.card.length } });
     // your phone rang mid-hole: pick up where you were
     const s = this.career.d.live;
+    if (s && s.code === v.code && s.rid) this.round.rid = s.rid;
     if (v.mode !== 'scramble' && s && s.code === v.code && s.i === me.card.length && s.strokes && s.ball) {
       [this.strokes, this.ball, this.hs, this.teed, this.found] = [s.strokes, s.ball, s.hs || this.hs, true, true];
       this.putBall(false);
@@ -346,12 +351,13 @@ class Game {
   }
 
   hudIs(k) {
-    $('#hud').classList.remove('range', 'shot');
-    if (k) $('#hud').classList.add(k);
+    $('#hud').classList.remove('range', 'shot', 'drill', 'chip');
+    if (k) $('#hud').classList.add(...k.split(' '));
   }
   hud(on) {
     $('#hud').hidden = !on;
-    this.hudIs(this.mode === 'range' ? 'range' : '');
+    this.hudIs(this.mode === 'range' ? 'range' : this.mode === 'green' ? 'shot drill' : '');
+    this.reactBar();
     if (on) return;
     this.pad.show(false);
     this.stick.show(false);
@@ -467,6 +473,7 @@ class Game {
     $('#tagFix').addEventListener('click', () => this.fix());
     $('#watch').addEventListener('click', () => this.raiseWatch());
     $('#horn').addEventListener('click', () => this.honk());
+    $('#emo').addEventListener('click', () => this.toggleFaces());
     $('#radio').addEventListener('click', () => this.radio.next());
     $('#wrist').addEventListener('click', () => this.glance());
     addEventListener('keydown', (e) => {
@@ -525,12 +532,13 @@ class Game {
     if (mode === 'open') C.g.money -= 100 * k;
     C.g.rounds++;
     C.save();
+    this.pull().then(() => this.signIn()).catch(() => {});
     const q = this.course.holes[this.round.i];
     this.cart.place(q.cart[0], q.cart[1], Math.PI);
     this.hud(true);
     this.beginHole(this.round.i, true);
     this.sfx.setScene('play');
-    if (mode === 'match') this.say(`${short(who[0].name)}: ${who[0].line}`, 4600);
+    if (mode === 'match') setTimeout(() => this.crew && this.crew.speak && this.crew.speak(this.crew.P[0], 'hi', true), 500);
     else if (mode === 'skins' || mode === 'open') this.talk(mode, 3200);
     else if (mode !== 'live') this.talk(`hello_${this.course.id}`, 5200);
     else this.say(`Hole ${this.hole.n}, ${this.hole.name}. Par ${this.hole.par}.`, 3600);
@@ -544,7 +552,7 @@ class Game {
     const r = this.round;
     if (r && this.crew) r.crew = this.crew.save();
     if (r && r.mode !== 'live') this.career.d.round = { course: this.course.id, r, pins: this.pins, wind: this.wind, strokes: this.strokes, hs: this.hs, ball: this.teed ? this.ball : null, lie: this.lie };
-    if (r && r.mode === 'live') this.career.d.live = { code: this.crew.code, i: r.i, strokes: this.strokes, ball: this.teed ? this.ball : null, hs: this.hs };
+    if (r && r.mode === 'live') this.career.d.live = { code: this.crew.code, i: r.i, strokes: this.strokes, ball: this.teed ? this.ball : null, hs: this.hs, rid: r.rid };
     if (r && r.cup) this.career.d.cups[r.cup] = this.career.d.round;
     this.career.save();
   }
@@ -782,6 +790,10 @@ class Game {
     if (this.state !== 'aim' || this.mode === 'range' || this.lie === S.GREEN || !this.canPutt()) return;
     this.flat = this.club.head !== 'putter';
     this.sfx.clubs();
+    if (this.mode === 'green') {
+      this.drill.flat = this.flat;
+      return this.setDown();
+    }
     this.address();
   }
   // off the green the ball needs more of a hit to get there
@@ -807,7 +819,7 @@ class Game {
       for (let i = CLUBS.length - 2; i >= first; i--) if (far(CLUBS[i]) >= w * 0.98) { ci = i; break; }
     }
     this.lineDirty = true;
-    if (this.lie === S.FAIRWAY && this.career.scars.some((s) => !s.ok && Math.hypot(s.x - b.x, s.z - b.z) < 0.45) && this.strokes && this.mode !== 'range') {
+    if (this.lie === S.FAIRWAY && this.career.scars.some((s) => !s.ok && Math.hypot(s.x - b.x, s.z - b.z) < 0.45) && this.strokes && this.round) {
       this.lie = S.ROUGH;
       this.talk('divot', 4500);
     }
@@ -821,7 +833,7 @@ class Game {
     this.pose = 'golf';
     this.sw = { pull: 0, top: 0, t: 0, thru: 0 };
     this.setClub(ci);
-    this.hudIs(this.mode === 'range' ? 'range' : 'shot');
+    this.hudIs(this.mode === 'range' ? 'range' : this.mode === 'green' ? `shot drill${this.club.head === 'putter' ? '' : ' chip'}` : 'shot');
     const two = this.mode !== 'range' && this.lie !== S.GREEN && this.canPutt();
     $('#club').classList.toggle('two', two);
     $('#club').dataset.k = two ? 'C' : 'E';
@@ -845,6 +857,7 @@ class Game {
   aimButtons() {
     const read = this.mode !== 'range' && this.club.head === 'putter' && this.toPin > 1.5;
     if (this.mode === 'range') return this.action(null, null, 'Done', () => this.leaveRange());
+    if (this.mode === 'green') return this.action(read ? ['Read it', 'Other side', 'Stand up'][this.crouch] : null, () => this.stoop(), 'Done', () => this.leaveGreen());
     this.action(read ? ['Read it', 'Other side', 'Stand up'][this.crouch] : null, () => this.stoop(), 'Step away', () => this.stepAway());
   }
   // get down behind the ball, then behind the hole, and let the ground tell you
@@ -857,6 +870,7 @@ class Game {
     this.aimButtons();
   }
   stepClub(d) {
+    if (this.mode === 'green' && this.state === 'aim' && this.club.head !== 'putter') return this.drillClub(d);
     if (this.mode !== 'range' || this.state !== 'aim') return;
     const n = CLUBS.length - 1;
     this.rangeClub = (this.ci + d + n) % n;
@@ -1129,14 +1143,14 @@ class Game {
     const y = c.heightAt(b.x, b.z);
     if (this.lie === S.SAND) this.world.burst(b.x, y, b.z, this.fly.dir, 'sand');
     else if (!putt && !this.fly.fromTee && power > 0.35) this.world.burst(b.x, y, b.z, this.fly.dir, 'turf');
-    if (!putt && this.club.head !== 'wood' && power > 0.45 && this.mode !== 'range' && [S.FAIRWAY, S.ROUGH, S.TEE, S.FRINGE].includes(this.lie)) this.scar(b.x + this.fly.dir.x * 0.09, b.z + this.fly.dir.z * 0.09, this.aim, 'divot');
+    if (!putt && this.club.head !== 'wood' && power > 0.45 && this.round && [S.FAIRWAY, S.ROUGH, S.TEE, S.FRINGE].includes(this.lie)) this.scar(b.x + this.fly.dir.x * 0.09, b.z + this.fly.dir.z * 0.09, this.aim, 'divot');
     this.world.tee.visible = false;
     this.line.visible = false;
     this.pad.show(false);
     $('#club').hidden = true;
     this.action();
     this.spinShow(0, 0);
-    if (this.mode !== 'range') this.keep(); // hanging up mid-flight still costs you the stroke
+    if (this.round) this.keep(); // hanging up mid-flight still costs you the stroke
     if (!putt) this.hint('spin', 'Flick while it flies. Down to bite, up to run, sideways to bend it.', 4500);
   }
 
@@ -1179,7 +1193,7 @@ class Game {
       if (far < 90 && d.surface !== S.PATH) this.sfx.land(d.surface === S.SAND ? 'sand' : d.surface === S.GREEN || d.surface === S.FRINGE ? 'green' : 'turf', (d.impact / 16) * k);
       if (d.surface === S.SAND && d.first) this.world.burst(s.x, s.y, s.z, { x: 0, z: 0 }, 'sand');
       if (d.surface === S.PATH) this.sfx.clack((d.impact / 12) * k);
-      if (d.surface === S.GREEN && d.first && d.impact > 7 && this.mode !== 'range') this.scar(s.x, s.z, 0, 'mark');
+      if (d.surface === S.GREEN && d.first && d.impact > 7 && this.round) this.scar(s.x, s.z, 0, 'mark');
     } else if (t === 'water') {
       this.sfx.splash();
       this.world.burst(s.x, s.y, s.z, { x: 0, z: 0 }, 'water');
@@ -1208,6 +1222,7 @@ class Game {
   settle() {
     const s = this.sim, c = this.course, f = this.fly, b = this.prev;
     if (this.mode === 'range') return this.rangeShot();
+    if (this.mode === 'green') return this.greenShot();
     if (this.crew && this.crew.scr) return this.crew.myBall(s);
     if (s.mode === 'holed') return this.holed();
     const off = wrap(Math.atan2(s.x - b.x, -(s.z - b.z)) - Math.atan2(f.dir.x, -f.dir.z));
@@ -1273,13 +1288,6 @@ class Game {
     return true;
   }
 
-  tryRecord(k, v, lower, text) {
-    const o = this.career.record(k, v, lower);
-    if (!o) return;
-    this.round.news.push(`${o.label}: ${text}, beating ${o.who}.`);
-    setTimeout(() => { this.shout('Course record', `${o.label}: ${text}`, 3800); this.sfx.voice('record'); this.sfx.applause(1); }, 2300);
-  }
-
   showBall(sec) {
     this.beacon.visible = true;
     this.beaconT = sec;
@@ -1306,6 +1314,8 @@ class Game {
     }
     this.state = 'holed';
     this.holdT = this.doneFor = 0;
+    if (r.me.length === 9) this.signCard();
+    else if (r.claims && r.claims.length) this.settleClaims(r, this.course.id);
     this.pad.show(false);
     $('#club').hidden = true;
     this.action();
@@ -1398,8 +1408,8 @@ class Game {
     }
     if (r.kind === 'scramble') return this.teamOver();
     const C = this.career, tot = r.me.reduce((a, b) => a + b, 0), pars = this.course.holes.map((q) => q.par), par = pars.reduce((a, b) => a + b, 0);
-    const old = C.record('low', tot, true), lines = [...r.news];
-    if (old) lines.unshift(`Course record. ${old.who} had it at ${old.v}.`);
+    const lines = [...r.news], old = this.brokeIt(tot, lines);
+    if (old) lines.unshift(old.who === 'You' ? `Course record. You had it at ${old.v} yourself.` : `Course record. ${old.who} had it at ${old.v}.`);
     if (!C.g.best || tot < C.g.best) C.g.best = tot;
     const info = courseInfo(this.course.id), post = C.post(info.id, tot), opened = C.unlock(info.id, tot - par);
     opened.forEach((c) => lines.push(`New course open: ${c.name}.`));
@@ -1456,15 +1466,16 @@ class Game {
       this.sfx.voice('champ');
     } else if (opened.length) this.sfx.win();
     this.brag.clear();
-    this.menus.results({ head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores] })), pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
+    this.menus.results({ head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores] })), pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
+    const beat = r.mode === 'match' && tot !== this.crew.P[0].scores.reduce((a, b) => a + b, 0) ? this.crew.P[0] : null, lag = beat ? this.sfx.local(beat.w.id, tot > beat.scores.reduce((a, b) => a + b, 0) ? 'win' : 'lose', 1, 0.7) * 1000 + 900 : 0;
     if (!old && post.passed.length) {
       this.sfx.applause(0.7);
-      this.sfx.voice('climb');
+      setTimeout(() => this.sfx.voice('climb'), lag);
     }
     if (post.pay) setTimeout(() => this.sfx.cash(), 900);
     if (old) {
       this.sfx.applause(1);
-      this.sfx.voice('record');
+      setTimeout(() => this.sfx.voice('record'), lag);
     }
   }
 
@@ -1560,10 +1571,11 @@ class Game {
   }
   mulligan() {
     this.round.redo = 1;
+    const why = this.career.d.world ? ' This round is off the record board.' : '';
     this.strokes = this.prevN;
     this.ball = { ...this.prev };
     this.brag.clear();
-    this.say('That one never happened.', 3000);
+    this.say(`That one never happened.${why}`, 3400);
     this.sfx.applause(0.3);
     this.putBall(!this.strokes);
     this.jump(this.ball);
@@ -1608,7 +1620,7 @@ class Game {
   // the line a putt will take at a good pace, for Green Readers only
   readLine() {
     this.lineDirty = false;
-    const show = this.club.head === 'putter' && this.mode !== 'range' && this.career.has('reader');
+    const show = this.club.head === 'putter' && this.mode !== 'range' && (this.career.has('reader') || (this.mode === 'green' && this.drill.line));
     this.line.visible = show;
     if (!show) return;
     const c = this.course, b = this.ball, run = (p, every) => simulate(c, b, makeLaunch({ club: this.club, power: p, heading: this.aim, puttRange: this.puttMax() }), { x: 0, z: 0 }, { cup: false, every });
@@ -1727,10 +1739,10 @@ class Game {
       if (ok) this.doneFor += dt;
       const go = !ok && this.holdT > 2.4 ? W.wait() : null;
       if ($('#act').hidden === !!go) this.action(go, () => W.rush());
-      if (this.holdT > 3.6 && ok && this.doneFor > (this.round.mode === 'skins' || this.round.kind === 'skins' ? 3.8 : W ? 2 : 0)) this.after();
+      if (this.holdT > 3.6 && ok && !((this.handing || (W && this.sfx.talking)) && this.holdT < 9) && this.doneFor > (this.round.mode === 'skins' || this.round.kind === 'skins' ? 3.8 : W ? 2 : 0)) this.after();
     }
     // flag comes out for short putts
-    if (this.round) this.world.pinFlags[this.round.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
+    if (this.round || this.drill) this.world.pinFlags[this.round ? this.round.i : this.drill.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
     if (this.crew) this.crew.tick(dt);
     this.prompts();
     if (this.board && this.t > this.board.at && this.t > (this.sayEnd || 0) + 0.35 && ['walk', 'aim', 'drive'].includes(st) && !this.hints.some((q) => q.k === 'bag')) {
@@ -1960,6 +1972,7 @@ class Game {
     return best;
   }
 }
+Object.assign(Game.prototype, Board, Practice, React);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

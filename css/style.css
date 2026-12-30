@@ -315,3 +315,45 @@ tr.me td, tr.me th { color: var(--lime); }
 .prod.own small { color: var(--dim); }
 .prod.shut img { filter: brightness(0.35) saturate(0.4); }
 .shop > .btn.go.pin { margin-top: 14px; }
+
+/* ---- reactions ---- */
+#emo { right: calc(var(--r) + 12px); top: calc(var(--t) + 12px); width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line); }
+#emo[aria-expanded='true'] { border-color: var(--lime); color: var(--lime); }
+.pc #emo::before { position: absolute; left: -8px; top: 38px; margin: 0 !important; }
+#emos { right: calc(var(--r) + 70px); top: calc(var(--t) + 10px); display: flex; gap: 2px; padding: 3px 6px; border-radius: 30px; background: rgba(4, 23, 12, 0.94); border: 1px solid var(--line); z-index: 2; }
+#emos button { width: 44px; height: 50px; font-size: 29px; line-height: 1; display: grid; place-items: center; }
+#emos button:active { transform: scale(1.25); }
+@media (max-width: 380px) { #emos { right: calc(var(--r) + 66px); padding: 3px 2px; gap: 0; } #emos button { width: 41px; } }
+#feed { left: calc(var(--l) + 12px); top: calc(var(--t) + 76px); display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+.up #feed { top: calc(var(--t) + 182px); }
+#feed div { display: flex; align-items: center; gap: 8px; padding: 3px 14px 3px 8px; border-radius: 22px; background: var(--glass); font-size: 18px; animation: emo-in 0.3s cubic-bezier(0.2, 1.6, 0.4, 1), emo-out 0.4s 3.2s forwards; }
+#feed b { font-size: 27px; line-height: 1.15; font-weight: 400; }
+.mate em { position: absolute; left: 50%; bottom: 100%; font: 400 40px/1 var(--ui); animation: emo-up 2.6s ease-out forwards; }
+@keyframes emo-in { from { transform: scale(0.4); opacity: 0; } }
+@keyframes emo-out { to { opacity: 0; } }
+@keyframes emo-up { 0% { transform: translate(-50%, 14px) scale(0.3); opacity: 0; } 12% { transform: translate(-50%, 0) scale(1.15); opacity: 1; } 75% { transform: translate(-50%, -18px); opacity: 1; } 100% { transform: translate(-50%, -34px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { #feed div, .mate em { animation: none; transform: translate(-50%, 0); } #feed div { transform: none; } }
+
+/* ---- practice green ---- */
+#drill { display: none; }
+#hud.drill #drill { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; left: calc(var(--l) + 12px); top: calc(var(--t) + 12px); }
+#hud.drill #wrist, #hud.drill #watch { display: none; }
+#drill .seg { display: flex; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--glass); }
+#drill button { min-height: 46px; padding: 0 15px; font-size: 19px; font-weight: 700; }
+#drill .seg button + button { border-left: 1px solid var(--line); }
+#drill > button { border-radius: 14px; background: var(--glass); border: 1px solid var(--line); }
+#drill button[aria-pressed='true'] { background: var(--lime); color: var(--ink); }
+#hud.drill #card { top: calc(var(--t) + 24px); right: calc(var(--r) + 16px); font-size: 20px; }
+body:has(#hud.drill) #hud #say:not(#x) { top: calc(var(--t) + 262px) !important; }
+#hud.chip #prev, #hud.chip #next { display: grid; place-items: center; bottom: calc(var(--b) + 142px); width: 58px; height: 52px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); font: 700 34px/1 'Barlow Condensed', sans-serif; padding-bottom: 5px; }
+#pad s { position: absolute; left: 12px; right: 12px; height: 4px; margin-top: -2px; border-radius: 2px; background: #ff8a3d; box-shadow: 0 0 8px rgba(255, 138, 61, 0.9); text-decoration: none; }
+@media (max-height: 480px) {
+  #hud.drill #drill { flex-direction: row; flex-wrap: wrap; max-width: 62vw; }
+  body:has(#hud.drill) #hud #say:not(#x) { top: calc(var(--t) + 118px) !important; }
+}
+
+/* ---- somebody took your record ---- */
+.beaten { margin: 0 0 14px; padding: 12px 14px 14px; border-radius: 16px; background: rgba(255, 138, 61, 0.16); border: 1px solid rgba(255, 138, 61, 0.6); }
+.beaten b { font: italic 800 22px/1.1 var(--display); }
+.beaten p { margin: 6px 0 0; }
+.beaten .cols { margin-top: 12px; }

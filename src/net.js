@@ -10,7 +10,7 @@ const ME = 'munistar.me';
 export class Offline extends Error {}
 export class Closed extends Error {}
 export const SAY = {
-  name: 'Names are 2 to 16 letters or numbers.', pin: 'A PIN is 4 to 8 numbers.', taken: 'Somebody already has that name.', nobody: 'Nobody here goes by that name.', login: 'You have been signed out. Log in again.',
+  name: 'Names are 2 to 16 letters or numbers.', pin: 'A PIN is 4 to 8 numbers.', clean: 'Pick another name. Everybody will see this one.', taken: 'Somebody already has that name.', nobody: 'Nobody here goes by that name.', login: 'You have been signed out. Log in again.',
   code: 'No game with that code.', full: 'That one is full.', started: 'They have already teed off.', few: 'You need at least two players.', teams: 'Two on two needs four players, two on each side.', over: 'That tournament has finished.', ends: 'Pick a later deadline.', many: 'You already have five tournaments running.', bad: 'That did not work. Try again.', size: 'That save was too big.',
 };
 
@@ -77,7 +77,7 @@ export class Net {
     if (!this.me) return;
     clearTimeout(this.T);
     this.dirty = false;
-    const { muted, marks, ...d } = this.G.career.d;
+    const { muted, marks, world, top, newsSeen, ...d } = this.G.career.d;
     try {
       await this.mine('save', { p_data: { ...d, saved: Date.now() } }, { last, tries: last ? 1 : 2 });
     } catch (e) {

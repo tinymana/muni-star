@@ -68,7 +68,7 @@ const BOARD = (id) => {
   const [l, d, p, a, b] = HOLD[id], pin = ([n, who, v]) => ({ [`pin${n}`]: { label: `Closest to the pin, ${nth(n)}`, who, v } });
   return { low: { label: 'Low round', who: l[0], v: l[1] }, drive: { label: 'Longest drive', who: d[0], v: d[1] }, putt: { label: 'Longest putt holed', who: p[0], v: p[1] }, ...pin(a), ...pin(b) };
 };
-const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {}, thumb: null, cups: {}, merch: {} });
+const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {}, thumb: null, cups: {}, merch: {}, world: null, top: {}, newsSeen: 0 });
 
 export class Career {
   constructor() {
@@ -83,7 +83,7 @@ export class Career {
   }
   // a copy from another phone
   adopt(d) {
-    this.d = { ...fresh(), ...d, muted: this.d.muted, marks: this.d.marks, at: d.saved || Date.now() };
+    this.d = { ...fresh(), ...d, muted: this.d.muted, marks: this.d.marks, world: this.d.world, top: this.d.top, newsSeen: this.d.newsSeen, at: d.saved || Date.now() };
     this.write();
   }
   save() {
@@ -108,7 +108,14 @@ export class Career {
   get board() {
     return this.boardOf(this.d.course);
   }
+  // the board everybody shares when we have it, otherwise the one on this phone
   boardOf(id) {
+    const w = this.d.world && this.d.world[id];
+    if (w) {
+      const b = BOARD(id);
+      for (const k in b) if (w[k]) Object.assign(b[k], { v: w[k].v, who: w[k].who, mine: !!w[k].mine });
+      return b;
+    }
     return this.d.boards[id] || (this.d.boards[id] = BOARD(id));
   }
   // divots and ball marks belong to the course they were made on

@@ -1,6 +1,6 @@
 // Playing against the locals. They hit real shots, from where their ball really is, when it is their turn.
 import { Mate, BALLS } from './mates.js';
-import { think, after, localsOf, STAKE, CROWN } from './locals.js';
+import { think, after, localsOf, STAKE, CROWN, TALK } from './locals.js';
 import { S, courseInfo } from './course.js';
 import { clamp, toPar } from './util.js';
 
@@ -13,6 +13,9 @@ export class Match {
     this.G = G;
     this.P = who.map((w, i) => ({ w, name: w.name, n: 0, done: false, ball: null, scores: [], seat: i + 1, mate: new Mate(G, { name: short(w.name), look: w.look, seat: i + 1, color: BALLS[i + 1] }), ...(saved ? saved[i] : {}) }));
     this.cool = 2;
+    this.said = {};
+    this.hush = 0; // seconds until somebody may pipe up again
+    this.voices = G.sfx.people(G.course.id);
     this.P.forEach((p) => p.mate.load().then(() => { if (p.ball && !p.done) p.mate.lay(p.ball.x, p.ball.z); this.gather(p, true); }));
   }
   get opp() {
@@ -30,6 +33,37 @@ export class Match {
   }
   dispose() {
     this.P.forEach((p) => p.mate.dispose());
+  }
+
+  // out loud, with a caption. They do not talk over the starter, or all day long
+  speak(p, k, sure) {
+    const G = this.G, far = p.mate.live ? p.mate.far() : 10;
+    if (!sure && (this.hush > 0 || far > 140 || this.quick)) return false;
+    this.hush = 16 + Math.random() * 14;
+    // nobody wants to hear the same line all day; a face says it just as well
+    const id = `${p.w.id}_${k}`;
+    if (!sure && G.t - (this.said[id] ?? -1e9) < 240) {
+      if (k !== 'good') G.showFace(p.mate.name, k === 'you' ? 0 : 3, p.mate);
+      return false;
+    }
+    this.said[id] = G.t;
+    const go = () => {
+      if (G.crew !== this) return;
+      G.sfx.local(p.w.id, k, sure ? 1 : clamp(1.15 - far / 160, 0.35, 1));
+      G.say(`${short(p.name)}: ${TALK[p.w.id][k]}`, 1500 + TALK[p.w.id][k].length * 60);
+    };
+    // the first line can beat its own recording to the tee
+    if (k === 'hi') Promise.race([this.voices, new Promise((ok) => setTimeout(ok, 2500))]).then(go);
+    else go();
+    return true;
+  }
+  // whoever is closest has something to say about your shot
+  nearest() {
+    return this.P.filter((p) => p.mate.live).sort((a, b) => a.mate.far() - b.mate.far())[0];
+  }
+  react(i) {
+    const p = this.nearest();
+    if (p) this.G.replyTo(i, p);
   }
 
   // ---------- the hole ----------
@@ -90,6 +124,7 @@ export class Match {
       if (p.held > 9 && p.go) p.go();
     });
     this.cool -= dt;
+    this.hush -= dt;
     if (!['walk', 'aim', 'holed', 'drive'].includes(st) || !G.hole) return;
     if (this.P.some((p) => p.busy)) return;
     if (st === 'holed' && this.P.every((p) => p.done)) {
@@ -146,7 +181,8 @@ export class Match {
     } else {
       p.ball = { x, z };
       if (m.live) m.lay(x, z);
-      const line = how === 'water' ? `${short(p.name)} is wet.` : how === 'ob' ? `${short(p.name)} is out of bounds.` : null;
+      const near = Math.hypot(x - G.course.pin.x, z - G.course.pin.z), was = Math.hypot(from.x - G.course.pin.x, from.z - G.course.pin.z);
+      const spoke = G.state !== 'holed' && (how !== 'rest' ? this.speak(p, 'bad') : (p.w.id === 'pak' ? p.n === 1 && G.course.surfaceAt(x, z) === S.FAIRWAY : near < 3 && was > 35) && this.speak(p, 'good')), line = spoke ? null : how === 'water' ? `${short(p.name)} is wet.` : how === 'ob' ? `${short(p.name)} is out of bounds.` : null;
       if (line && G.state !== 'holed') G.say(line, 2600);
     }
     this.cool = this.quick || G.state === 'holed' ? 0.35 : 1.3;
@@ -158,7 +194,9 @@ export class Match {
     p.scores.push(p.n);
     if (p.mate.live) p.mate.orb.visible = false;
     const G = this.G, par = G.hole.par, d = p.n - par, how = p.n === 1 ? 'an ace' : d <= -2 ? 'eagle' : d === -1 ? 'birdie' : d === 0 ? 'par' : d === 1 ? 'bogey' : `a ${p.n}`;
-    if (!this.quick) G.say(`${short(p.name)} makes ${how}.`, 2600);
+    if (this.quick) return;
+    G.say(`${short(p.name)} makes ${how}.`, 2600);
+    if (d) setTimeout(() => !G.sfx.talking && this.G.crew === this && (d < 0 ? p.w.id !== 'pak' && this.speak(p, 'good') : d > 1 && this.speak(p, 'bad')), 1500);
   }
   // you have seen enough
   rush() {
@@ -196,8 +234,20 @@ export class Match {
   }
   spin() {}
   shot() {}
-  rest() {}
-  holedOut() {}
+  // a good one of yours does not go unnoticed
+  rest(x, z) {
+    const G = this.G, pin = G.course.pin, b = G.prev, p = this.nearest();
+    if (p && b && Math.hypot(x - pin.x, z - pin.z) < 3 && Math.hypot(b.x - pin.x, b.z - pin.z) > 35) setTimeout(() => G.crew === this && !G.sfx.talking && this.speak(p, 'you'), 1600);
+  }
+  holedOut(n) {
+    const G = this.G, p = this.nearest();
+    if (p && n < G.hole.par) setTimeout(() => {
+      if (G.crew !== this) return;
+      this.hush = Math.min(this.hush, 6);
+      this.speak(p, 'you');
+      p.mate.joy = p.mate.mode === 'stand' ? 1.9 : 0;
+    }, 2700);
+  }
 }
 
 export function stakeFor(G, rung) {

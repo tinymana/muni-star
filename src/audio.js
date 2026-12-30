@@ -57,6 +57,7 @@ export class Sfx {
       await get('sfx');
       get('voice');
       get('motor');
+      if (this.crowd && this.map[this.crowd]) get(this.crowd);
       this.sync();
     } catch (e) {
       this.map = null; // the synth carries on
@@ -111,6 +112,29 @@ export class Sfx {
     this.bed.gain.setTargetAtTime(0.45, now, 0.08);
     this.bed.gain.setTargetAtTime(1, this.voxEnd, 0.4);
     return true;
+  }
+
+  // the regulars talk too. Their lines come in one small file a course, fetched when one of them turns up
+  people(course) {
+    const n = `locals_${course}`;
+    if (this.crowd && this.crowd !== n) delete this.buf[this.crowd];
+    this.crowd = n;
+    if (this.ctx && this.map && this.map[n]) return this.file(n).catch(() => null);
+    return Promise.resolve(null);
+  }
+  // how long the line runs, or 0 when there is nothing to play. Waits for the starter to finish
+  local(id, k, gain = 1, when = 0) {
+    const n = this.crowd, b = n && this.buf[n], m = this.map && this.map[n] && this.map[n][`${id}_${k}`];
+    if (!b || !b.getChannelData || !m) return 0;
+    const now = this.ctx.currentTime, at = Math.max(when, (this.voxEnd || 0) - now + 0.15, 0);
+    this.vox = this.play(`${id}_${k}`, 0.95 * gain, { sheet: n, when: at });
+    this.voxEnd = now + at + m[1];
+    this.bed.gain.setTargetAtTime(0.45, now + at, 0.08);
+    this.bed.gain.setTargetAtTime(1, this.voxEnd, 0.4);
+    return at + m[1];
+  }
+  get talking() {
+    return !!this.ctx && this.ctx.currentTime < (this.voxEnd || 0);
   }
 
   // ambience and music. scene is 'menu' or 'play'
@@ -240,6 +264,9 @@ export class Sfx {
   }
   win() {
     this.play('win', 0.6);
+  }
+  pop() {
+    this.tone(520, 0.09, { gain: 0.07, type: 'sine', f1: 1040 });
   }
   tick() {
     this.tone(880, 0.04, { gain: 0.06, type: 'triangle' });

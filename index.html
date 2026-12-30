@@ -7,7 +7,22 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <title>MUNI STAR</title>
     <meta name="claude:search" content="MUNI STAR is a realistic 3D golf game set in the fictional city of Mulligan, by Tiny Mana Studios. Create a golfer with random DNA, learn your distances on the range, then play six nine-hole courses, from an easy muni to the moon, with only a yardage watch: swing with a thumb stick, drive the cart to find your ball, putt out, win skins, upgrade your clubs and chase the course records. A phone-first golf sim in the spirit of mid-2000s console golf." />
-    <link rel="icon" href="assets/art/logo.png" />
+    <meta name="description" content="Golf in the city of Mulligan. Six courses, one record board, and up to three friends on their own phones." />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Tiny Mana Studios" />
+    <meta property="og:title" content="MUNI STAR: come play nine" />
+    <meta property="og:description" content="Tap to tee off in the city of Mulligan. Free, right in your browser." />
+    <meta property="og:url" content="https://tinymana.github.io/muni-star/" />
+    <meta property="og:image" content="https://tinymana.github.io/muni-star/assets/art/share.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="A golfer at the top of his follow-through at sunset, with the Mulligan skyline behind the MUNI STAR logo" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="apple-mobile-web-app-title" content="MUNI STAR" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="assets/icon/icon-32.png" />
+    <link rel="apple-touch-icon" href="assets/icon/icon-180.png" />
     <link rel="stylesheet" href="css/style.css" />
     <script type="importmap">{ "imports": { "three": "./vendor/three/three.module.min.js" } }</script>
   </head>
@@ -17,6 +32,10 @@
       <button id="wrist" data-k="Tab" aria-label="Check your watch"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 6.6 9 2.5h6l.5 4.1M8.5 17.4 9 21.5h6l.5-4.1"/><circle cx="12" cy="12" r="6.4"/><path d="M12 8.8V12l2 1.5"/></svg></button>
       <button id="watch" aria-label="Yardage watch, open the hole map"><canvas width="340" height="340"></canvas></button>
       <div id="card"></div>
+      <div id="feed" role="status"></div>
+      <button id="emo" data-k="T" aria-label="React" aria-expanded="false" hidden><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.6"/><path d="M8.3 14c.8 1.5 2.1 2.3 3.7 2.3s2.900-.8 3.700-2.300M9 9.600h.01M15 9.600h.01"/></svg></button>
+      <div id="emos" hidden></div>
+      <div id="drill"></div>
       <div id="say" role="status"></div>
       <div id="shout"></div>
       <button id="club" data-k="E"><b></b><span></span><em>Change</em></button>
@@ -47,7 +66,7 @@
           if (sessionStorage.getItem('muni.fresh')) return;
           sessionStorage.setItem('muni.fresh', '1');
         } catch (x) { return; }
-        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
+        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch board practice react'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
           .then(function () { location.reload(); });
       });
     </script>
