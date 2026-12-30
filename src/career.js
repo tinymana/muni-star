@@ -1,4 +1,5 @@
 // Your one golfer: random DNA, the bag, the yardage book, money and the record board. Saved on this device.
+import { Life } from './life.js';
 import { makeRng } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
 import { Memory } from './history.js';
@@ -392,7 +393,7 @@ export class Career {
   }
 }
 
-Object.defineProperties(Career.prototype, { ...Object.getOwnPropertyDescriptors(Levels), ...Object.getOwnPropertyDescriptors(Memory) });
+Object.defineProperties(Career.prototype, { ...Object.getOwnPropertyDescriptors(Levels), ...Object.getOwnPropertyDescriptors(Memory), ...Object.getOwnPropertyDescriptors(Life) });
 
 // a local plays a hole
 export function localScore(par, skill, r = Math.random) {

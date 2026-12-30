@@ -12,6 +12,7 @@ import { notes, drawPin, tipOf } from './notes.js';
 import './memory.js';
 import './stats.js';
 import './mark.js';
+import './week.js';
 import { miles } from './history.js';
 import { faceOf } from './faces.js';
 import { Phone } from './call.js';
@@ -633,6 +634,7 @@ class Game {
     this.handOut();
     if (mode === 'match') this.round.bet = this.makeBet(o.game || 'low', this.round.wager);
     if (mode === 'open') C.g.money -= 100 * k;
+    if (['casual', 'skins', 'match', 'open'].includes(mode)) C.teeOff(this.course.id, this.slot ?? 1, mode === 'open');
     C.g.rounds++;
     C.save();
     this.pull().then(() => this.signIn()).catch(() => {});
@@ -1835,6 +1837,8 @@ class Game {
       text = v ? `${tot} strokes. The city owes you $${v}.` : `${tot} strokes. No check this time.`;
     }
     if (C.bonus > 1) lines.push(`${this.sky.r ? (this.sky.n ? 'A wet night' : 'The rain') : 'Playing at night'} paid ${Math.round((C.bonus - 1) * 100)}% more.`);
+    // and then there is the rest of the day
+    if (['casual', 'skins', 'match', 'open'].includes(r.mode)) C.home_().forEach(([t, v]) => lines.push(v ? `${t}, $${v}.` : /[.?!]$/.test(t) ? t : `${t}.`));
     this.dropRound();
     if (this.ahead) this.ahead.dispose();
     if (this.penny) this.penny.dispose();

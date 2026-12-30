@@ -569,3 +569,26 @@ button.tile:active { transform: scale(0.98); }
 .tile.shut b, .tile.shut em { opacity: 0.75; }
 @media (hover: hover) { button.tile .art { transition: transform 0.5s; } button.tile:hover .art { transform: scale(1.04); } }
 @media (min-width: 720px) { .in:has(.tiles) { max-width: 940px; } .tiles { grid-template-columns: 1fr 1fr; } }
+/* the tee sheet: the day, the job, and what it costs */
+.today { margin-top: 4px; }
+.today p { margin: 4px 0 0; }
+.when { display: flex; justify-content: space-between; align-items: baseline; font: italic 800 26px/1.1 var(--display); }
+.when span { color: var(--lime); }
+.today .cols { margin-top: 12px; }
+.week { display: grid; grid-template-columns: repeat(7, 26px); gap: 5px; margin-top: 9px; }
+.week i { height: 26px; display: grid; place-items: center; border-radius: 7px; font: 700 14px/1 inherit; font-style: normal; color: var(--dim); background: rgba(248, 237, 208, 0.08); }
+.week i.on { background: rgba(248, 237, 208, 0.78); color: var(--ink); }
+.week i.any { background: rgba(248, 237, 208, 0.3); color: var(--cream); }
+.week i.now { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--lime); }
+.tile em i { display: block; width: fit-content; margin: 6px 0 0 auto; padding: 5px 9px 6px; border-radius: 9px; background: rgba(4, 23, 12, 0.82); font: 700 17px/1 'Barlow Condensed', 'Arial Narrow', sans-serif; color: var(--lime); text-shadow: none; }
+.tile.full_ .art { filter: grayscale(0.85) brightness(0.55); }
+.tile.full_ em i { color: var(--cream); }
+.tile:disabled { opacity: 1; }
+.tee { margin: 10px 0 2px; }
+.tee .tabs button { height: auto; min-height: 56px; display: grid; align-content: center; gap: 3px; background: rgba(248, 237, 208, 0.07); }
+.tee .tabs b, .tee .tabs small { display: block; line-height: 1; }
+.tee .tabs small { font-size: 16px; }
+.tee .tabs button[aria-pressed='true'] { background: var(--lime); color: var(--ink); }
+.tee .tabs button:disabled { opacity: 0.4; }
+.tee .tip { margin-top: 8px; }
+.item.job { align-items: start; }

@@ -387,13 +387,16 @@ export class Menus {
   }
 
   play() {
-    const G = this.g, C = G.career;
-    this.page('Where to?', h('div', { class: 'tiles' }, COURSES.map((c) => {
+    const G = this.g, C = G.career, L = C.life;
+    if (L && L.new && !L.job) return this.jobs(true);
+    const bar = this.dayBar(), T = L && C.today_();
+    this.page('Where to?', bar, h('div', { class: 'tiles' }, COURSES.map((c) => {
       const open = C.isOpen(c), low = C.boardOf(c.id).low, own = C.d.world ? low.mine : low.who === C.g.name, best = C.best(c.id), nx = C.next(c.id);
       const wtf = c.tier === 'WTF' && !open, n = C.levelAt(c.id), art = h('img', { class: 'art', alt: '', src: `assets/art/course_${c.id}.jpg` });
       if (!open) return h('div', { class: `tile shut${wtf ? ' wtf' : ''}` }, art, h('em', {}, c.tier), h('div', {}, h('b', {}, wtf ? '???' : c.name), h('small', {}, c.need.text)));
-      return h('button', { class: 'tile', onclick: () => { G.sfx.tick(); G.go(c.id); } }, art, h('img', { class: 'crest', alt: '', src: crestUrl(c.id) }), h('em', {}, c.tier), h('div', {}, h('b', {}, c.name), h('small', {}, `${own ? `You hold the record, ${low.v}` : `Record ${low.v}, ${low.who}`}${best ? `. Your best ${best}` : ''}`), nx && h('small', { class: 'next' }, `Beat ${poss(nx.name)} ${nx.v} for $${nx.pay}`), h('i', { class: 'pips', role: 'img', 'aria-label': n >= TOP ? 'All ten levels' : `Level ${n} of ${TOP}` }, Array.from({ length: TOP }, (_, i) => h('u', { class: i < n ? 'on' : '' })))));
-    })));
+      const fee = T && this.tag(c.id, T);
+      return h('button', { class: `tile${fee && fee.shut ? ' full_' : ''}`, disabled: !!fee && fee.shut && !(C.raking(T) === c.id), onclick: () => { G.sfx.tick(); G.go(c.id); } }, art, h('img', { class: 'crest', alt: '', src: crestUrl(c.id) }), h('em', {}, c.tier, fee && h('i', {}, C.raking(T) === c.id ? 'Bring a rake' : fee.text)), h('div', {}, h('b', {}, c.name), h('small', {}, `${own ? `You hold the record, ${low.v}` : `Record ${low.v}, ${low.who}`}${best ? `. Your best ${best}` : ''}`), nx && h('small', { class: 'next' }, `Beat ${poss(nx.name)} ${nx.v} for $${nx.pay}`), h('i', { class: 'pips', role: 'img', 'aria-label': n >= TOP ? 'All ten levels' : `Level ${n} of ${TOP}` }, Array.from({ length: TOP }, (_, i) => h('u', { class: i < n ? 'on' : '' })))));
+    })), C.d.free && C.seasoned ? h('button', { class: 'btn wide quiet', style: 'margin-top:14px', onclick: () => { C.d.free = 0; if (C.life) C.life.new = C.life.job ? 0 : 1; C.save(); this.play(); } }, 'Turn real life on: jobs, green fees, tee times') : null);
   }
 
   // time of day and weather. k is {n, r}, both 0 or 1; pick hears about every change
@@ -411,14 +414,14 @@ export class Menus {
   games() {
     const G = this.g, m = G.career.g.money, c = courseInfo(G.course.id), go = (mode) => G.startRound(mode), skin = 20 * c.k, fee = 100 * c.k, u = G.today(c.id);
     G.weather(); // back to today, whatever the last round was played in
-    this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about), h('p', { class: 'cast' }, `${forecast(c.id, u, G.course.data.wind)} Everyone gets the same pins and wind until midnight.`), c.id === 'moon' ? null : this.skyPick({ ...G.sky }, (k) => { G.skyMine = { n: k.n, r: k.r }; G.weather(k.n, k.r); }),
-      h('div', { class: 'stack' },
-        h('button', { class: 'btn go', onclick: () => go('casual') }, 'Play for the record'),
-        h('button', { class: 'btn', onclick: () => this.locals() }, 'Play a local'),
-        h('button', { class: 'btn', disabled: m < skin, onclick: () => go('skins') }, `Skins with two locals, $${skin} a hole`),
-        h('button', { class: 'btn', disabled: m < fee, onclick: () => go('open') }, `City Open, $${fee} entry, $${600 * c.k} to win`),
-        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => G.toGreen() }, 'Practice green'), h('button', { class: 'btn', style: 'grid-column:1/-1', onclick: () => this.play(), 'data-back': true }, 'Other courses'))),
-      m < fee && h('p', { style: 'margin:12px 0 0' }, `You have $${m}.`)));
+    const acts = h('div', { class: 'stack' }), slot = this.slots(c.id, (at, cost) => { G.slot = at; const no = at === undefined, left = m - cost; acts.replaceChildren(
+        h('button', { class: 'btn go', disabled: no, onclick: () => go('casual') }, 'Play for the record'),
+        h('button', { class: 'btn', disabled: no, onclick: () => this.locals() }, 'Play a local'),
+        h('button', { class: 'btn', disabled: no || left < skin, onclick: () => go('skins') }, `Skins with two locals, $${skin} a hole`),
+        h('button', { class: 'btn', disabled: no || m < fee, onclick: () => go('open') }, `City Open, $${fee} entry${G.career.life ? ', green fee included' : ''}, $${600 * c.k} to win`),
+        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => G.toGreen() }, 'Practice green'), h('button', { class: 'btn', style: 'grid-column:1/-1', onclick: () => this.play(), 'data-back': true }, 'Other courses'))); });
+    this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about), h('p', { class: 'cast' }, `${forecast(c.id, u, G.course.data.wind)} Everyone gets the same pins and wind until midnight.`), c.id === 'moon' ? null : this.skyPick({ ...G.sky }, (k) => { G.skyMine = { n: k.n, r: k.r }; G.weather(k.n, k.r); }), slot, acts,
+      (slot || m < fee) && h('p', { style: 'margin:12px 0 0' }, `You have $${m}.`)));
   }
 
   // the regulars at this course, easiest first
@@ -703,7 +706,7 @@ export class Menus {
       o.steps > 0 && h('p', {}, `You walked ${o.steps.toLocaleString('en-US')} ${o.steps === 1 ? 'step' : 'steps'}, ${miles(o.walk)}.`),
       this.climbed(o.up),
       h('p', {}, !o.took && gap > 0 ? `${gap} off the course record${nx ? `. Next up: ${poss(nx.name)} ${nx.v}, worth $${nx.pay}` : ''}.` : o.took ? 'The course record is yours.' : gap === 0 ? 'That ties the course record. One better takes it.' : 'Lower than the course record.'),
-      h('button', { class: 'btn go wide', onclick: () => this.leave(() => { G.lobby(); if (o.cup) this.cupBoard(o.cup); else if (o.live) this.friends(); else this.games(); }) }, o.cup ? 'Leaderboard' : o.live ? 'Play with friends again' : 'Play it again'),
+      h('button', { class: 'btn go wide', onclick: () => this.leave(() => { G.lobby(); if (o.cup) this.cupBoard(o.cup); else if (o.live) this.friends(); else if (C.life) this.play(); else this.games(); }) }, o.cup ? 'Leaderboard' : o.live ? 'Play with friends again' : C.life ? `On to ${C.today_().name}` : 'Play it again'),
       h('div', { class: 'cols', style: 'margin-top:10px' }, h('button', { class: 'btn', onclick: () => G.brag.round(o) }, 'Share your card'), h('button', { class: 'btn', 'data-back': true, onclick: () => this.leave(() => this.home()) }, 'Clubhouse')))));
   }
 }

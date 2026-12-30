@@ -79,6 +79,8 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/day.js` | The day everybody shares: pins, wind, gusts, forecast |
 | `src/trouble.js` | Drops, re-hits and unplayable lies |
 | `src/nerve.js` | How much is riding on a stroke, and what it does to the pad |
+| `src/life.js` | Jobs, shifts, green fees, tee times that fill up, and what comes up on the day |
+| `src/week.js` | The tee sheet and the job pages |
 | `src/bets.js` | Handicap strokes, match play, Nassau, presses, side bets |
 | `src/course.js` | Loads a baked course and answers what is underfoot |
 | `src/career.js` | Golfer DNA, money, gear, yardage book, records |
