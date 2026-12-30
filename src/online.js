@@ -3,6 +3,8 @@ import { h, $, Menus, toPar } from './ui.js';
 import { COURSES, courseInfo } from './course.js';
 import { Offline, Closed, SAY, HOME } from './net.js';
 import { MODES } from './live.js';
+import { skyName } from './sky.js';
+const skyOf = (v) => { const k = v.setup && v.setup.sky; return v.course !== 'moon' && k && (k[0] || k[1]) ? skyName({ n: k[0], r: k[1] }) : ''; };
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const go = (t, fn, cls = '') => h('button', { class: `btn ${cls}`, onclick: fn }, t);
@@ -90,6 +92,7 @@ Object.assign(Menus.prototype, {
   async crewDoor(code = '') {
     const G = this.g;
     let mode = 'stroke', course = G.course.id;
+    const sky = { ...G.sky }, skies = h('div', {}), dress = () => skies.replaceChildren(...(course === 'moon' ? [] : [this.skyPick(sky, () => {})]));
     const box = h('input', { type: 'text', maxlength: 5, placeholder: 'Code', 'aria-label': 'Game code', autocapitalize: 'characters', autocomplete: 'off', value: code, class: 'code' });
     const join = async (e) => {
       e && e.preventDefault();
@@ -98,10 +101,11 @@ Object.assign(Menus.prototype, {
     };
     const form = h('form', { class: 'form row', onsubmit: join }, box, h('button', { class: 'btn go', type: 'submit' }, 'Join'));
     const modes = h('div', { class: 'picks' }), draw = () => modes.replaceChildren(...Object.entries(MODES).map(([k, [t, d]]) => h('button', { type: 'button', 'aria-pressed': String(mode === k), onclick: () => { mode = k; draw(); } }, h('b', {}, t), h('small', {}, d))));
-    const sel = h('select', { 'aria-label': 'Course', onchange: (e) => (course = e.target.value) }, COURSES.filter((c) => G.career.isOpen(c)).map((c) => h('option', { value: c.id, selected: c.id === course || null }, `${c.name}, ${c.tier.toLowerCase()}`)));
-    const make = h('button', { class: 'btn go wide', onclick: async (e) => { const v = await this.ask(e.currentTarget, () => G.net.mine('group_new', { p_course: course, p_mode: mode, p_setup: G.day(), p_kit: this.kit() })); if (v) this.seat(v); } }, 'Start a game');
+    const sel = h('select', { 'aria-label': 'Course', onchange: (e) => { course = e.target.value; dress(); } }, COURSES.filter((c) => G.career.isOpen(c)).map((c) => h('option', { value: c.id, selected: c.id === course || null }, `${c.name}, ${c.tier.toLowerCase()}`)));
+    const make = h('button', { class: 'btn go wide', onclick: async (e) => { const v = await this.ask(e.currentTarget, () => G.net.mine('group_new', { p_course: course, p_mode: mode, p_setup: G.day(sky), p_kit: this.kit() })); if (v) this.seat(v); } }, 'Start a game');
     draw();
-    this.page('Play with friends', h('p', { class: 'note', role: 'alert' }), h('h2', {}, 'Got a code?'), form, h('h2', { style: 'margin-top:22px' }, 'Start one'), sel, modes, make);
+    dress();
+    this.page('Play with friends', h('p', { class: 'note', role: 'alert' }), h('h2', {}, 'Got a code?'), form, h('h2', { style: 'margin-top:22px' }, 'Start one'), sel, skies, modes, make);
     if (code) join();
     else {
       const v = await G.net.mine('group_mine').catch(() => null);
@@ -121,7 +125,7 @@ Object.assign(Menus.prototype, {
     const host = v.me === v.host, act = (p_do, p_arg = null) => async (e) => { const n = await this.ask(e && e.currentTarget, () => G.net.mine('group', { p_code: v.code, p_do, p_arg })); if (n && n.code) this.seat(n); };
     const link = `${HOME}?g=${v.code}`, two = v.mode === 'teams';
     const row = (p) => h('div', { class: `item${p.seat === v.me ? ' mine' : ''}` }, h('div', {}, h('b', {}, p.name), h('small', {}, [p.seat === v.host && 'Host', two && `Side ${p.team ? 'B' : 'A'}`, p.ago > 20 && 'looking away'].filter(Boolean).join(', ') || 'Ready')), two && p.seat === v.me ? go('Switch sides', act('team')) : h('div', { class: 'v' }, ''));
-    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, courseInfo(v.course).name), h('div', { class: 'bigcode' }, h('b', {}, v.code), go('Send invite', () => this.invite(`Play ${courseInfo(v.course).name} with me on MUNI STAR. Code ${v.code}.`, link))),
+    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, courseInfo(v.course).name), skyOf(v) ? h('p', {}, `${skyOf(v)}.`) : null, h('div', { class: 'bigcode' }, h('b', {}, v.code), go('Send invite', () => this.invite(`Play ${courseInfo(v.course).name} with me on MUNI STAR. Code ${v.code}.`, link))),
       host ? h('div', { class: 'tabs four' }, Object.entries(MODES).map(([k, [t]]) => h('button', { 'aria-pressed': String(v.mode === k), onclick: act('mode', k) }, t))) : h('h2', {}, MODES[v.mode][0]), h('p', {}, MODES[v.mode][1]),
       v.players.map(row), Array.from({ length: 4 - v.players.length }, () => h('div', { class: 'item shut' }, h('div', {}, h('b', {}, 'Open seat')))),
       h('p', { class: 'note', role: 'alert' }), host ? h('button', { class: 'btn go wide', disabled: v.players.length < 2 || null, onclick: act('start') }, v.players.length < 2 ? 'Waiting for a friend' : 'Tee off') : h('p', {}, `${(v.players.find((p) => p.seat === v.host) || {}).name} starts the game.`),
@@ -172,11 +176,13 @@ Object.assign(Menus.prototype, {
     const G = this.g, sunday = () => { const d = new Date(); d.setDate(d.getDate() + ((7 - d.getDay()) % 7)); d.setHours(23, 59, 0, 0); if (d - Date.now() < 36e5) d.setDate(d.getDate() + 7); return d; }, days = (n) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(23, 59, 0, 0); return d; };
     const E = [['Tonight', days(0)], ['Sunday night', sunday()], ['Three days', days(3)], ['A week', days(7)]].filter(([, d]) => d - Date.now() > 36e5);
     let ends = E[0][1], course = G.course.id;
+    const sky = { ...G.sky }, skies = h('div', {}), dress = () => skies.replaceChildren(...(course === 'moon' ? [] : [this.skyPick(sky, () => {})]));
     const name = h('input', { type: 'text', maxlength: 28, value: `${G.net.me.name} Invitational`.slice(0, 28), 'aria-label': 'Tournament name' }), tabs = h('div', { class: 'tabs four' }), say = h('p', {}), purse = h('p', {});
     const draw = () => { tabs.replaceChildren(...E.map(([t, d]) => h('button', { 'aria-pressed': String(d === ends), onclick: () => { ends = d; draw(); } }, t))); say.textContent = `Closes ${when(ends)}.`; purse.textContent = `Every finisher adds $${100 * courseInfo(course).k} to the purse, on the house. The top three split it.`; };
-    const sel = h('select', { 'aria-label': 'Course', onchange: (e) => { course = e.target.value; draw(); } }, COURSES.filter((c) => G.career.isOpen(c)).map((c) => h('option', { value: c.id, selected: c.id === course || null }, `${c.name}, ${c.tier.toLowerCase()}`)));
+    const sel = h('select', { 'aria-label': 'Course', onchange: (e) => { course = e.target.value; draw(); dress(); } }, COURSES.filter((c) => G.career.isOpen(c)).map((c) => h('option', { value: c.id, selected: c.id === course || null }, `${c.name}, ${c.tier.toLowerCase()}`)));
     draw();
-    this.page('Host a tournament', h('div', { class: 'form' }, name, sel), h('h2', { style: 'margin-top:18px' }, 'Deadline'), tabs, say, h('p', {}, 'Everybody gets the same flags and the same wind, and one try.'), purse, h('p', { class: 'note', role: 'alert' }), h('button', { class: 'btn go wide', onclick: async (e) => { const v = await this.ask(e.currentTarget, () => G.net.mine('cup_new', { p_name: name.value, p_course: course, p_setup: G.day(), p_purse: 100 * courseInfo(course).k, p_ends: ends.toISOString() })); if (v) this.cup(v); } }, 'Create it'));
+    dress();
+    this.page('Host a tournament', h('div', { class: 'form' }, name, sel), skies, h('h2', { style: 'margin-top:18px' }, 'Deadline'), tabs, say, h('p', {}, 'Everybody gets the same flags and the same wind, and one try.'), purse, h('p', { class: 'note', role: 'alert' }), h('button', { class: 'btn go wide', onclick: async (e) => { const v = await this.ask(e.currentTarget, () => G.net.mine('cup_new', { p_name: name.value, p_course: course, p_setup: G.day(sky), p_purse: 100 * courseInfo(course).k, p_ends: ends.toISOString() })); if (v) this.cup(v); } }, 'Create it'));
   },
   async cup(v) {
     const G = this.g, C = G.career, info = courseInfo(v.course), par = 36, me = v.me, live = !v.over && me && !me.done, saved = C.d.cups[v.code], paid = new Date(v.ends).getTime() + 36e5;
@@ -191,7 +197,7 @@ Object.assign(Menus.prototype, {
       G.startRound('cup', { setup: v.setup, round: { cup: v.code } });
       G.keep();
     };
-    this.page(v.name, h('p', {}, `${info.name}. ${v.over ? 'Finished' : 'Closes'} ${when(v.ends)}.`),
+    this.page(v.name, h('p', {}, `${info.name}. ${skyOf(v) ? `${skyOf(v)}. ` : ''}${v.over ? 'Finished' : 'Closes'} ${when(v.ends)}.`),
       h('div', { class: 'bigcode' }, h('b', {}, v.code), v.over ? null : go('Send invite', () => this.invite(`${v.name}: nine holes at ${info.name} on MUNI STAR, by ${when(v.ends)}. Code ${v.code}.`, `${HOME}?cup=${v.code}`))),
       h('p', { class: 'note', role: 'alert' }), live ? h('button', { class: 'btn go wide', onclick: play }, saved ? `Back to hole ${saved.r.i + 1}` : 'Play your round') : null, live && !saved && !me.started ? h('p', { class: 'tip' }, 'One try. Your card goes up hole by hole.') : null,
       h('h2', { style: 'margin-top:18px' }, 'Leaderboard'), rows.map(line), h('button', { class: 'btn wide', style: 'margin-top:16px', onclick: () => this.cups() }, 'All tournaments'));

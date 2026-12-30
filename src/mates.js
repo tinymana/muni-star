@@ -36,6 +36,14 @@ export class Mate {
     $('#tags').append(this.tag);
   }
 
+  repaint() {
+    const n = this.G.sky.n;
+    paintBall(this.mat, this.orbOf, n);
+    if (this.orbOf) return;
+    this.mat.color.set(this.color);
+    if (n) this.mat.emissive.set(this.color);
+  }
+
   async load() {
     const G = this.G, w = G.world, d = await loadBody(this.look.sex || 'male');
     if (this.gone || G.world !== w) return this;
@@ -46,8 +54,7 @@ export class Mate {
     for (const n in LEN) this.club.add((this.parts[n] = w.prop(n)));
     this.club.scale.z = this.man.side;
     this.mat = w.ballMat.clone();
-    paintBall(this.mat, this.orbOf);
-    if (!this.orbOf) this.mat.color.set(this.color);
+    this.repaint();
     this.orb = new THREE.Mesh(w.ball.geometry, this.mat);
     this.orb.castShadow = true;
     this.tee = w.prop('tee');

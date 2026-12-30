@@ -20,8 +20,10 @@ import './online.js';
 import { Board } from './board.js';
 import { Practice } from './practice.js';
 import { React } from './react.js';
+import { skyPay } from './sky.js';
 import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName, LITE, LoadError, reloadLite, started, wait } from './util.js';
 
+const CALM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const MPH = 0.44704, PUTT_MAX = 18.3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const MODEL = (c) => (c.id === 'DR' ? 'driver' : c.head === 'wood' ? 'wood' : c.head === 'putter' ? 'putter' : ['GW', 'SW', 'LW', 'PW'].includes(c.id) ? 'wedge' : 'iron');
@@ -98,7 +100,7 @@ class Game {
     this.career.save();
     const w = (this.world = new World(this.r)), c = (this.course = await loadCourse(id));
     this.loading(0.3);
-    setPlace(c.data.phys, c.data.stimp);
+    this.sky = this.sky || { n: 0, r: 0 };
     this.moon = (c.data.phys && c.data.phys.g < 1 && c.data.phys.g) || 0;
     this.bodies = loadBody(look.sex || 'male');
     await Promise.all([w.load(c, (p) => this.loading(0.3 + p * 0.6)), this.bodies]);
@@ -121,6 +123,7 @@ class Game {
     const L = c.data.lobby || [-52, 250];
     this.lobbyAt = [L[0], L[1], Math.atan2(w.sun.x, w.sun.z) - 0.5];
     this.resize();
+    this.weather();
     this.newDay();
     this.sim = new BallSim(c, { x: 0, z: 0 });
     this.round = null;
@@ -153,6 +156,28 @@ class Game {
   }
 
   // ---------- set-up ----------
+  // night and rain: the look, the sound and the ground underfoot. Stays as it is until you change it
+  weather(n = this.sky.n, r = this.sky.r) {
+    const c = this.course;
+    if (this.world.theme.space) n = r = 0; // nothing up there to rain, and it is always dark
+    this.sky = { n: n ? 1 : 0, r: r ? 1 : 0 };
+    setPlace(c.data.phys, c.data.stimp, this.sky.r, this.sky.n);
+    this.sfx.setSky(this.sky.n, this.sky.r);
+    if (this.world.setSky(this.sky.n, this.sky.r)) this.repaint();
+    this.breeze();
+  }
+  // rain blows harder, nights go quiet
+  breeze() {
+    const w = this.wind;
+    if (!w || w.sky) return;
+    w.sky = 1;
+    if (this.sky.r) w.mph = Math.round(w.mph * 1.2 + 2);
+    if (this.sky.n) w.mph = Math.round(w.mph * 0.6);
+    this.world.windMph = w.mph;
+  }
+  repaint() {
+    paintBall(this.world.ballMat, this.career.g ? this.career.wear.ball : null, this.sky.n);
+  }
   newDay() {
     const c = this.course, w = c.data.wind;
     this.wind = { mph: Math.round(lerp(w.mph[0], w.mph[1], Math.random())), a: ((w.dir + (Math.random() - 0.5) * 70) * Math.PI) / 180 };
@@ -161,23 +186,26 @@ class Game {
     this.world.windMph = this.wind.mph;
     this.world.flagYaw = Math.PI / 2 - this.wind.a;
     c.setPin(this.pins[0]);
+    this.breeze();
   }
   // a day everybody shares: the same flags and the same wind on every phone. u is a handful of numbers from 0 to 1
   setDay(u) {
-    const c = this.course, w = c.data.wind;
+    const c = this.course, w = c.data.wind, k = u.sky || [0, 0];
+    this.weather(k[0], k[1]);
     this.wind = { mph: Math.round(lerp(w.mph[0], w.mph[1], u.wind[0])), a: ((w.dir + (u.wind[1] - 0.5) * 70) * Math.PI) / 180 };
     this.pins = c.holes.map((q, i) => q.pins[Math.min(q.pins.length - 1, Math.floor((u.pins[i] ?? 0.5) * q.pins.length))]);
     this.world.placePins(this.pins);
     this.world.windMph = this.wind.mph;
     this.world.flagYaw = Math.PI / 2 - this.wind.a;
     c.setPin(this.pins[0]);
+    this.breeze();
   }
-  static day() {
+  static day(sky = { n: 0, r: 0 }) {
     const r = () => Math.round(Math.random() * 999) / 1000;
-    return { pins: Array.from({ length: 9 }, r), wind: [r(), r()] };
+    return { pins: Array.from({ length: 9 }, r), wind: [r(), r()], sky: [sky.n, sky.r] };
   }
-  day() {
-    return Game.day();
+  day(sky) {
+    return Game.day(sky);
   }
   // load a course without stopping at its menu
   async ride(id) {
@@ -306,6 +334,7 @@ class Game {
     this.crew = null;
   }
   lobby() {
+    this.career.bonus = 1;
     this.dropCrew();
     if (this.state !== 'title' && this.state !== 'create') this.state = 'menu';
     this.radio.stop();
@@ -337,7 +366,7 @@ class Game {
   kitOut() {
     const g = this.career.g, q = g ? g.gear : { driver: 0, irons: 0, wedges: 0, putter: 0 }, t = { driver: q.driver, wood: q.driver, iron: q.irons, wedge: q.wedges, putter: q.putter };
     for (const n in this.clubParts) this.clubParts[n].geometry = clubGeo(this.world, n, t[n]);
-    paintBall(this.world.ballMat, this.career.wear.ball);
+    this.repaint();
   }
   enter() {
     this.state = 'menu';
@@ -525,6 +554,7 @@ class Game {
     this.dropCrew();
     this.newDay();
     if (o.setup) this.setDay(o.setup);
+    C.bonus = skyPay(this.sky);
     this.round = { mode, i: 0, me: [], opp: [], stake: 20 * k, pot: 20 * k, skins: 0, net: 0, news: [], ...(o.round || {}) };
     const who = o.who || (mode === 'skins' ? localsOf(this.course.id).sort(() => Math.random() - 0.5).slice(0, 2) : null);
     if (who) this.crew = new Match(this, who);
@@ -551,7 +581,7 @@ class Game {
   keep() {
     const r = this.round;
     if (r && this.crew) r.crew = this.crew.save();
-    if (r && r.mode !== 'live') this.career.d.round = { course: this.course.id, r, pins: this.pins, wind: this.wind, strokes: this.strokes, hs: this.hs, ball: this.teed ? this.ball : null, lie: this.lie };
+    if (r && r.mode !== 'live') this.career.d.round = { course: this.course.id, r, pins: this.pins, wind: this.wind, sky: this.sky, strokes: this.strokes, hs: this.hs, ball: this.teed ? this.ball : null, lie: this.lie };
     if (r && r.mode === 'live') this.career.d.live = { code: this.crew.code, i: r.i, strokes: this.strokes, ball: this.teed ? this.ball : null, hs: this.hs, rid: r.rid };
     if (r && r.cup) this.career.d.cups[r.cup] = this.career.d.round;
     this.career.save();
@@ -565,6 +595,8 @@ class Game {
     this.sfx.setScene('play');
     this.menus.clear();
     this.mode = null;
+    if (d.sky) this.weather(d.sky.n, d.sky.r);
+    else this.weather(0, 0);
     this.newDay();
     this.pins = d.pins;
     this.wind = d.wind;
@@ -572,6 +604,7 @@ class Game {
     this.world.windMph = this.wind.mph;
     this.world.flagYaw = Math.PI / 2 - this.wind.a;
     this.round = d.r;
+    this.career.bonus = skyPay(this.sky);
     d.r.stake = d.r.stake || 20;
     this.dropCrew();
     if (d.r.crew) {
@@ -1422,6 +1455,7 @@ class Game {
       head = pos === 1 ? 'City champion' : `You finished ${['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th'][pos]}`;
       text = v ? `${tot} strokes. The city owes you $${v}.` : `${tot} strokes. No check this time.`;
     }
+    if (C.bonus > 1) lines.push(`${this.sky.r ? (this.sky.n ? 'A wet night' : 'The rain') : 'Playing at night'} paid ${Math.round((C.bonus - 1) * 100)}% more.`);
     this.dropRound();
     this.state = 'card';
     this.hud(false);
@@ -1465,6 +1499,7 @@ class Game {
       this.sfx.win();
       this.sfx.voice('champ');
     } else if (opened.length) this.sfx.win();
+    C.bonus = 1;
     this.brag.clear();
     this.menus.results({ head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores] })), pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
     const beat = r.mode === 'match' && tot !== this.crew.P[0].scores.reduce((a, b) => a + b, 0) ? this.crew.P[0] : null, lag = beat ? this.sfx.local(beat.w.id, tot > beat.scores.reduce((a, b) => a + b, 0) ? 'win' : 'lose', 1, 0.7) * 1000 + 900 : 0;
@@ -1486,6 +1521,7 @@ class Game {
     this.hud(false);
     this.sfx.setScene('menu');
     if (f.win) this.sfx.win();
+    this.career.bonus = 1;
     this.brag.clear();
     this.menus.teamCard({ ...f, me: r.me, pars, who: ['You', ...this.crew.F.map((p) => p.name)] });
   }
@@ -1776,6 +1812,16 @@ class Game {
     if (st === 'garage') f.set(this.cart.x, this.cart.y, this.cart.z);
     this.world.shadowBox(face ? 1.5 : st === 'garage' ? 4.2 : this.pose === 'drive' || st === 'walk' || st === 'menu' || st === 'title' ? 6.5 : 3.4);
     sunShade.value = damp(sunShade.value, this.course.sunAt(f.x, f.y + 1, f.z, this.world.sun), 8, dt || 1);
+    this.world.headlights(this.cart, this.pose === 'drive' || st === 'garage' ? 1 : 0.6);
+    if (this.sky.r && dt && st !== 'title') {
+      // a storm that stays on the far side of town
+      this.boom = (this.boom ?? 14) - dt;
+      if (this.boom < 0) {
+        this.boom = 28 + Math.random() * 50;
+        if (!CALM) this.world.flash = 0.5 + Math.random() * 0.5;
+        setTimeout(() => this.sky.r && this.sfx.thunder(), 1800 + Math.random() * 2200);
+      }
+    }
     this.world.render(dt, this.cam, f);
   }
 

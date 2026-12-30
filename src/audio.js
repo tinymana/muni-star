@@ -143,10 +143,27 @@ export class Sfx {
     this.course = course || this.course;
     this.sync();
   }
+  // birds by day, crickets by night, and rain over either
+  setSky(n, r) {
+    this.sky = { n, r };
+    this.sync();
+  }
+  thunder() {
+    if (!this.ctx || !this.map) return;
+    this.file('thunder').then((b) => {
+      const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+      s.buffer = b;
+      s.playbackRate.value = 0.8 + Math.random() * 0.35;
+      g.gain.value = 0.35 + Math.random() * 0.3;
+      s.connect(g).connect(this.bed);
+      s.start();
+    }).catch(() => {});
+  }
   sync() {
     if (!this.ctx || !this.map) return;
-    const amb = 'amb_' + this.course;
-    this.want = { [amb]: this.scene === 'menu' ? 0.35 : 0.75 };
+    const k = this.sky || {}, loud = this.scene === 'menu' ? 0.35 : 0.75;
+    this.want = k.n ? { amb_night: loud * (k.r ? 0.3 : 0.8) } : { [`amb_${this.course}`]: loud * (k.r ? 0.3 : 1) };
+    if (k.r) this.want.amb_rain = loud;
     if (this.scene === 'menu') this.want.theme = 0.34;
     for (const n in this.loops) if (!this.want[n] && n !== 'motor') this.stopLoop(n);
     for (const n in this.want) this.loop(n, this.want[n]);

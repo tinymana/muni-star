@@ -357,3 +357,10 @@ body:has(#hud.drill) #hud #say:not(#x) { top: calc(var(--t) + 262px) !important;
 .beaten b { font: italic 800 22px/1.1 var(--display); }
 .beaten p { margin: 6px 0 0; }
 .beaten .cols { margin-top: 12px; }
+
+/* day or night, dry or rain */
+.sky { margin: 0 0 12px; }
+.sky .tabs { padding: 4px; border-radius: 14px; background: rgba(248, 237, 208, 0.07); margin: 0; }
+.sky .tabs button { min-width: 0; }
+.sky .tabs button[aria-pressed='true'] { background: var(--lime); color: var(--ink); font-weight: 700; }
+.sky .tip { margin: 8px 0 0; font-size: 17px; }

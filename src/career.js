@@ -251,7 +251,7 @@ export class Career {
   }
 
   earn(n) {
-    const v = Math.round(n * (n > 0 && this.has('hustle') ? 1.5 : 1));
+    const v = Math.round(n * (n > 0 ? (this.has('hustle') ? 1.5 : 1) * (this.bonus || 1) : 1));
     this.g.money = Math.max(0, this.g.money + v);
     if (v > 0) this.g.won += v;
     this.save();

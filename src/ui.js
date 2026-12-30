@@ -6,6 +6,7 @@ import { MERCH, KINDS, merchPrice, perk } from './merch.js';
 import { STATS, SKILLS, GEAR, Career, LOCALS, poss } from './career.js';
 import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf } from './garage.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
+import { skySay } from './sky.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export function h(tag, props = {}, ...kids) {
@@ -415,10 +416,21 @@ export class Menus {
     }));
   }
 
+  // time of day and weather. k is {n, r}, both 0 or 1; pick hears about every change
+  skyPick(k, pick) {
+    const box = h('div', { class: 'sky' }), note = h('p', { class: 'tip' }), draw = () => {
+      const seg = (key, a, b) => h('div', { class: 'tabs' }, [[0, a], [1, b]].map(([v, t]) => h('button', { type: 'button', 'aria-pressed': String(!!k[key] === !!v), onclick: () => { if (!!k[key] === !!v) return; k[key] = v; this.g.sfx.tick(); pick(k); draw(); } }, t)));
+      box.replaceChildren(h('div', { class: 'cols' }, seg('n', 'Day', 'Night'), seg('r', 'Dry', 'Rain')), note);
+      note.textContent = skySay(k);
+    };
+    draw();
+    return box;
+  }
+
   // which game to play, once you are standing on the course
   games() {
     const G = this.g, m = G.career.g.money, c = courseInfo(G.course.id), go = (mode) => G.startRound(mode), skin = 20 * c.k, fee = 100 * c.k;
-    this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about),
+    this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about), c.id === 'moon' ? null : this.skyPick({ ...G.sky }, (k) => G.weather(k.n, k.r)),
       h('div', { class: 'stack' },
         h('button', { class: 'btn go', onclick: () => go('casual') }, 'Play for the record'),
         h('button', { class: 'btn', onclick: () => this.locals() }, 'Play a local'),

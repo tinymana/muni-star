@@ -25,13 +25,17 @@ SURF[S.TEE] = SURF[S.FAIRWAY];
 SURF[S.OB] = SURF[S.ROUGH];
 SURF[S.PATH] = { e: 0.62, tf: 0.86, grip: 0.05, mu: 0.1 };
 const SPIN_GRIP = 2.8; // a green takes all of a swipe's spin, a fairway about half, rough very little
-const GREEN_MU = SURF[S.GREEN].mu;
+const GREEN_MU = SURF[S.GREEN].mu, DRY = SURF.map((q) => ({ ...q }));
+// a soaked course: soft landings, little run
+const SOAK = { [S.ROUGH]: { e: 0.13, mu: 0.6 }, [S.FAIRWAY]: { e: 0.23, tf: 0.54, mu: 0.4 }, [S.FRINGE]: { e: 0.2, mu: 0.17 }, [S.GREEN]: { e: 0.17 }, [S.PATH]: { e: 0.57 } };
 export const GREEN_DECEL = GREEN_MU * G;
-export function setPlace({ g = 1, air = 1 } = {}, stimp = 8.5) {
+export const GREENS = (rain, night) => (rain ? 0.85 : 1) * (night ? 0.95 : 1); // how much of their speed the greens keep
+export function setPlace({ g = 1, air = 1 } = {}, stimp = 8.5, rain = 0, night = 0) {
   env.gk = g;
   env.g = G * g;
-  env.air = KAIR * air;
-  SURF[S.GREEN].mu = (GREEN_MU * 8.5) / stimp;
+  env.air = KAIR * air * (rain ? 1.05 : 1) * (night ? 1.02 : 1);
+  for (const k in SOAK) Object.assign(SURF[k], DRY[k], rain ? SOAK[k] : null);
+  SURF[S.GREEN].mu = (GREEN_MU * 8.5) / (stimp * GREENS(rain, night));
 }
 
 const y2m = (y) => y * YD;

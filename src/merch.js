@@ -252,12 +252,19 @@ export function ballSkin(id) {
   t.anisotropy = 8;
   return (balls[id] = { map: t, glow: b.glow || null });
 }
-export function paintBall(mat, id) {
+export function paintBall(mat, id, night) {
   const s = id && MERCH[id] ? ballSkin(id) : null;
   mat.map = s ? s.map : null;
   mat.color.set(s ? '#ffffff' : '#f6f5f0');
   mat.emissive.set(s && s.glow ? s.glow : '#1c1b18');
   mat.emissiveIntensity = s && s.glow ? 0.9 : 1;
+  mat.emissiveMap = null;
+  if (night) {
+    // night balls light up from the inside, in their own paint
+    mat.emissiveMap = s ? s.map : null;
+    mat.emissive.set(s ? '#ffffff' : '#d8ff2e');
+    mat.emissiveIntensity = s ? 1.5 : 1.7;
+  }
   mat.needsUpdate = true;
 }
 
