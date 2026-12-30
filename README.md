@@ -6,7 +6,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 
 - **One golfer.** Build a body, face and outfit, then roll the DNA: 300 points spread at random over five stats, plus one random skill. Retire to roll again.
 - **No numbers.** A yardage watch gives front, middle and back, and it stays down until you check it: tap the wrist button, or press Tab. Your golfer looks at the wrist too. Tap the raised watch for the hole map.
-- **The range** fills in your yardage book. Until you hit a club there, it says "not dialed in".
+- **The range** fills in your yardage book. Until you hit a club there, it says "not dialed in". Wedges have marks on the pad for a half and a three-quarter swing; hit one three times and it goes in the book too.
 - **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
 - **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.
 - **Divots and ball marks** stay on the course until you fix them. Each fix pays $2. A ball that rolls into an unfixed divot plays like rough.
@@ -15,7 +15,11 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Seasons.** Each month your best nine on every course scores points. Standings, a crew race, and prize money at the end.
 - **Crews.** Up to eight players, one name, two colors, a free polo. The four best players score.
 - **Night and rain.** Pick either or both before you tee off. Floodlights, glowing balls, soft ground, and better pay. Hosts pick for friends and tournaments.
-- **Levels.** Ten at every course, sixty in all, earned only by playing there. Thirty stat points along the way, three rewards a course (tracers, paint, horns, a discount, an extra spin) and a gold ball at sixty. All gone when you retire.
+- **Levels.** Ten at every course, sixty in all, earned only by playing there. Thirty stat points along the way, six rewards a course (tracers, paint, horns, a discount, an extra spin, local knowledge) and a gold ball at sixty. All gone when you retire.
+- **The handicap card.** Every nine you finish is kept: a handicap, your last ten rounds, fairways, greens and putts, and your best and average on every hole. The hole you are standing on shows on the raised watch.
+- **The group ahead.** On your own, two of the regulars are out in front of you. Wait for them, or play through. Hit into them and you owe a hot dog.
+- **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
+- **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
 - **The wall.** Every golfer you retire hangs there for good, with their final level and the courses they finished.
 
 Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and drive, mouse to aim and swing, and E for the obvious next thing (get a club, tee up, play it, drive, brake and get out). Q is the other button, C the clubs, F fixes a divot, Tab the watch.
@@ -59,6 +63,9 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/board.js` | The record board every phone shares |
 | `src/season.js` | Season standings, crews and pay day |
 | `src/level.js` | Levels, what they open, and ball tracers |
+| `src/history.js`, `src/memory.js` | Past rounds, the handicap, every hole you have played, and the card that shows them |
+| `src/notes.js` | Hole notes measured off the course, the pin sheet, the regulars' advice |
+| `src/ahead.js` | The group in front of you |
 | `src/sky.js` | Night and rain: light, sky, floodlights, wet ground |
 | `src/practice.js` | Practice green |
 | `src/react.js` | Emoji reactions |
@@ -77,7 +84,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/course/bake.py <course> assets/courses/<course>` bakes a course from its definition in `tools/course/<course>.py`. New courses describe holes by length, turns and hazards; `layout.py` finds room for them and draws the cart paths.
 - `tools/course/pano.py assets/courses/<course> @<course>` paints its sky and horizon.
 - `tools/audio.py all.wav tools/audio_index.txt assets/audio` cuts a joined recording into the effects and voice sprites and the loops. It rewrites `index.json`, so run the next one after it.
-- `tools/voices.py locals.wav index.txt assets/audio` cuts the regulars' lines into one file a course.
+- `tools/voices.py locals.wav index.txt more.wav more.txt assets/audio` cuts the regulars' lines into one file a course.
 - `tools/weather.py folder assets/audio` adds the rain, the crickets and the thunder. Run it after the voices.
 - `tools/horns.py folder assets/audio` trims the four cart horns you can earn.
 

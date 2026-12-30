@@ -66,7 +66,7 @@
           if (sessionStorage.getItem('muni.fresh')) return;
           sessionStorage.setItem('muni.fresh', '1');
         } catch (x) { return; }
-        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch board practice react sky level season'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
+        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch board practice react sky level season history memory notes ahead'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
           .then(function () { location.reload(); });
       });
     </script>

@@ -22,6 +22,9 @@ export class Mate {
     this.seat = o.seat ?? 1;
     this.look = o.look || {};
     this.cartOn = o.cart || null;
+    this.near = o.near || 240; // how close before you can read their name
+    this.away = false;
+    this.sight = 260;
     this.orbOf = MERCH[o.orb] || o.orb === 'gold' ? o.orb : null;
     this.color = o.color || BALLS[this.seat % 4];
     this.mode = 'stand'; // stand, walk, ride (your passenger), drive (own cart), swing
@@ -112,20 +115,21 @@ export class Mate {
     this.goal = { x, z, then };
     this.mode = 'walk';
   }
-  hop() {
-    // into the seat beside you
+  hop(cart = this.G.cart) {
+    // into the seat beside you, or beside whoever is driving
     if (!this.live || this.mode === 'swing' || this.mode === 'fly') return;
+    this.car = cart;
     this.mode = 'ride';
     this.goal = null;
     this.club.visible = false;
-    this.G.cart.seat2.add(this.man.root);
+    cart.seat2.add(this.man.root);
     this.man.root.position.set(0, 0, 0);
     this.man.root.rotation.set(0, 0, 0);
     this.man.fade(0.3);
   }
   alight() {
     if (this.mode !== 'ride') return;
-    const k = this.G.cart;
+    const k = this.car || this.G.cart;
     this.mode = 'stand';
     this.put(k.x - Math.cos(k.yaw) * 1.35, k.z + Math.sin(k.yaw) * 1.35, k.yaw);
     this.man.fade(0.3);
@@ -235,13 +239,17 @@ export class Mate {
   // ---------- every frame ----------
   step(dt) {
     if (!this.live) return;
+    if (this.away) return this.vanish();
     const m = this.man, G = this.G, c = G.course;
     this.t += dt;
-    const d = this.far(), seen = d < 260;
+    const d = this.far(), seen = d < this.sight;
     m.tick(dt, false);
     if (this.mode === 'walk') this.walk(dt);
     else if (this.mode === 'drive') this.roll(dt);
-    if (this.mode === 'ride') m.ride(this.t);
+    if (this.mode === 'ride') {
+      m.ride(this.t);
+      if (this.car !== G.cart) [this.x, this.z, this.yaw] = [this.car.x, this.car.z, this.car.yaw];
+    }
     else if (this.mode === 'drive') m.drive(this.cart.steer * m.side);
     else if (this.mode === 'swing') this.swing(dt);
     else if (this.vel > 0.05) m.walk(this.phase, this.vel);
@@ -264,6 +272,13 @@ export class Mate {
     }
     this.label(d, seen);
   }
+  // not out here just now
+  vanish() {
+    this.man.root.visible = this.club.visible = this.orb.visible = this.tee.visible = false;
+    this.tag.hidden = true;
+    this.sim = null;
+    if (this.cart) this.cart.g.visible = false;
+  }
   blocks(cam) {
     const G = this.G, a = G.aim, b = G.ball;
     if (!b) return false;
@@ -271,7 +286,7 @@ export class Mate {
     return f > 0 && f < 16 && s < 0.9 + f * 0.05;
   }
   label(d, seen) {
-    const G = this.G, e = this.tag, on = seen && this.man.root.visible && d > 1.6 && d < 240 && !$('#hud').hidden && this.mode !== 'ride' && !['back', 'down', 'fly'].includes(G.state);
+    const G = this.G, e = this.tag, on = seen && this.man.root.visible && d > 1.6 && d < this.near && !$('#hud').hidden && this.mode !== 'ride' && !['back', 'down', 'fly'].includes(G.state);
     if (!on) return void (e.hidden || (e.hidden = true));
     const q = this.tv || (this.tv = V());
     this.man.root.getWorldPosition(q);

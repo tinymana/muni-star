@@ -111,7 +111,7 @@ export const Board = {
   signCard() {
     const r = this.round, course = this.course.id;
     this.signed = null;
-    if (!this.net.me || !this.counts(r)) return;
+    if (!this.net.me || !this.counts(r) || r.gimme) return;
     const card = [...r.me];
     this.handing = (async () => {
       await this.settleClaims(r, course);
@@ -125,7 +125,7 @@ export const Board = {
   // what the card did to the board: { who, v } of the record you broke, or null
   brokeIt(tot, lines) {
     const C = this.career, r = this.round, low = C.board.low;
-    if (!C.d.world) return C.record('low', tot, true);
+    if (!C.d.world) return r.gimme ? null : C.record('low', tot, true);
     const s = this.signed && this.signed.r === r ? this.signed : null, z = s && s.season;
     if (z && z.rank) {
       if (z.took && !s.took) lines.unshift(`Low round of the season. ${z.from ? `${z.from} had` : 'You had'} ${z.was}.`);
@@ -133,7 +133,7 @@ export const Board = {
     }
     if (s && s.took) return { label: 'Low round', who: s.from || 'You', v: s.was };
     if (s && s.pos <= 25) lines.push(s.pos === 1 ? 'Nobody but the regulars has gone lower here.' : `${nth(s.pos)} best of everyone who has played here.`);
-    if (!s && tot < low.v) lines.unshift(r.redo ? 'That beats the course record, but you used your mulligan.' : this.net.me ? 'That beats the course record, but the clubhouse could not be reached to sign for it.' : 'That beats the course record. Log in before you play and your name goes on the board.');
+    if (!s && tot < low.v) lines.unshift(r.redo ? 'That beats the course record, but you used your mulligan.' : r.gimme ? 'That beats the course record, but you picked one up.' : this.net.me ? 'That beats the course record, but the clubhouse could not be reached to sign for it.' : 'That beats the course record. Log in before you play and your name goes on the board.');
     return null;
   },
 

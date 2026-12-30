@@ -14,6 +14,11 @@ export const PERKS = {
   lagoon: { 3: ['duck', 'Duck call', 'A horn the ducks answer.'], 6: ['zebra', 'Zebra paint', 'A paint job for the cart.'], 10: ['rain', 'Rainbow tracer', 'Every color, every shot.'] },
   moon: { 3: ['ufo', 'Saucer horn', 'They come in peace.'], 6: ['stars', 'Starfield paint', 'A paint job for the cart.'], 10: ['moon', 'Moon dust tracer', 'Silver dust that hangs in the air.'] },
 };
+for (const c in PERKS) Object.assign(PERKS[c], {
+  2: [`notes_${c}`, 'Hole notes', 'What is out there, and how far. On your watch when you raise it.'],
+  5: [`pins_${c}`, 'Pin sheet', 'Today\u2019s pins, and how much green is around each one.'],
+  8: [`tips_${c}`, 'A word from the regulars', 'How the people who play here every week play it.'],
+});
 export const GOLD = ['gold', 'Gold ball', 'Solid gold. Flies like any other ball, looks nothing like one.'];
 export const TRACERS = [['lime', 'Lime'], ['sun', 'Golden hour'], ['fire', 'Fire'], ['sea', 'Sea spray'], ['rain', 'Rainbow'], ['moon', 'Moon dust']];
 export const shortOf = (id) => ({ mulligan: 'Mulligan', coyote: 'Coyote', harbor: 'Harbor', quarry: 'Quarry', lagoon: 'Lagoon', moon: 'Moon' })[id];
@@ -86,7 +91,7 @@ export const Levels = {
   // what stays up after a golfer hangs it up
   plaque() {
     const g = this.g;
-    return { name: g.name, rounds: g.rounds, best: g.best, won: g.won, skill: g.skill, level: this.level, at: Date.now(), c: Object.fromEntries(Object.entries(this.lv.c).map(([k, q]) => [k, q.n])), look: { ...g.look } };
+    return { name: g.name, rounds: g.rounds, best: g.best, hcp: this.handicap, won: g.won, skill: g.skill, level: this.level, at: Date.now(), c: Object.fromEntries(Object.entries(this.lv.c).map(([k, q]) => [k, q.n])), look: { ...g.look } };
   },
 };
 // the line a ball leaves in the air

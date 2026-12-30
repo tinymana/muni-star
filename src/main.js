@@ -6,7 +6,11 @@ import { loadBody, Human, sunShade } from './human.js';
 import { BallSim, setPlace, simulate, makeLaunch, CLUBS, BALL_R } from './physics.js';
 import { Cart } from './cart.js';
 import { Career, LOCALS, localScore } from './career.js';
-import { Match, localsOf, stakeFor, short, CROWN } from './crew.js';
+import { Match, localsOf, stakeFor, short, CROWN, GIMME } from './crew.js';
+import { notes, drawPin, tipOf } from './notes.js';
+import { shown } from './history.js';
+import './memory.js';
+import { Ahead } from './ahead.js';
 import { $, h, Pad, Stick, Watch, Menus, firstLook } from './ui.js';
 import { Sfx, LINES } from './audio.js';
 import { bindKeys, badge } from './keys.js';
@@ -30,6 +34,8 @@ const MPH = 0.44704, PUTT_MAX = 18.3;
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const MODEL = (c) => (c.id === 'DR' ? 'driver' : c.head === 'wood' ? 'wood' : c.head === 'putter' ? 'putter' : ['GW', 'SW', 'LW', 'PW'].includes(c.id) ? 'wedge' : 'iron');
 const LEN = { driver: 1.02, wood: 0.97, iron: 0.85, wedge: 0.82, putter: 0.8 };
+// shorter swings with a wedge: where they sit on the pad, and how far back counts
+const WEDGES = ['PW', 'GW', 'SW', 'LW'], PARTS = [{ k: 'q', t: '\u00be', n: 'Three-quarter', at: 0.75, from: 0.63 }, { k: 'h', t: '\u00bd', n: 'Half', at: 0.5, from: 0.38 }];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -237,6 +243,7 @@ class Game {
     // your phone rang mid-hole: pick up where you were
     const s = this.career.d.live;
     if (s && s.code === v.code && s.rid) this.round.rid = s.rid;
+    if (s && s.code === v.code && s.gimme) this.round.gimme = 1;
     if (v.mode !== 'scramble' && s && s.code === v.code && s.i === me.card.length && s.strokes && s.ball) {
       [this.strokes, this.ball, this.hs, this.teed, this.found] = [s.strokes, s.ball, s.hs || this.hs, true, true];
       this.putBall(false);
@@ -335,7 +342,8 @@ class Game {
 
   dropCrew() {
     if (this.crew) this.crew.dispose();
-    this.crew = null;
+    if (this.ahead) this.ahead.dispose();
+    this.crew = this.ahead = null;
   }
   lobby() {
     this.career.bonus = 1;
@@ -568,6 +576,7 @@ class Game {
     C.g.rounds++;
     C.save();
     this.pull().then(() => this.signIn()).catch(() => {});
+    this.lookAhead();
     const q = this.course.holes[this.round.i];
     this.cart.place(q.cart[0], q.cart[1], Math.PI);
     this.hud(true);
@@ -582,12 +591,19 @@ class Game {
     this.board = mode === 'live' ? null : { at: until, t: `The record here is ${low.v}, ${low.who}.${nx && nx.v !== low.v ? ` Next for you: ${nx.name}, ${nx.v}.` : ''}` };
   }
 
+  // on your own out there, you are not the only ones out there
+  lookAhead() {
+    const r = this.round;
+    if (this.ahead) this.ahead.dispose();
+    this.ahead = r && !this.crew && !r.cup && ['casual', 'open'].includes(r.mode) && !LITE && this.world.quality > 0.6 ? new Ahead(this) : null;
+  }
+
   // the round is saved after every shot, so a phone call does not cost you a record
   keep() {
     const r = this.round;
     if (r && this.crew) r.crew = this.crew.save();
     if (r && r.mode !== 'live') this.career.d.round = { course: this.course.id, r, pins: this.pins, wind: this.wind, sky: this.sky, strokes: this.strokes, hs: this.hs, ball: this.teed ? this.ball : null, lie: this.lie };
-    if (r && r.mode === 'live') this.career.d.live = { code: this.crew.code, i: r.i, strokes: this.strokes, ball: this.teed ? this.ball : null, hs: this.hs, rid: r.rid };
+    if (r && r.mode === 'live') this.career.d.live = { code: this.crew.code, i: r.i, strokes: this.strokes, ball: this.teed ? this.ball : null, hs: this.hs, rid: r.rid, gimme: r.gimme };
     if (r && r.cup) this.career.d.cups[r.cup] = this.career.d.round;
     this.career.save();
   }
@@ -616,11 +632,13 @@ class Game {
       const all = localsOf(this.course.id), who = d.r.crew.who.map((id) => all.find((q) => q.id === id));
       if (who.every(Boolean)) this.crew = new Match(this, who, null);
     }
+    this.lookAhead();
     this.hud(true);
     const { strokes, ball } = d;
     this.beginHole(d.r.i, !ball || !strokes);
     if (this.crew && d.r.crew) this.crew.restore(d.r.crew.at);
     if (!ball || !strokes) return;
+    if (this.ahead) this.ahead.gone(); // they have moved on by now
     this.strokes = strokes;
     this.hs = d.hs || this.hs;
     this.teed = true;
@@ -651,6 +669,7 @@ class Game {
       this.say(`Hole ${q.n}, ${q.name}. Par ${q.par}.`, 3600);
     }
     if (this.crew) this.crew.hole(i, walkOn);
+    if (this.ahead) this.ahead.hole(i);
     this.card();
   }
 
@@ -888,6 +907,7 @@ class Game {
     this.crouch = 0;
     badge(false);
     this.aimButtons();
+    if (this.leather()) this.hint('leather', 'Inside three feet. Pick it up, or putt it out to keep this round on the record board.', 5600, () => this.state === 'aim');
     this.card();
     this.keep();
   }
@@ -895,8 +915,34 @@ class Game {
   aimButtons() {
     const read = this.mode !== 'range' && this.club.head === 'putter' && this.toPin > 1.5;
     if (this.mode === 'range') return this.action(null, null, 'Done', () => this.leaveRange());
+    if (this.ahead && this.ahead.blocked) return this.action('Play through', () => this.ahead.through(), 'Step away', () => this.stepAway());
     if (this.mode === 'green') return this.action(read ? ['Read it', 'Other side', 'Stand up'][this.crouch] : null, () => this.stoop(), 'Done', () => this.leaveGreen());
+    if (this.leather()) return this.action('Pick it up', () => this.gimme(), 'Step away', () => this.stepAway());
     this.action(read ? ['Read it', 'Other side', 'Stand up'][this.crouch] : null, () => this.stoop(), 'Step away', () => this.stepAway());
+  }
+  // inside the leather, and playing against people rather than the record
+  leather() {
+    const r = this.round;
+    return !!r && !r.cup && !!this.crew && ['match', 'skins', 'live'].includes(r.mode) && this.lie === S.GREEN && this.club.head === 'putter' && this.strokes > 0 && this.toPin <= GIMME;
+  }
+  gimme() {
+    if (this.state !== 'aim' || !this.leather()) return;
+    const b = this.ball, p = this.course.pin, scr = this.crew.scr;
+    this.crouch = 0;
+    this.man.root.visible = true;
+    this.prev = { ...b };
+    this.fly = { t: 0, putt: true, near: true, d0: this.toPin, spins: 0, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, path: [[b.x, p.y, b.z]] };
+    this.sw = { pull: 0, top: 0.1, t: 0, thru: 1, F: 0.12 };
+    this.line.visible = false;
+    this.pad.show(false);
+    this.sfx.cup();
+    this.sim.place(p.x, p.z);
+    if (scr) return this.crew.myBall({ mode: 'holed', x: p.x, z: p.z });
+    this.strokes++;
+    this.hs.p++;
+    this.round.gimme = 1;
+    this.ball = { x: p.x, z: p.z };
+    this.holed();
   }
   // get down behind the ball, then behind the hole, and let the ground tell you
   stoop() {
@@ -942,6 +988,11 @@ class Game {
     const y = this.career.g && this.career.yardage(this.club.id), e = $('#club');
     $('b', e).textContent = this.club.name[0] + this.club.name.slice(1).toLowerCase();
     $('span', e).textContent = this.club.head === 'putter' ? '' : y ? `about ${y}` : 'not dialed in';
+    // wedges: the shorter swings you have learned, and where they sit on the pad
+    const wedge = WEDGES.includes(this.club.id), got = wedge && this.career.g ? PARTS.filter((q) => this.career.part(this.club.id, q.k)) : [], old = $('small', e);
+    if (old) old.remove();
+    if (got.length) $('span', e).after(h('small', {}, got.map((q) => `${q.t} ${this.career.part(this.club.id, q.k)}`).join('  ')));
+    this.pad.ticks((this.mode === 'range' && wedge ? PARTS : got).map((q) => [q.at, q.t]));
     this.lineDirty = true;
   }
   // ---------- the bag on the back of the cart ----------
@@ -1296,7 +1347,9 @@ class Game {
       else this.strokes++;
       let x = s.lastDry.x, z = s.lastDry.z;
       const l = Math.hypot(b.x - x, b.z - z) || 1;
-      for (let k = 0; k < 60 && (c.dist(x, z, 3) < 2.2 || !c.inBounds(x, z, 4)); k++) [x, z] = [x + ((b.x - x) / l) * 1.5, z + ((b.z - z) / l) * 1.5];
+      const ux = (b.x - x) / l, uz = (b.z - z) / l, bad = () => c.dist(x, z, 3) < 2.2 || !c.inBounds(x, z, 4);
+      for (let k = 0; k < l / 1.5 && bad(); k++) [x, z] = [x + ux * 1.5, z + uz * 1.5];
+      if (bad()) [x, z] = [b.x, b.z];
       this.ball = { x, z };
       this.shout(float ? 'It floats' : 'Wet', float ? 'The Bobber saves you a stroke. That was the one.' : 'One stroke. Drop where it crossed.');
       this.sfx.groan();
@@ -1312,12 +1365,12 @@ class Game {
     } else {
       this.ball = { x: s.x, z: s.z };
       const surf = c.surfaceAt(s.x, s.z), yds = Math.round(toYards(Math.hypot(s.x - b.x, s.z - b.z))), d = Math.hypot(s.x - c.pin.x, s.z - c.pin.z);
-      const line = this.callIt(surf, off);
+      const good = surf === S.GREEN && d <= GIMME && this.crew && this.crew.concede && this.crew.concede(), line = good || (this.yelled && this.yelled === this.shot) ? null : this.callIt(surf, off);
       if (Array.isArray(line)) {
         this.sfx.voice(line[0]);
         this.say(line[1], 4200);
       } else if (line) this.talk(line, 4200);
-      else if (this.lipped) this.talk('lip');
+      else if (this.lipped && !good) this.talk('lip');
       this.lipped = false;
       if (f.fromTee && this.hole.par > 3) this.hs.f = [S.FAIRWAY, S.GREEN, S.FRINGE].includes(surf) ? 1 : 0;
       if (surf === S.GREEN && !f.putt && this.strokes <= this.hole.par - 2) this.hs.g = 1;
@@ -1363,6 +1416,7 @@ class Game {
     if (s <= q.par - 2) this.hs.g = 1;
     if (q.par > 3 && this.hs.f === null) this.hs.f = 0;
     (r.st || (r.st = [])).push(this.hs);
+    this.career.holeDone(this.course.id, r.i, s);
     if (!up) {
       this.world.ball.visible = false;
       this.shout(scoreName(s, q.par).toLowerCase().replace(/^./, (x) => x.toUpperCase()), `${toPar(r.me.reduce((a, v, i) => a + v - this.course.holes[i].par, 0))} through ${r.me.length}`, 2800);
@@ -1474,9 +1528,15 @@ class Game {
     const C = this.career, tot = r.me.reduce((a, b) => a + b, 0), pars = this.course.holes.map((q) => q.par), par = pars.reduce((a, b) => a + b, 0);
     const lines = [...r.news], old = this.brokeIt(tot, lines);
     if (old) lines.unshift(old.who === 'You' ? `Course record. You had it at ${old.v} yourself.` : `Course record. ${old.who} had it at ${old.v}.`);
-    if (!C.g.best || tot < C.g.best) C.g.best = tot;
-    const info = courseInfo(this.course.id), post = C.post(info.id, tot), opened = C.unlock(info.id, tot - par);
+    const first = !C.seasoned;
+    if (!r.gimme && (!C.g.best || tot < C.g.best)) C.g.best = tot;
+    const info = courseInfo(this.course.id), post = C.post(info.id, tot, r.gimme), opened = C.unlock(info.id, tot - par);
     opened.forEach((c) => lines.push(`New course open: ${c.name}.`));
+    C.d.nine = (C.d.nine || 0) + 1;
+    const hc = C.sign({ c: info.id, par, me: r.me, st: r.st || [], mode: r.cup ? 'cup' : r.mode, sky: this.sky, redo: r.redo });
+    if (hc.now !== null && hc.now !== hc.was) lines.push(hc.was === null ? `You have a handicap: ${shown(hc.now)}.` : `Handicap ${shown(hc.now)}, ${hc.now < hc.was ? 'down' : 'up'} from ${shown(hc.was)}.`);
+    if (first) lines.unshift(`The rest of the clubhouse is open: seasons, crews, ${this.net.me ? '' : 'tournaments, '}the cart shop and your handicap card.`);
+    if (r.gimme) lines.push('You picked one up, so this round stays off the record board.');
     let text = `${tot === par ? 'Even par' : toPar(tot - par)} at ${info.name}.`, head = `You shot ${tot}`;
     if (r.mode === 'skins') text = `${r.skins} skin${r.skins === 1 ? '' : 's'}. You ${r.net >= 0 ? 'won' : 'lost'} $${Math.abs(r.net)}.`;
     if (r.mode === 'open') {
@@ -1488,6 +1548,8 @@ class Game {
     }
     if (C.bonus > 1) lines.push(`${this.sky.r ? (this.sky.n ? 'A wet night' : 'The rain') : 'Playing at night'} paid ${Math.round((C.bonus - 1) * 100)}% more.`);
     this.dropRound();
+    if (this.ahead) this.ahead.dispose();
+    this.ahead = null;
     this.state = 'card';
     this.hud(false);
     this.sfx.setScene('menu');
@@ -1562,6 +1624,7 @@ class Game {
 
   // a team score is not yours alone, so it stays off the board
   teamOver() {
+    this.career.d.nine = (this.career.d.nine || 0) + 1;
     const r = this.round, info = courseInfo(this.course.id), f = this.crew.finish(r, info.k, (v) => this.career.earn(v)), pars = this.course.holes.map((q) => q.par);
     this.state = 'card';
     this.hud(false);
@@ -1600,7 +1663,15 @@ class Game {
       // a short or long pull is scaled back to what a clean full swing would have carried
       const b = this.career.logRange(this.club.id, y / clamp(this.sw.top, 0.9, 1.12));
       this.say(b.length < 3 ? `${this.club.name[0] + this.club.name.slice(1).toLowerCase()}, ${Math.round(y)}. Hit ${3 - b.length} more to trust it.` : `Book says ${this.career.yardage(this.club.id)}.`);
-    } else this.say(`${Math.round(y)} yards. Only full swings go in the book.`);
+    } else {
+      const q = WEDGES.includes(this.club.id) && PARTS.find((p) => this.sw.top >= p.from && this.sw.top <= 0.9);
+      if (q) {
+        // you never stop exactly on the mark, so work out what that swing would have been if you had
+        const go = (top) => { const e = simulate(this.course, this.prev, this.launch(top, 0, null), { x: 0, z: 0 }, { cup: false, every: 90 }).land; return Math.hypot(e.x - this.prev.x, e.z - this.prev.z) || 1; }, k = this.club.name.toLowerCase();
+        const b = this.career.logRange(this.club.id + q.k, (y * go(q.at)) / go(this.sw.top));
+        this.say(b.length < 3 ? `${q.n} ${k}, ${Math.round(y)}. Hit ${3 - b.length} more to put it in the book.` : `Book says ${this.career.yardage(this.club.id + q.k)} for a ${q.n.toLowerCase()} ${k}.`);
+      } else this.say(`${Math.round(y)} yards. ${WEDGES.includes(this.club.id) ? 'Pull to a mark for a half or a three-quarter.' : 'Only full swings go in the book.'}`);
+    }
     this.ball = { ...this.prev };
     this.strokes = 0;
     this.putBall(true);
@@ -1642,9 +1713,22 @@ class Game {
     if (!this.teed) row.append(b('Ride to the next tee', () => this.jump({ x: this.hole.cart[0], z: this.hole.cart[1] }, true)));
     let sure = false;
     row.append(h('button', { class: 'btn', onclick: (e) => { if (!sure) { sure = true; e.currentTarget.textContent = 'Quit for real?'; return; } close(); this.mode = null; if (this.round.mode !== 'live') this.dropRound(); this.menus.home(); } }, 'Quit round'), b('Lower the watch'));
-    f.replaceChildren(cv, row);
+    f.replaceChildren(cv, h('div', { class: 'side' }, this.hearsay(), row));
     f.hidden = false;
     cv.onclick = close;
+  }
+  // under the map: what you have done here before, and whatever the regulars have let you in on
+  hearsay() {
+    const C = this.career, c = this.course, id = c.id, i = this.round.i, m = C.holeOf(id, i), out = [];
+    out.push(h('p', { class: 'mem' }, ...(m ? [h('b', {}, String(m.best)), ' best', h('b', {}, m.avg.toFixed(1)), ` average, played ${m.n === 1 ? 'once' : m.n === 2 ? 'twice' : `${m.n} times`}`] : ['Your first time on this hole'])));
+    if (C.opened(`pins_${id}`)) {
+      const cv = h('canvas', { width: 200, height: 200 }), s = drawPin(cv, c, this.hole, c.pin);
+      out.push(h('div', { class: 'pin' }, cv, h('div', {}, h('b', {}, `${s.front} yards on`), h('span', {}, `${s.back} behind it, ${s.left} to the left, ${s.right} to the right`))));
+    }
+    if (C.opened(`notes_${id}`)) out.push(h('p', {}, notes(c, i).join(' ')));
+    const t = C.opened(`tips_${id}`) && tipOf(id, i), w = t && localsOf(id).find((q) => q.id === t[0]);
+    if (w) out.push(h('p', { class: 'tip' }, h('b', {}, `${short(w.name)}: `), t[1]));
+    return h('div', { class: 'hear' }, out);
   }
   // the ball from Mulligan comes with one of these a round
   redo() {
@@ -1828,6 +1912,7 @@ class Game {
     // flag comes out for short putts
     if (this.round || this.drill) this.world.pinFlags[this.round ? this.round.i : this.drill.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
     if (this.crew) this.crew.tick(dt);
+    if (this.ahead) this.ahead.tick(dt);
     this.prompts();
     if (this.board && this.t > this.board.at && this.t > (this.sayEnd || 0) + 0.35 && ['walk', 'aim', 'drive'].includes(st) && !this.hints.some((q) => q.k === 'bag')) {
       if (!this.career.d.hints.number) this.sfx.voice('number');

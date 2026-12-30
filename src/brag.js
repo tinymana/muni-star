@@ -30,7 +30,7 @@ export class Brag {
     const g = this.g, f = g.fly, from = Math.round(toYards(f.d0)), ft = Math.max(1, Math.round(toFeet(d)));
     if (f.putt) return;
     // only when it is the best you have ever hit
-    if (surf === S.GREEN && from >= 60 && this.best('near', d, 3.05, true)) this.offer(this.take(ft === 1 ? '1 foot away' : `${ft} feet away`, `My closest yet, from ${from} yards with the ${this.club()}`));
+    if (surf === S.GREEN && from >= 60 && this.best('near', d, 2.45, true)) this.offer(this.take(ft === 1 ? '1 foot away' : `${ft} feet away`, `My closest yet, from ${from} yards with the ${this.club()}`));
     else if (f.fromTee && g.hole.par > 3 && surf === S.FAIRWAY && this.best(g.moon ? 'moon' : 'drive', yds, g.moon ? 470 : 265)) this.offer(this.take(`${yds} yards`, 'My longest drive yet'));
   }
   // the ball went in
@@ -44,7 +44,12 @@ export class Brag {
   best(k, v, good, low) {
     const C = this.g.career, p = C.g.pb || (C.g.pb = {}), was = p[k], up = was === undefined || (low ? v < was : v > was);
     if (up) p[k] = low ? Math.round(v * 100) / 100 : v;
-    return up && (low ? v <= good : v >= good);
+    if (!up || !(low ? v <= good : v >= good)) return false;
+    // a golfer's first few rounds are nothing but bests, so leave a gap between them
+    const r = this.g.round, at = r ? r.i : 0;
+    if (r && r.best !== undefined && at - r.best < 3) return false;
+    if (r) r.best = at;
+    return true;
   }
   offer(b) {
     this.now = b;

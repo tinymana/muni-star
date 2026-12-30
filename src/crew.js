@@ -6,6 +6,7 @@ import { clamp, toPar } from './util.js';
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+export const GIMME = 0.92; // three feet, inside the leather
 export const short = (n) => n.match(/^Mrs/) ? n : n.replace(/^(Coach|Old|Professor|Captain|Major|Gravel) /, '').split(' ')[0];
 
 export class Match {
@@ -173,8 +174,9 @@ export class Match {
     p.busy = false;
     if (p.done) return;
     p.n += 1 + pen;
-    const max = par * 2 + 2;
-    if (how === 'holed' || p.n >= max) {
+    const max = par * 2 + 2, good = how === 'rest' && Math.hypot(x - G.course.pin.x, z - G.course.pin.z) <= GIMME;
+    if (good) p.n++; // nobody makes a friend putt that
+    if (good || how === 'holed' || p.n >= max) {
       p.n = Math.min(p.n, max);
       this.finish(p);
       if (how === 'holed' && p.n < par) m.joy = 1.9;
@@ -197,6 +199,17 @@ export class Match {
     if (this.quick) return;
     G.say(`${short(p.name)} makes ${how}.`, 2600);
     if (d) setTimeout(() => !G.sfx.talking && this.G.crew === this && (d < 0 ? p.w.id !== 'pak' && this.speak(p, 'good') : d > 1 && this.speak(p, 'bad')), 1500);
+  }
+  // your ball is close enough: whoever is nearest gives it to you
+  concede() {
+    const p = this.nearest() || this.P[0], G = this.G, t = TALK[p.w.id].gim;
+    setTimeout(() => {
+      if (G.crew !== this || G.state === 'holed') return;
+      this.hush = Math.max(this.hush, 8);
+      G.sfx.local(p.w.id, 'gim', 1);
+      G.say(`${short(p.name)}: ${t}`, 1800 + t.length * 60);
+    }, 500);
+    return true;
   }
   // you have seen enough
   rush() {

@@ -1,6 +1,7 @@
 // Your one golfer: random DNA, the bag, the yardage book, money and the record board. Saved on this device.
 import { makeRng } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
+import { Memory } from './history.js';
 import { COURSES, courseInfo } from './course.js';
 import { STOCK, priceOf, idOf, lockOf } from './garage.js';
 import { Levels } from './level.js';
@@ -69,7 +70,7 @@ const BOARD = (id) => {
   const [l, d, p, a, b] = HOLD[id], pin = ([n, who, v]) => ({ [`pin${n}`]: { label: `Closest to the pin, ${nth(n)}`, who, v } });
   return { low: { label: 'Low round', who: l[0], v: l[1] }, drive: { label: 'Longest drive', who: d[0], v: d[1] }, putt: { label: 'Longest putt holed', who: p[0], v: p[1] }, ...pin(a), ...pin(b) };
 };
-const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {}, thumb: null, cups: {}, merch: {}, world: null, top: {}, newsSeen: 0, season: null, stop: {}, crew: null, paid: '' });
+const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {}, thumb: null, cups: {}, merch: {}, world: null, top: {}, newsSeen: 0, season: null, stop: {}, crew: null, paid: '', nine: 0 });
 
 export class Career {
   constructor() {
@@ -260,6 +261,11 @@ export class Career {
     const b = this.g.book[this.page(id)];
     return b && b.length ? Math.round(b.reduce((a, c) => a + c, 0) / b.length) : null;
   }
+  // a half or three-quarter wedge goes in once you have shown you can do it three times
+  part(id, p) {
+    const b = this.g.book[this.page(id) + p];
+    return b && b.length > 2 ? this.yardage(id + p) : null;
+  }
 
   earn(n) {
     const v = Math.round(n * (n > 0 ? (this.has('hustle') ? 1.5 : 1) * (this.bonus || 1) : 1));
@@ -317,12 +323,13 @@ export class Career {
     return this.ladder(id).filter((q) => !q.beat).at(-1) || null;
   }
   // a finished round: who you passed and what it paid
-  post(id, tot) {
-    const g = this.g, was = this.best(id), k = courseInfo(id).k, L = this.ladder(id).filter((q) => !q.beat && tot < q.v), out = { was, passed: L.map((q) => q.name), pay: 0, lines: [] };
+  // a round with a gimme in it pays, and that is all
+  post(id, tot, gimme) {
+    const g = this.g, was = this.best(id), k = courseInfo(id).k, L = gimme ? [] : this.ladder(id).filter((q) => !q.beat && tot < q.v), out = { was, passed: L.map((q) => q.name), pay: 0, lines: [] };
     const show = this.earn(10 * k * this.homePay('hat', id));
     out.pay += show;
     out.lines.push([`Finished nine`, show]);
-    if (was !== null && tot < was) {
+    if (!gimme && was !== null && tot < was) {
       const v = this.earn(20 * k * this.homePay('hat', id));
       out.pay += v;
       out.lines.push([`Your best here, was ${was}`, v]);
@@ -332,7 +339,7 @@ export class Career {
       out.pay += v;
       out.lines.push([`Passed ${poss(q.name)} ${q.v}`, v]);
     });
-    if (was === null || tot < was) (g.bests || (g.bests = {}))[id] = tot;
+    if (!gimme && (was === null || tot < was)) (g.bests || (g.bests = {}))[id] = tot;
     this.save();
     return out;
   }
@@ -348,7 +355,7 @@ export class Career {
   }
 }
 
-Object.defineProperties(Career.prototype, Object.getOwnPropertyDescriptors(Levels));
+Object.defineProperties(Career.prototype, { ...Object.getOwnPropertyDescriptors(Levels), ...Object.getOwnPropertyDescriptors(Memory) });
 
 // a local plays a hole
 export function localScore(par, skill, r = Math.random) {
