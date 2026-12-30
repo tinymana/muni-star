@@ -98,6 +98,19 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--lime); outl
 #horn { right: calc(var(--r) + 16px); bottom: calc(var(--b) + 124px); width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; background: var(--glass); border: 1px solid var(--line); }
 .lefty #horn { right: auto; left: calc(var(--l) + 16px); }
 .pc #horn::before { position: absolute; left: 40px; top: 42px; margin: 0 !important; }
+#brag { left: 50%; bottom: calc(var(--b) + 250px); transform: translateX(-50%); padding: 14px 24px 15px; border-radius: 24px; background: var(--lime); color: var(--ink); font: italic 800 23px/1 var(--display); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5); white-space: nowrap; }
+#brag.pop { animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.6s backwards; }
+@keyframes pop { from { transform: translateX(-50%) scale(0); } }
+@media (max-height: 480px) { #brag { bottom: calc(var(--b) + 24px); } }
+@media (prefers-reduced-motion: reduce) { #brag.pop { animation: none; } }
+#shot { position: fixed; inset: 0; z-index: 4; background: rgba(4, 18, 10, 0.94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: calc(var(--t) + 14px) 16px calc(var(--b) + 14px); }
+#shot[hidden] { display: none; }
+#shot img { max-width: 100%; max-height: calc(100% - 150px); border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6); -webkit-touch-callout: default; user-select: auto; }
+#shot .row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+#shot .row .btn { text-decoration: none; color: inherit; min-height: 54px; }
+#shot .btn.go { color: var(--ink); padding: 0 30px; }
+#shot p { margin: 0; min-height: 22px; font-size: 18px; color: var(--dim); text-align: center; }
+@media (max-height: 480px) { #shot { flex-direction: row; } #shot img { max-height: 100%; } #shot .row { flex-direction: column; } }
 #radio { left: 50%; top: calc(var(--t) + 14px); transform: translateX(-50%); max-width: calc(100vw - 210px); min-height: 48px; padding: 6px 16px 7px; border-radius: 15px; background: var(--glass); border: 1px solid var(--line); text-align: center; line-height: 1.1; white-space: nowrap; overflow: hidden; }
 #radio b { display: block; font: italic 800 19px/1.05 var(--display); color: var(--lime); }
 #radio span { display: block; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }

@@ -10,6 +10,7 @@ import { $, h, Pad, Stick, Watch, Menus } from './ui.js';
 import { Sfx, LINES } from './audio.js';
 import { bindKeys, badge } from './keys.js';
 import { Radio } from './radio.js';
+import { Brag } from './brag.js';
 import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName, LITE, LoadError, reloadLite, started, wait } from './util.js';
 
 const MPH = 0.44704, PUTT_MAX = 18.3;
@@ -37,6 +38,7 @@ class Game {
     this.look = V();
     this.sfx.muted = this.career.d.muted;
     this.radio = new Radio(this.sfx, this.career);
+    this.brag = new Brag(this);
     this.pad = new Pad();
     this.stick = new Stick();
     this.menus = new Menus(this);
@@ -930,7 +932,8 @@ class Game {
     this.sim.place(b.x, b.z);
     this.sim.launch(l, this.shot);
     const p = simulate(c, b, l, w, { trees: true, shotId: this.shot, every: 30, cup: false });
-    this.fly = { t: 0, putt, fromTee: this.lie === S.TEE, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex };
+    this.fly = { t: 0, putt, fromTee: this.lie === S.TEE, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex, path: [[b.x, c.heightAt(b.x, b.z) + 0.03, b.z]] };
+    this.brag.clear();
     this.state = 'fly';
     this.sw.thru = 0;
     this.sw.F = putt ? clamp(this.sw.top, 0.12, 1) : clamp(power * 1.12, 0.2, 1);
@@ -1023,6 +1026,8 @@ class Game {
       if (f.fromTee && this.hole.par > 3 && surf === S.FAIRWAY) this.tryRecord('drive', yds, false, `${yds} yards`);
       if (f.fromTee && this.hole.par === 3 && surf === S.GREEN) this.tryRecord(`pin${this.hole.n}`, Math.max(1, Math.round(toFeet(d))), true, `${Math.max(1, Math.round(toFeet(d)))} feet`);
       if (surf === S.GREEN && d < 3 && !f.putt) this.sfx.applause(0.5);
+      f.path.push([s.x, s.y, s.z]);
+      this.brag.rest(d, surf, yds);
     }
     if (this.tooMany()) return;
     this.putBall(false);
@@ -1066,6 +1071,8 @@ class Game {
     if (!up) {
       this.world.ball.visible = false;
       this.shout(scoreName(s, q.par).replace(/^./, (x) => x).toLowerCase().replace(/^./, (x) => x.toUpperCase()), '', 2600);
+      f.path.push([this.course.pin.x, this.course.pin.y, this.course.pin.z]);
+      this.brag.holed(s, q.par);
       if (s <= q.par) this.sfx.applause(s < q.par ? 1 : 0.45);
       const vk = s === 1 ? 'ace' : ['eagle', 'birdie', 'par', 'bogey', 'double'][clamp(s - q.par, -2, 2) + 2];
       setTimeout(() => this.sfx.voice(vk), 500);
@@ -1143,7 +1150,8 @@ class Game {
       this.sfx.win();
       this.sfx.voice('champ');
     } else if (opened.length) this.sfx.win();
-    this.menus.results({ head, text, me: r.me, opp: r.opp, pars, lines });
+    this.brag.clear();
+    this.menus.results({ head, text, me: r.me, opp: r.opp, pars, lines, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
     if (old) {
       this.sfx.applause(1);
       this.sfx.voice('record');
@@ -1399,6 +1407,11 @@ class Game {
       if (Math.random() < 0.45) this.talk('going');
     }
     this.world.ball.position.set(s.x, s.y, s.z);
+    // remember the flight, more closely near the start
+    if (f.t - (f.pt || 0) > (f.t < 1 ? 0.03 : 0.09) && f.path.length < 500) {
+      f.pt = f.t;
+      f.path.push([s.x, s.y, s.z]);
+    }
     this.world.ball.rotation.x -= dt * 30;
     const land = this.mode === 'range' && s.firstLand && !f.putt;
     if ((s.mode !== 'air' && s.mode !== 'roll') || land) {

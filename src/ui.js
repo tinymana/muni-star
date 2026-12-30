@@ -447,7 +447,7 @@ export class Menus {
 
   results(o) {
     const pars = o.pars, tot = (a) => a.reduce((x, y) => x + y, 0), row = (n, a, me) => h('tr', { class: me ? 'me' : '' }, h('th', {}, n), a.map((v) => h('td', {}, String(v))), h('td', {}, String(tot(a))));
-    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, o.head), h('p', {}, o.text), h('table', {}, row('Par', pars), row(this.g.career.g.name, o.me, true), o.opp.map((p) => row(p.name, p.scores))), o.lines.map((l) => h('p', { style: 'color:var(--lime);font-weight:700' }, l)), h('button', { class: 'btn go wide', onclick: () => this.home() }, 'Clubhouse'))));
+    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, o.head), h('p', {}, o.text), h('table', {}, row('Par', pars), row(this.g.career.g.name, o.me, true), o.opp.map((p) => row(p.name, p.scores))), o.lines.map((l) => h('p', { style: 'color:var(--lime);font-weight:700' }, l)), h('button', { class: 'btn go wide', onclick: () => this.home() }, 'Clubhouse'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.g.brag.round(o) }, 'Share your card'))));
   }
 }
 export { LOCALS, toPar, S };

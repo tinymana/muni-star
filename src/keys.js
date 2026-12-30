@@ -11,7 +11,9 @@ export function bindKeys(G) {
   const buttons = () => [...scr.querySelectorAll('button')].filter(vis);
   const focused = () => (scr.contains(document.activeElement) && document.activeElement.tagName === 'BUTTON' ? document.activeElement : null);
 
+  const shot = () => !$('#shot').hidden;
   const press = () => {
+    if (shot()) return $('#shot .btn.go').click();
     if (!$('#load').classList.contains('gone')) return void ($('#load .btn.go') && $('#load .btn.go').click());
     if (!$('#face').hidden) return G.lowerWatch();
     if ($('#hud').hidden) {
@@ -23,6 +25,7 @@ export function bindKeys(G) {
     if (G.state === 'aim' && G.mode === 'range') G.openBag();
   };
   const other = () => {
+    if (shot()) return $('#shot [data-back]').click();
     if (!$('#face').hidden) return G.lowerWatch();
     if ($('#hud').hidden) return void (vis($('#screen [data-back]')) && $('#screen [data-back]').click());
     const b = [$('#act2'), $('#act')].find((e) => vis(e) && e.dataset.k === 'Q');
@@ -41,6 +44,7 @@ export function bindKeys(G) {
 
   addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey || typing()) return;
+    if (shot() && !/^(e|q|escape)$/i.test(e.key)) return;
     const k = e.key.toLowerCase(), hud = !$('#hud').hidden;
     if (!hud && $('#load').classList.contains('gone')) {
       const slide = document.activeElement && document.activeElement.type === 'range';
@@ -52,7 +56,7 @@ export function bindKeys(G) {
       }
     }
     if (e.repeat) return;
-    const f = { e: press, q: other, escape: hud && $('#face').hidden ? null : other, c: hud ? () => ((vis($('#tagBag')) || (G.state === 'aim' && G.mode === 'range')) && $('#face').hidden ? G.openBag() : G.swapPutter()) : null, f: hud ? () => G.fix() : null, h: hud ? () => G.honk() : null, r: hud ? () => G.state === 'drive' && G.radio.next(e.shiftKey ? -1 : 1) : null }[k];
+    const f = { e: press, q: other, escape: hud && $('#face').hidden && !shot() ? null : other, b: () => vis($('#brag')) && !shot() && $('#brag').click(), c: hud ? () => ((vis($('#tagBag')) || (G.state === 'aim' && G.mode === 'range')) && $('#face').hidden ? G.openBag() : G.swapPutter()) : null, f: hud ? () => G.fix() : null, h: hud ? () => G.honk() : null, r: hud ? () => G.state === 'drive' && G.radio.next(e.shiftKey ? -1 : 1) : null }[k];
     if (!f) return;
     pc();
     e.preventDefault();

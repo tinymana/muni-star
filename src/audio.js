@@ -224,6 +224,10 @@ export class Sfx {
   clubs() {
     this.play('clubs', 0.5) || this.bump(0.25);
   }
+  shutter() {
+    this.noise(0.035, { f0: 3200, q: 0.7, gain: 0.22 });
+    setTimeout(() => this.noise(0.05, { f0: 2100, q: 0.7, gain: 0.18 }), 70);
+  }
   // fixing the ground: 'mend' is a divot tool going into the green, 'tamp' taps it flat, 'turf' is sod pressed back down
   mend(kind) {
     this.play(kind, kind === 'mend' ? 0.5 : 0.6, { rate: 0.94 + Math.random() * 0.12 }) || this.tone(150, 0.08, { gain: 0.2, f1: 70 });
