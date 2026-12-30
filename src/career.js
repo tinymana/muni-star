@@ -270,6 +270,12 @@ export class Career {
     return (0.92 + 0.003 * this.form.putting) * [1, 1.08, 1.16][g.gear.putter] * (this.has('ice') && distM < 2.44 ? 1.35 : 1);
   }
 
+  // your last thirty full swings, for the pro to look at: tempo, how crooked, how big
+  swung(q) {
+    const L = this.g.swings || (this.g.swings = []);
+    L.push(q);
+    if (L.length > 30) L.shift();
+  }
   // yardage book: average of your last five full swings on the range
   // the moon gets its own pages
   page(id) {

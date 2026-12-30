@@ -11,7 +11,7 @@ import { TOP, MOST, PERKS, GOLD, TRACERS, need, whereOf } from './level.js';
 import { crestUrl } from './merch.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
 import { shown as hcp, miles } from './history.js';
-import { CALLERS, HOME } from './lines.js';
+import { CALLERS, homes } from './lines.js';
 import { FACES, faceOf, drawFace, shell, glass, arrow, beat } from './faces.js';
 import { skySay } from './sky.js';
 
@@ -310,10 +310,12 @@ export class Menus {
     const L = (this.look = { ...DEFAULT_LOOK, ...(keep || G.starter || firstLook()) });
     G.starter = null;
     let name = pick(NAMES[L.sex]), typed = false, tab = 'Body';
+    this.homeSet = !!G.career.d.caller;
+    if (!this.homeSet) G.career.d.caller = L.sex === 'male' ? 'wife' : 'husband';
     const upd = (o) => { Object.assign(L, o); G.preview(L, tab); };
     const box = h('div', {}), inp = h('input', { type: 'text', maxlength: 18, 'aria-label': 'Name', value: name, oninput: (e) => { name = e.target.value; typed = true; } });
     const pages = {
-      Body: () => [opt('Golfer', [['male', 'Man'], ['female', 'Woman']], L.sex, (v) => { L.hair = v === 'male' ? 'short' : 'tail'; L.beard = 0; if (!typed) inp.value = name = pick(NAMES[v]); upd({ sex: v }); }),
+      Body: () => [opt('Golfer', [['male', 'Man'], ['female', 'Woman']], L.sex, (v) => { L.hair = v === 'male' ? 'short' : 'tail'; L.beard = 0; if (!typed) inp.value = name = pick(NAMES[v]); if (!this.homeSet) G.career.d.caller = v === 'male' ? 'wife' : 'husband'; upd({ sex: v }); }),
         opt('Swings', HANDS, L.hand, (v) => { upd({ hand: v }); G.demo(); }),
         opt('Skin', SKINS, L.skin, (v) => upd({ skin: v }), 'c'),
         h('div', { class: 'opt' }, h('span', {}, 'Build'), h('input', { type: 'range', min: -1, max: 1, step: 0.1, value: L.build, 'aria-label': 'Build', oninput: (e) => upd({ build: +e.target.value }) })),
@@ -322,7 +324,7 @@ export class Menus {
       Hair: () => [opt('Style', L.sex === 'male' ? [['short', 'Short'], ['curly', 'Curly'], ['bald', 'Bald']] : [['tail', 'Ponytail'], ['puff', 'Puff'], ['bob', 'Bob']], L.hair, (v) => upd({ hair: v })), opt('Color', HAIRCOL, L.hairColor, (v) => upd({ hairColor: v }), 'c'), opt('Hat', [['none', 'None'], ['cap', 'Cap'], ['visor', 'Visor'], ['bucket', 'Bucket']], L.hat, (v) => upd({ hat: v })), opt('Hat color', FABRIC, L.hatColor, (v) => upd({ hatColor: v }), 'c')],
       Shirt: () => [opt('Color', FABRIC, L.shirt, (v) => upd({ shirt: v }), 'c'), opt('Pattern', [['solid', 'Solid'], ['stripes', 'Stripes'], ['pin', 'Pinstripe'], ['block', 'Block'], ['camo', 'Camo']], L.pattern, (v) => upd({ pattern: v })), opt('Second color', FABRIC, L.shirt2, (v) => upd({ shirt2: v }), 'c')],
       Legs: () => [opt('Bottoms', [['pants', 'Pants'], ['shorts', 'Shorts']], L.bottom, (v) => upd({ bottom: v })), opt('Bottoms color', FABRIC, L.bottomColor, (v) => upd({ bottomColor: v }), 'c'), opt('Shoes', FABRIC, L.shoes, (v) => upd({ shoes: v }), 'c')],
-      Home: () => [this.atHome()],
+      Home: () => [this.atHome(L.sex)],
     };
     const tabs = h('div', { class: 'tabs' }, Object.keys(pages).map((t) => h('button', { 'aria-pressed': String(t === tab), onclick: () => { tab = t; [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === t))); box.replaceChildren(...pages[t]().filter(Boolean)); G.preview(L, tab); } }, t)));
     box.replaceChildren(...pages[tab]().filter(Boolean));
@@ -330,11 +332,11 @@ export class Menus {
     G.preview(L, tab);
   }
 
-  // who wants to know where you are. Cart girls only: nobody rings, and Penny comes round more often
-  atHome() {
-    const G = this.g, C = G.career, tip = h('p', { class: 'tip' }), tell = () => (tip.textContent = G.caller === 'none' ? 'Nobody calls mid-round. Penny finds you more often.' : `${CALLERS[G.caller][0]} calls once a round to ask where you are.`);
+  // who wants to know where you are. With nobody at home, nobody rings, and the drink cart comes round more often
+  atHome(sex = this.g.career.g.look.sex) {
+    const G = this.g, C = G.career, tip = h('p', { class: 'tip' }), tell = () => (tip.textContent = G.caller === 'none' || G.caller === 'guys' ? `Nobody calls mid-round. ${G.caller === 'none' ? 'Penny' : 'Beau'} brings the drink cart by more often, and you can try your luck.` : `${CALLERS[G.caller][0]} calls once a round to ask where you are.`);
     tell();
-    return h('div', {}, opt('Waiting at home', HOME.map((k) => [k, CALLERS[k][0]]), G.caller, (v) => { C.d.caller = v; C.save(); tell(); }), tip);
+    return h('div', {}, opt('Waiting at home', homes(sex).map((k) => [k, CALLERS[k][0]]), G.caller, (v) => { C.d.caller = v; this.homeSet = true; C.save(); tell(); }), tip);
   }
 
   roll(name, look) {

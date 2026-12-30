@@ -22,13 +22,25 @@ export const MOM = {
   quiet: { say: 'Hello? Honey? I think I broke it.' },
 };
 // who is on the other end, and whose voice they have
-export const CALLERS = { wife: ['Wife', 'her'], girlfriend: ['Girlfriend', 'her'], husband: ['Husband', 'him'], boyfriend: ['Boyfriend', 'him'], mom: ['Mom', 'mom'], none: ['Cart girls only'] };
-export const HOME = ['wife', 'girlfriend', 'none', 'husband', 'boyfriend', 'mom'];
+export const CALLERS = { wife: ['Wife', 'her'], girlfriend: ['Girlfriend', 'her'], husband: ['Husband', 'him'], boyfriend: ['Boyfriend', 'him'], mom: ['Mom', 'mom'], none: ['Cart girls only'], guys: ['Cart guys only'] };
+// in the order your golfer would most likely want them, and all of them for everybody
+export const homes = (sex) => (sex === 'female' ? ['husband', 'boyfriend', 'guys', 'none', 'wife', 'girlfriend', 'mom'] : ['wife', 'girlfriend', 'none', 'guys', 'husband', 'boyfriend', 'mom']);
 
 // Penny when there is nobody at home to call you. Recorded in their own small file, in this order
 export const FREE = { free0: 'Your phone never rings out here. I noticed.', free1: 'Third time today. People are going to talk.', free2: "Nobody waiting at home? Then what's the rush?", free3: 'I drove the long way around, just to end up here.' };
 
-// Penny, who drives the drink cart
+// Flirting at the drink cart. They open, you pick one of three. The first one in each list is the one that lands
+export const FLIRT = {
+  hcp: { say: "So what's your real handicap?", ask: [['Talking to you', "Ha! Okay. That one's on the house."], ['Eleven point four', 'Wow. Decimals. Be still, my heart.'], ["I don't have one", "Honey, I've seen you putt."]] },
+  side: { say: 'You keep missing on my side of the fairway. Why is that?', ask: [["The view's better over here", 'Smooth. Smoother than your swing.'], ['The wind', "It's dead calm, sweetheart."], ['Do you sell golf balls?', 'I sell snacks. And advice. Aim left.']] },
+  off: { say: "What do you do when you're not golfing?", ask: [['Think about your lemonade', 'It comes from a bottle. But keep thinking.'], ['Practice golfing', "Huh. It doesn't show."], ['Laundry, mostly', "A clean golfer. Now I'm listening."]] },
+  buy: { say: 'If I bought you a drink, what would it be?', ask: [["Whatever you're having", 'Good answer. Warm ginger ale it is.'], ['Can you afford it?', 'I drive a cart with a cash box. So, yes.'], ['A sandwich', "That's not a drink. I kind of respect it."]] },
+  dress: { say: 'You clean up all right. Who dressed you?', ask: [["I knew you'd be out here", 'You did not. Did you? Stop it.'], ['The pro shop', "They got you good, didn't they."], ['I got dressed in the dark', 'It worked out better than you think.']] },
+  tell: { say: 'Tell me something nobody out here knows.', ask: [['I play better after I see you', 'Then quit stalling and go prove it.'], ['The starter wears a wig', 'Everybody knows. Even the ducks know.'], ["I can't swim", 'Then why do you keep aiming at the water?']] },
+};
+export const SPARK = { number: "Here. My number's on the napkin. Do not call me while you're putting.", sweet: "I saved you the good ice. Your money's no good at this cart anymore.", enough: 'Easy, champ. You still have golf to play.' };
+
+// Penny, who drives the drink cart. Beau says the same things, his way
 export const PENNY = {
   hi0: 'Hey there! Thirsty?', hi1: 'Well, look who found the path.', hi2: 'You look like you could use something cold.', back: 'Back already? I like you.',
   water: 'Water. Look at you, being responsible.', lemon: 'Fresh lemonade. I squeezed it. The bottle, I mean.', dog: "One hot dog. Don't ask how long it's been golfing.", beer: 'One cold one. Keep it on the path, champ.',

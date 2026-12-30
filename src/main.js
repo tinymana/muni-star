@@ -46,6 +46,9 @@ const LEN = { driver: 1.02, wood: 0.97, iron: 0.85, wedge: 0.82, putter: 0.736 }
 // shorter swings with a wedge: where they sit on the pad, and how far back counts
 const WEDGES = ['PW', 'GW', 'SW', 'LW'], PARTS = [{ k: 'q', t: '\u00be', n: 'Three-quarter', at: 0.75, from: 0.63 }, { k: 'h', t: '\u00bd', n: 'Half', at: 0.5, from: 0.38 }];
 const BOOK = { normal: '', punch: 'p', flop: 'f' }; // where each kind of shot is kept in the yardage book
+// what the starter makes of your swing, and of your putting
+const SWING = { lazy: ['Lazy through it.', 'Flick up quicker to get all of it.'], push: ['Pushed it.', 'Flick straight up.'], pull: ['Pulled it.', 'Flick straight up.'], quick: ['Quick.', 'Swing between the beats.'], over: ['Too big a swing.', 'Past the line it goes wild.'] };
+const PUTT = { short0: 'Short. Never up, never in.', long0: 'You hit that like it owed you money.', high0: 'High side. That’s the pro side.', low0: 'Low side. Never had a chance.' };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -453,11 +456,14 @@ class Game {
     clearTimeout(this.sayT);
     this.sayT = setTimeout(() => e.classList.remove('on'), ms);
     this.sayEnd = (this.t || 0) + ms / 1000;
+    const b = e.getBoundingClientRect();
+    this.sayBox = [b.top - 4, b.bottom + 30]; // name tags keep out of here while it is up
   }
   shout(t, sub, ms = 2600) {
     const e = $('#shout');
     e.replaceChildren(t, sub ? h('small', {}, sub) : '');
     e.classList.add('on');
+    document.documentElement.style.setProperty('--sh', `${e.offsetHeight + 16}px`);
     clearTimeout(this.shT);
     this.shT = setTimeout(() => e.classList.remove('on'), ms);
   }
@@ -580,7 +586,7 @@ class Game {
       }
       this.state = 'back';
       this.upT = 0;
-      this.think(false);
+      if (this.mode !== 'range') this.think(false);
     };
     this.pad.full = () => {
       this.sfx.notch();
@@ -629,6 +635,7 @@ class Game {
     this.hud(true);
     this.beginHole(this.round.i, true);
     this.sfx.setScene('play');
+    this.sfx.line('start');
     if (mode === 'match') setTimeout(() => this.crew && this.crew.speak && this.crew.speak(this.crew.P[0], 'hi', true), 500);
     else if (mode === 'skins' || mode === 'open') this.talk(mode, 3200);
     else if (mode !== 'live') this.talk(`hello_${this.course.id}`, 5200);
@@ -682,6 +689,7 @@ class Game {
   async resume(d = this.career.d.round) {
     if ((d.course || 'mulligan') !== this.course.id) await this.ride(d.course || 'mulligan');
     this.sfx.setScene('play');
+    this.sfx.line('start');
     this.menus.clear();
     this.mode = null;
     if (d.sky) this.weather(d.sky.n, d.sky.r);
@@ -1098,7 +1106,10 @@ class Game {
     this.gripClub(this.club);
     if (!shapesFor(this.club).includes(this.shape)) this.shape = 'normal';
     const y = this.career.g && this.career.yardage(this.club.id + BOOK[this.shape]), e = $('#club');
-    $('b', e).textContent = this.club.name[0] + this.club.name.slice(1).toLowerCase();
+    // a punch or a flop in mind shows on the tag, so nobody hits one by accident
+    const arm = this.shape !== 'normal';
+    e.classList.toggle('armed', arm);
+    $('b', e).textContent = arm ? `${SHAPES[this.shape].n}, ${this.clubName(i).toLowerCase()}` : this.clubName(i);
     $('span', e).textContent = this.club.head === 'putter' ? '' : y ? `about ${y}` : 'not dialed in';
     // wedges: the shorter swings you have learned, and where they sit on the pad
     const wedge = WEDGES.includes(this.club.id), got = wedge && this.career.g && this.shape === 'normal' ? PARTS.filter((q) => this.career.part(this.club.id, q.k)) : [], old = $('small', e);
@@ -1411,17 +1422,19 @@ class Game {
     e.hidden = !on;
     e.classList.toggle('set', this.shape !== 'normal');
     e.setAttribute('aria-label', `Pick your shot. ${SHAPES[this.shape].t} now`);
-    this.think(false);
+    this.think(on && this.mode === 'range', true); // the range is where you practise them, so there they stay out
   }
-  think(open = $('#shape').hidden) {
+  think(open = $('#shape').hidden, stay = false) {
     const e = $('#shape');
     clearTimeout(this.thinkT);
     open = open && this.state === 'aim' && !$('#mind').hidden;
     e.hidden = !open;
     $('#mind').setAttribute('aria-expanded', String(open));
     if (!open) return;
+    const q = stay ? null : lieWords(slopeAt(this.course, this.ball.x, this.ball.z, this.aim), this.man.side)[0];
+    e.replaceChildren(...shapesFor(this.club).map((k) => h('button', { 'aria-pressed': String(k === this.shape), onclick: () => this.pickShape(k) }, SHAPES[k].n)), q ? h('p', {}, `${q.t}. ${q.why}`) : '');
+    if (stay) return;
     this.sfx.tick();
-    e.replaceChildren(...shapesFor(this.club).map((k) => h('button', { 'aria-pressed': String(k === this.shape), onclick: () => this.pickShape(k) }, SHAPES[k].n)));
     this.thinkT = setTimeout(() => this.think(false), 6000);
   }
   pickShape(k) {
@@ -1466,8 +1479,9 @@ class Game {
     this.sim.place(b.x, b.z);
     this.sim.launch(l, this.shot);
     if (this.crew) this.crew.shot({ ci: this.ci, aim: this.aim, top: this.sw.top, l, id: this.shot, w, tee: this.lie === S.TEE, cup: this.career.cup(this.toPin), from: { ...b } });
-    const p = simulate(c, b, l, w, { trees: true, shotId: this.shot, every: 30, cup: false });
-    this.fly = { t: 0, putt, fromTee: this.lie === S.TEE, first: this.strokes === 1, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex, path: [[b.x, c.heightAt(b.x, b.z) + 0.03, b.z]] };
+    const p = simulate(c, b, l, w, { trees: true, shotId: this.shot, every: 30, cup: false }), slip = clamp(Math.abs(dev) - 0.035, 0, 0.7) * Math.sign(dev) * (putt ? 1 : this.mods().dev);
+    if (!putt && !auto && this.sw.top > 0.8) this.career.swung([+tempo.toFixed(2), +slip.toFixed(2), +this.sw.top.toFixed(2)]);
+    this.fly = { how: { tempo, slip, top: this.sw.top, jump }, t: 0, putt, fromTee: this.lie === S.TEE, first: this.strokes === 1, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex, path: [[b.x, c.heightAt(b.x, b.z) + 0.03, b.z]] };
     this.brag.clear();
     this.state = 'fly';
     this.sw.thru = 0;
@@ -1557,6 +1571,27 @@ class Game {
     return a > 0.2 ? ['long', `Long way ${side}. Good luck.`] : ['rough', `Drifted ${side}, into the rough.`];
   }
 
+  // and what you did to it. Only when it cost you something, and it explains itself the first couple of times
+  whyMiss(off, surf) {
+    const q = this.fly.how, H = this.career.d.hints, side = this.man.side, home = [S.GREEN, S.FAIRWAY, S.FRINGE].includes(surf), same = Math.sign(off) === Math.sign(q.slip);
+    const k = home && surf !== S.FAIRWAY ? null : !home && q.top > 1.03 ? 'over' : !home && Math.abs(q.jump) > 0.4 ? 'quick' : !home && same && Math.abs(q.slip) > 0.17 ? (q.slip * side > 0 ? 'push' : 'pull') : q.tempo < 0.94 ? 'lazy' : null;
+    if (!k) return null;
+    const n = H[`why_${k}`] || 0;
+    H[`why_${k}`] = n + 1;
+    return { k, t: `${SWING[k][0]}${n < 2 ? ` ${SWING[k][1]}` : ''}` };
+  }
+  // a putt that stayed out: short, by the hole, or which side of it
+  callPutt() {
+    const s = this.sim, p = this.course.pin, b = this.prev, f = this.fly, q = f.close, d = Math.hypot(s.x - p.x, s.z - p.z), L = Math.hypot(p.x - b.x, p.z - b.z) || 1, ux = (p.x - b.x) / L, uz = (p.z - b.z) / L, ft = Math.max(1, Math.round(toFeet(d))), far = `${ft} ${ft === 1 ? 'foot' : 'feet'}`;
+    if (!q || L < 0.6) return null;
+    if ((s.x - p.x) * ux + (s.z - p.z) * uz < 0.02) return d > 0.95 ? ['short1', `${far[0].toUpperCase()}${far.slice(1)} short.`] : ['short0', PUTT.short0];
+    if (d > Math.max(1.6, L * 0.3)) return ['long0', `${PUTT.long0} ${far} by.`];
+    const g = this.course.gradAt(p.x, p.z, {}), G = Math.hypot(g.x, g.z), back = d > 0.6 ? ` ${far} coming back.` : '';
+    if (G < 0.012) return [null, `Slid by on the ${(q.x - p.x) * -uz + (q.z - p.z) * ux > 0 ? 'right' : 'left'}.${back}`];
+    const k = ((q.x - p.x) * g.x + (q.z - p.z) * g.z) / G > 0 ? 'high0' : 'low0';
+    return [k, `${PUTT[k]}${back}`];
+  }
+
   settle() {
     const s = this.sim, c = this.course, f = this.fly, b = this.prev;
     if (this.mode === 'range') return this.rangeShot();
@@ -1597,11 +1632,20 @@ class Game {
       this.ball = { x: s.x, z: s.z };
       const surf = c.surfaceAt(s.x, s.z), yds = Math.round(toYards(Math.hypot(s.x - b.x, s.z - b.z))), d = Math.hypot(s.x - c.pin.x, s.z - c.pin.z);
       const good = surf === S.GREEN && d <= GIMME && this.crew && this.crew.concede && this.crew.concede(), line = good || (this.yelled && this.yelled === this.shot) ? null : this.callIt(surf, off);
-      if (Array.isArray(line)) {
+      const why = line && !f.tree ? this.whyMiss(off, surf) : null, putt = f.putt && !good && !this.lipped ? this.callPutt() : null;
+      if (why) {
+        // the swing first, then where it left you
+        if (!this.sfx.speak('start', why.k)) this.sfx.voice(Array.isArray(line) ? line[0] : line);
+        this.say(`${why.t} ${Array.isArray(line) ? line[1] : LINES[line]}`, 4800);
+      } else if (Array.isArray(line)) {
         this.sfx.voice(line[0]);
         this.say(line[1], 4200);
       } else if (line) this.talk(line, 4200);
       else if (this.lipped && !good) this.talk('lip');
+      else if (putt) {
+        if (putt[0] && !this.sfx.talking) this.sfx.speak('start', putt[0]);
+        this.say(putt[1], 3000);
+      }
       this.lipped = false;
       if (f.fromTee && this.hole.par > 3) this.hs.f = [S.FAIRWAY, S.GREEN, S.FRINGE].includes(surf) ? 1 : 0;
       if (surf === S.GREEN && !f.putt && this.strokes <= this.hole.par - 2) this.hs.g = 1;
@@ -2221,6 +2265,10 @@ class Game {
       if (Math.random() < 0.45) this.talk('going');
     }
     this.world.ball.position.set(s.x, s.y, s.z);
+    if (f.putt) {
+      const p = this.course.pin, d = Math.hypot(s.x - p.x, s.z - p.z);
+      if (!f.close || d < f.close.d) f.close = { d, x: s.x, z: s.z };
+    }
     // remember the flight, more closely near the start
     if (f.t - (f.pt || 0) > (f.t < 1 ? 0.03 : 0.09) && f.path.length < 500) {
       f.pt = f.t;

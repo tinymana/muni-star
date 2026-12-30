@@ -28,7 +28,7 @@ Object.assign(Menus.prototype, {
       n > 0 && open.filter((c) => T.c[c.id]).map((c) => h('div', { class: 'item' }, h('div', { class: 'cc' }, h('img', { alt: '', src: crestUrl(c.id) }), h('div', {}, h('b', {}, c.name), h('small', {}, `${T.c[c.id]} ${T.c[c.id] === 1 ? 'round' : 'rounds'}`))), h('div', { class: 'v' }, C.best(c.id) ? String(C.best(c.id)) : '--'))),
       head('Out there'),
       h('div', { class: 'trio' }, cell(num(g.steps), 'Steps'), cell(miles(g.walk, true), 'Miles walked'), cell(num(g.fixed), 'Repairs made')),
-      h('div', { class: 'trio' }, cell(num(g.snacks), 'From the drink cart'), cell(`$${num(g.tips)}`, 'Tipped Penny'), cell(num(g.calls), 'Calls from home')),
+      h('div', { class: 'trio' }, cell(num(g.snacks), 'From the drink cart'), cell(`$${num(g.tips)}`, 'In drink cart tips'), G.caller === 'none' || G.caller === 'guys' ? cell(num(g.lines), 'Lines you tried') : cell(num(g.calls), 'Calls from home')),
       h('p', {}, 'Finished rounds only. It all starts over with your next golfer.'));
   },
 });

@@ -6,7 +6,12 @@ src, out = sys.argv[1:3]; sr = 44100
 COURSES = dict(mulligan='duck tiny pak', coyote='dusty rattler lupe', harbor='skip renfro nell', quarry='boomer walt gwen', lagoon='gator maxie finch', moon='zip reyes kess')
 FOLK = ['mine', 'mad', 'marsh', 'thanks']
 WALT = FOLK + ['ducks', 'lost0', 'lost1', 'lost2', 'sunk', 'rolling', 'breakfast', 'pot', 'coyote', 'gull']
-ONE = dict(dale=['who', 'call', 'paid', 'talk', 'pass', 'double', 'broke', 'out', 'again', 'horn'], kid=['y0', 'y1', 'y2', 'y3', 'y4', 'cart'], fore_m=['m0', 'm1', 'm2'], fore_f=['f0', 'f1', 'f2'], free=['free0', 'free1', 'free2', 'free3'])
+SWING = ['short0', 'short1', 'long0', 'high0', 'low0', 'push', 'pull', 'lazy', 'quick', 'over']
+ONE = dict(dale=['who', 'call', 'paid', 'talk', 'pass', 'double', 'broke', 'out', 'again', 'horn'], kid=['y0', 'y1', 'y2', 'y3', 'y4', 'cart'], fore_m=['m0', 'm1', 'm2'], fore_f=['f0', 'f1', 'f2'])
+# a sheet made of several takes: the drink cart, once with Penny and once with Beau
+F = [f'{k}{i}' for k in ('hcp', 'side', 'off', 'buy', 'dress', 'tell') for i in ('', 0, 1, 2)] + ['number', 'sweet', 'enough']; FREE = ['free0', 'free1', 'free2', 'free3']
+P = 'hi0 hi1 hi2 back water lemon dog beer cut tip broke none say0 say1 say2 say3 say4 home night rain moon'.split()
+MANY = dict(free=[('free', FREE), ('flirt0', F[:13]), ('flirt1', F[13:])], beau=[('beau0', P[:14]), ('beau1', P[14:] + FREE), ('beauf0', F[:13]), ('beauf1', F[13:])])
 WILD = dict(quack=3, gull=1, coyote=1, sink=1, cage=1, croc=1, goat=1, saucer=1, bar=1, puddle=1)
 def env(x, ms=20): k = int(sr*ms/1000); return np.sqrt(np.convolve(x*x, np.ones(k)/k, 'same') + 1e-12)
 def loud(x): e = env(x, 50); return np.sqrt((e[e > e.max()*.15]**2).mean())
@@ -28,13 +33,20 @@ for c, who in COURSES.items():
             if k in FOLK: S = add(S, f'{n}_{k}', y)
             else: start = add(start, k, y)
     save(S, f'folk_{c}')
+for k, y in zip(SWING, cuts('swing', len(SWING))): start = add(start, k, y)
 save(start, 'call_start'); shout = head()
 for n, keys in ONE.items():
     S = shout if n.startswith('fore') else head()
     for k, y in zip(keys, cuts(n, len(keys))): S = add(S, k, y)
     if n.startswith('fore'): shout = S
     else: save(S, f'call_{n}')
-save(shout, 'call_fore'); S = head()
+save(shout, 'call_fore')
+for who, takes in MANY.items():
+    S = head()
+    for n, keys in takes:
+        for k, y in zip(keys, cuts(n, len(keys))): S = add(S, k, y)
+    save(S, f'call_{who}')
+S = head()
 for n, N in WILD.items():
     x = load(f'{src}/{n}.mp3')
     if N > 1:

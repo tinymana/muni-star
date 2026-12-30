@@ -353,7 +353,7 @@ export class Ahead {
     let best = { x: to.x, z: to.z }, low = 1e9;
     for (const R of [r, r + 4, r + 9, r + 15, r + 22]) for (let a = 0; a < 6.28; a += 0.45) {
       const x = to.x + Math.cos(a) * R, z = to.z + Math.sin(a) * R, s = c.surfaceAt(x, z);
-      if ([S.GREEN, S.SAND, S.WATER, S.OB, S.TEE, S.FRINGE].includes(s) || c.dist(x, z, 3) < 3 || c.dist(x, z, 1) < 3 || !c.inBounds(x, z, 6) || c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < 2.4)) continue;
+      if ([S.GREEN, S.SAND, S.WATER, S.OB, S.TEE, S.FRINGE].includes(s) || c.dist(x, z, 3) < 3 || c.dist(x, z, 1) < 3 || c.dist(x, z, 2) < 2.6 || !c.inBounds(x, z, 6) || c.treesNear(x, z).some((t) => Math.hypot(t.x - x, t.z - z) < 2.4)) continue;
       const v = R + Math.hypot(x - q.tee[0], z - q.tee[1]) * 0.08 - (s === S.PATH ? 4 : 0);
       if (v < low) [low, best] = [v, { x, z }];
     }

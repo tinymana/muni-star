@@ -299,8 +299,11 @@ export class Mate {
     const off = q.z > 1 || Math.abs(q.x) > 1.05 || Math.abs(q.y) > 1.05;
     if (e.hidden !== off) e.hidden = off;
     if (off) return;
-    e.style.transform = `translate(${((q.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px, ${((0.5 - q.y * 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
-    e.style.opacity = clamp(1.5 - d / 200, 0.45, 1);
+    // the whole name stays on the screen
+    if (this.tagT !== e.textContent) [this.tagT, this.tagW] = [e.textContent, e.offsetWidth / 2 + 8];
+    e.style.transform = `translate(${clamp((q.x * 0.5 + 0.5) * innerWidth, this.tagW, innerWidth - this.tagW).toFixed(1)}px, ${((0.5 - q.y * 0.5) * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+    const y = (0.5 - q.y * 0.5) * innerHeight, B = G.sayBox;
+    e.style.opacity = B && G.t < (G.sayEnd || 0) && y > B[0] && y < B[1] ? 0 : clamp(1.5 - d / 200, 0.45, 1);
   }
   walk(dt) {
     const g = this.goal, c = this.G.course;

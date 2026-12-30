@@ -1,12 +1,14 @@
-// Penny and the drink cart. She parks beside the path on two holes a round. Pull up, buy something, or tip her and see what happens.
+// The drink cart, parked beside the path on two holes a round. Pull up, buy something, tip whoever is driving, or, with nobody waiting at home, try your luck.
+// Penny drives it, unless your golfer would sooner see Beau.
 import { $ } from './ui.js';
 import { Mate } from './mates.js';
-import { PENNY, FREE } from './lines.js';
+import { PENNY, FREE, FLIRT, SPARK } from './lines.js';
 import { STOCK } from './garage.js';
 import { STATS } from './career.js';
 import { S } from './course.js';
 
 const LOOK = { sex: 'female', build: -0.2, face: 1, age: 0, skin: '#d29a74', hair: 'tail', hairColor: '#7a4d26', eyes: '#4f7a4a', beard: 0, hat: 'visor', hatColor: '#f4efe2', shirt: '#0f8f86', shirt2: '#f4efe2', pattern: 'solid', bottom: 'shorts', bottomColor: '#f4efe2', shoes: '#f4efe2', height: 0.98 };
+const BEAU = { sex: 'male', build: 0.15, face: 2, age: 0, skin: '#b97f5a', hair: 'curly', hairColor: '#2b1a10', eyes: '#4f7a4a', beard: 0.35, hat: 'none', hatColor: '#f4efe2', shirt: '#0f8f86', shirt2: '#f4efe2', pattern: 'solid', bottom: 'shorts', bottomColor: '#f4efe2', shoes: '#f4efe2', height: 1.05 };
 const CART = { ...STOCK, body: '#0f8f86', body2: '#f4efe2', roof: '#f4efe2', seat: '#f4efe2', bag: '#ee6c1f', pat: 'stripe', rim: 'white', fringe: 1, string: 1, flag: 1 };
 const MENU = [['water', 'Water', 2], ['lemon', 'Lemonade', 4], ['dog', 'Hot dog', 6], ['beer', 'Cold one', 7]];
 export const TIP = 10, LIFT = 5;
@@ -23,7 +25,18 @@ export class Penny {
   }
   // cart girls only
   get free() {
-    return this.G.caller === 'none';
+    return ['none', 'guys'].includes(this.G.caller);
+  }
+  get beau() {
+    return this.G.caller === 'guys';
+  }
+  get name() {
+    return this.beau ? 'Beau' : 'Penny';
+  }
+  // how well it is going between the two of you. Three good lines gets you a number, six and you never pay again
+  get spark() {
+    const g = this.G.career.g;
+    return ((g.spark || (g.spark = {}))[this.name] || 0);
   }
   dispose() {
     this.leave();
@@ -41,9 +54,9 @@ export class Penny {
     if (!at) return;
     this.at = at;
     this.greeted = false;
-    this.G.sfx.line('pen');
-    if (this.free) this.G.sfx.line('free');
-    const m = (this.mate = new Mate(this.G, { name: 'Penny', look: LOOK, cart: CART, seat: 1, color: '#0f8f86', near: 60 }));
+    this.tried = false;
+    (this.beau ? ['beau'] : this.free ? ['pen', 'free'] : ['pen']).forEach((k) => this.G.sfx.line(k));
+    const m = (this.mate = new Mate(this.G, { name: this.name, look: this.beau ? BEAU : LOOK, cart: CART, seat: 1, color: '#0f8f86', near: 60 }));
     m.load().then(() => {
       if (!m.live) return;
       m.put(at.px, at.pz, at.face);
@@ -123,7 +136,7 @@ export class Penny {
     return !!m && m.live && !this.open && !this.G.callOn && Math.hypot(p.x - m.x, p.z - m.z) < (st === 'drive' ? 6.5 : 4.2);
   }
   says(k, then) {
-    const G = this.G, t = PENNY[k] || FREE[k], d = G.sfx.speak(FREE[k] ? 'free' : 'pen', k, 0.95), s = d || 0.9 + t.length * 0.052;
+    const G = this.G, f = FLIRT[k.replace(/\d$/, '')], t = PENNY[k] || FREE[k] || SPARK[k] || (/\d$/.test(k) ? f.ask[+k.at(-1)][1] : f.say), d = G.sfx.speak(this.beau ? 'beau' : PENNY[k] ? 'pen' : 'free', k, 0.95), s = d || 0.9 + t.length * 0.052;
     G.say(t, s * 1000 + 800);
     this.busy = G.t + s + 1.6;
     if (then) this.later = setTimeout(then, s * 1000 + 350);
@@ -133,7 +146,57 @@ export class Penny {
     const G = this.G, r = this.r, g = G.career.g;
     this.open = true;
     G.unchat();
-    G.chat('Penny', `You have $${g.money}`, [...MENU.map(([k, t, v]) => [`${t}  $${v}`, () => this.buy(k, v)]), [`Tip her $${TIP}`, () => this.tip(), 'yes'], ['Any news?', () => this.news()], ['Nothing today', () => { this.says('none'); this.close(); }, 'no']], 'penny');
+    const kept = this.spark >= 6;
+    G.chat(this.name, kept ? 'Your money is no good here' : `You have $${g.money}`, [...MENU.map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${TIP}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], ['Nothing today', () => { this.says('none'); this.close(); }, 'no']], 'penny');
+  }
+  // one try a visit
+  flirt() {
+    const G = this.G, C = G.career;
+    this.close();
+    if (this.tried) return void this.says('enough');
+    this.tried = true;
+    const seen = C.d.lines || (C.d.lines = []), K = Object.keys(FLIRT), k = pick(K.filter((q) => !seen.includes(q)));
+    seen.push(k);
+    while (seen.length > K.length - 2) seen.shift();
+    C.save();
+    const at = this.at;
+    this.says(k, () => {
+      if (this.at !== at || !this.mate || !G.round) return;
+      this.open = true;
+      G.say(FLIRT[k].say, 9000);
+      const L = FLIRT[k].ask.map(([t], i) => [Math.random(), t, i]).sort((a, b) => a[0] - b[0]);
+      G.chat(this.name, 'is waiting', L.map(([, t, i]) => [t, () => this.line(k, i)]), 'penny flirt');
+    });
+  }
+  line(k, i) {
+    const G = this.G, C = G.career, g = C.g, r = this.r, m = this.mate, hit = i === 0;
+    this.close();
+    G.say('');
+    g.lines = (g.lines || 0) + 1;
+    if (!hit) {
+      C.save();
+      G.man.mood = -0.4;
+      setTimeout(() => (G.man.mood = undefined), 3600);
+      return void this.says(k + i);
+    }
+    const n = this.spark + 1, up = r.lift ? null : (r.lift = pick(STATS)[0]);
+    g.spark[this.name] = n;
+    C.lift = r.lift;
+    C.save();
+    m.joy = 1.9;
+    G.man.mood = 0.9;
+    setTimeout(() => (G.man.mood = undefined), 6000);
+    this.says(k + i, () => {
+      const here = G.round && G.round.girl === r;
+      if (k === 'hcp' && here) G.man.treat('lemon');
+      if (n === 3 || n === 6) {
+        if (this.mate) this.says(n === 3 ? 'number' : 'sweet');
+        G.sfx.lift();
+      } else if (up && here) {
+        G.say(`${WORD[up]} for the rest of the round.`, 3600);
+        G.sfx.lift();
+      }
+    });
   }
   close() {
     this.open = false;
@@ -148,8 +211,10 @@ export class Penny {
       r.tab = 1; // the first one is on her
       this.says('broke');
     } else {
-      G.career.earn(-v);
-      G.sfx.cash();
+      if (v) {
+        G.career.earn(-v);
+        G.sfx.cash();
+      }
       if (k === 'beer') r.beer++;
       this.says(k === 'beer' && r.beer === 3 ? 'cut' : G.moon && k === 'lemon' ? 'moon' : k);
     }

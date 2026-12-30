@@ -16,8 +16,8 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Nerves.** With a record or real money on the stroke, your heart starts going and the pad jumps on every beat. Swing between beats. Ice Veins never feels it.
 - **Divots, ball marks and bunkers** stay the way you leave them until you fix them. Each job pays $2. A ball that rolls into an unfixed divot plays like rough, and one that finds an unraked bunker comes out heavy.
 - **Steps.** The watch counts every footfall. A golfer strolls, and breaks into a jog if you hold the stick over with a way to go.
-- **The phone.** Once a round, on the middle holes, somebody at home calls your watch and asks where you are. Answer, or let it ring and hear about it on the next hole. Pick who calls on your golfer's page: wife, girlfriend, husband, boyfriend, Mom or nobody.
-- **Penny.** The drink cart is parked beside the path on two holes a round. Buy something, ask for news, or tip her $10: the first tip lifts one random stat by five points until you sign your card.
+- **The phone.** Once a round, on the middle holes, somebody at home calls your watch and asks where you are. Answer, or let it ring and hear about it on the next hole. Pick who is waiting at home when you make your golfer, or on your golfer's page: wife, girlfriend, husband, boyfriend, Mom, or cart girls only and cart guys only. With those last two nobody ever calls.
+- **Penny.** The drink cart is parked beside the path on two holes a round. Buy something, ask for news, or tip her $10: the first tip lifts one random stat by five points until you sign your card. With nobody at home, Penny (or Beau) comes round three times instead, and you can flirt: they open, you pick one of three lines. Three good ones gets you a number on a napkin, six and you never pay again.
 - **Watch faces.** Ten in the pro shop, from a pocket digital to a duck. They all tell you the same thing, and they are yours for good.
 - **The cart shop.** Paint, fifteen sets of wheels, motors, horns, and eighteen things to bolt on.
 - **Today.** Pins, wind and forecast are the same for everybody until midnight in Mulligan (Pacific time). Night is up to you, and you can change the rain.
@@ -110,6 +110,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/audio.py all.wav tools/audio_index.txt assets/audio` cuts a joined recording into the effects and voice sprites and the loops. It rewrites `index.json`, so run the next one after it.
 - `tools/voices.py locals.wav index.txt more.wav more.txt assets/audio` cuts the regulars' lines into one file a course.
 - `tools/bets.py folder assets/audio` cuts what the regulars say when there is a bet on. Run it after the voices.
+- `tools/events.py folder assets/audio` cuts everything heard out on the course: the regulars' extra lines, the marshal, the kid, Beau, the swing calls and the animals. Run it last.
 - `tools/calls.py folder assets/audio` cuts the phone calls and Penny. The words come from `src/lines.js`.
 - `tools/weather.py folder assets/audio` adds the rain, the crickets and the thunder. Run it after the voices.
 - `tools/horns.py folder assets/audio` trims the four cart horns you can earn.

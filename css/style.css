@@ -58,10 +58,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--lime); outl
 #say { left: 0; right: 0; top: calc(var(--t) + 190px); text-align: center; font-size: 21px; padding: 0 28px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.35s; }
 #say.on { opacity: 1; }
 body:has(#hud.shot #act:not([hidden])) #say { top: calc(var(--t) + 222px); }
-body:has(#shout.on) #hud #say:not(#x) { top: calc(24% + 124px); }
+/* --sh is how tall the big lettering came out, so the caption always clears it */
+body:has(#shout.on) #hud #say:not(#x) { top: calc(24% + var(--sh, 124px)); }
 /* a short screen puts the big lettering right behind the buttons, so it steps down and the caption goes with it */
 body:has(#hud.shot #act:not([hidden])) #shout { top: max(24%, calc(var(--t) + 220px)); }
-body:has(#shout.on):has(#hud.shot #act:not([hidden])) #hud #say:not(#x) { top: max(calc(24% + 124px), calc(var(--t) + 346px)); }
+body:has(#shout.on):has(#hud.shot #act:not([hidden])) #hud #say:not(#x) { top: max(calc(24% + var(--sh, 124px)), calc(var(--t) + 222px + var(--sh, 124px))); }
 #shout { left: 0; right: 0; top: 24%; text-align: center; font: italic 800 clamp(40px, 13vw, 84px)/0.95 var(--display); color: var(--lime); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 3px 5px 0 var(--ink); opacity: 0; transform: scale(0.92); transition: opacity 0.25s, transform 0.25s; }
 #shout.on { opacity: 1; transform: none; }
 #shout small { display: block; font: 700 22px/1.3 var(--ui); color: var(--cream); -webkit-text-stroke: 0; text-shadow: 0 1px 6px #000; margin-top: 8px; }
@@ -76,10 +77,16 @@ body:has(#shout.on):has(#hud.shot #act:not([hidden])) #hud #say:not(#x) { top: m
 #mind.set, #mind[aria-expanded='true'] { border-color: var(--lime); color: var(--lime); }
 .pc #mind::before { position: absolute; left: -8px; top: 38px; margin: 0 !important; }
 #mind:not([hidden]) ~ #emo, #hud:has(#mind:not([hidden])) :is(#emo, #emos) { display: none; }
-#shape { right: calc(var(--r) + 70px); top: calc(var(--t) + 10px); display: flex; gap: 2px; padding: 4px; border-radius: 30px; background: rgba(4, 23, 12, 0.94); border: 1px solid var(--line); z-index: 2; }
+#shape { right: calc(var(--r) + 70px); top: calc(var(--t) + 10px); display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; padding: 4px; border-radius: 30px; background: rgba(4, 23, 12, 0.94); border: 1px solid var(--line); z-index: 2; }
 #shape button { min-height: 46px; padding: 0 16px 2px; border-radius: 24px; font-size: 20px; font-weight: 700; }
 #shape button[aria-pressed='true'] { background: var(--lime); color: var(--ink); }
-#hud.range:has(#mind:not([hidden])) #card, #hud.drill:has(#mind:not([hidden])) #card { right: calc(var(--r) + 76px); }
+#shape p { flex: 1 1 100%; width: 0; margin: 0; padding: 3px 12px 7px; font-size: 18px; text-align: center; }
+#shape:has(p) { border-radius: 24px; }
+#hud.range #mind { display: none; }
+#hud.range #shape { right: calc(var(--r) + 12px); }
+#hud.range:has(#shape:not([hidden])) #card { display: none; }
+#club.armed b { color: var(--lime); }
+#hud.drill:has(#mind:not([hidden])) #card { right: calc(var(--r) + 76px); }
 @media (max-width: 380px) { #shape { right: calc(var(--r) + 66px); } #shape button { padding: 0 11px 2px; } }
 #hud.range #club em, #club.two em { display: block; }
 #hud.range #club small + em { display: none; }
@@ -501,6 +508,7 @@ i.chip { display: inline-block; width: 15px; height: 15px; border-radius: 4px; m
 #call button.yes { background: #2a9d4e; border-color: transparent; color: #fff; }
 #call.penny button.yes { background: var(--lime); color: var(--ink); }
 #call.ring button.no { background: #b83226; border-color: transparent; color: #fff; }
+#call.flirt .ans { grid-template-columns: 1fr !important; }
 #call.penny button.no { grid-column: 1 / -1; background: none; }
 #call.trouble { bottom: calc(var(--b) + 24px); }
 #call.bet { bottom: calc(var(--b) + 196px); }
@@ -523,3 +531,14 @@ body:has(#call.trouble:not([hidden])) :is(#club, #mind, #act, #act2) { visibilit
 @media (prefers-reduced-motion: reduce) { #call, #watch.ringing { animation: none; } }
 @media (max-height: 480px) { #call { bottom: calc(var(--b) + 10px); } #call .ans:not(.two) { grid-template-columns: 1fr 1fr; } }
 @media (max-height: 480px) { #hud.shot #act, .lefty #hud.shot #act { top: calc(var(--t) + 96px); right: calc(var(--r) + 180px); } }
+
+/* nothing on top of anything else, whatever the screen */
+#tags { transition: opacity 0.2s; }
+body:has(#shout.on) #tags { opacity: 0; }
+#hud.range #prev, #hud.range #next { bottom: calc(var(--b) + 152px); }
+@media (max-width: 380px) { #hud.drill #card { top: calc(var(--t) + 164px); right: calc(var(--r) + 16px) !important; } }
+@media (max-height: 480px) {
+  #shout, body:has(#hud.shot #act:not([hidden])) #shout { top: calc(var(--t) + 62px); padding: 0 172px; font-size: 40px; }
+  #hud.range #prev, #hud.range #next { bottom: calc(var(--b) + 152px); }
+}
+@media (max-height: 350px) { #hud.shot #act2, #hud.range #act2 { top: calc(var(--t) + 12px); right: calc(var(--r) + 76px); } #hud.range #act2 { top: calc(var(--t) + 68px); right: calc(var(--r) + 16px); } }

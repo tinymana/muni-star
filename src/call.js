@@ -29,7 +29,7 @@ export const Phone = {
   phoneStep(dt) {
     if (this.ring) return this.onCall(dt);
     const r = this.round, st = this.state;
-    if (!r || r.mode === 'live' || this.mode === 'range' || this.mode === 'green' || this.caller === 'none') return;
+    if (!r || r.mode === 'live' || this.mode === 'range' || this.mode === 'green' || !CALLERS[this.caller][1]) return;
     const P = r.phone || (r.phone = { at: 3 + Math.floor(Math.random() * 3), n: 0 });
     if (P.done || r.i < P.at) return;
     if (!P.set) {
