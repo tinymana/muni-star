@@ -1534,7 +1534,7 @@ class Game {
   glance() {
     this.upT = 5;
     if (this.round) {
-      this.hint('nums', 'Big number is the middle of the green. Back edge on top, front edge below.', 5000);
+      this.hint('nums', 'Big number is the middle of the green. Back edge on top, front edge below. The arrow is the wind.', 6000);
       if (this.career.d.hints.nums && !this.career.d.hints.face) {
         this.career.d.hints.face = 1;
         this.upT = 8;
@@ -1551,7 +1551,7 @@ class Game {
   raiseWatch() {
     if (this.mode === 'range' || !this.round || !['aim', 'walk', 'drive'].includes(this.state)) return;
     const f = $('#face'), p = this.spot(), g = this.career.g, cv = h('canvas', { width: 640, height: 640 }), near = Math.hypot(p.x - this.hole.green[0], p.z - this.hole.green[1]) < 45, green = near && g.gear.watch === 2;
-    this.watch.drawBig(cv, this.hole, p, { green });
+    this.watch.drawBig(cv, this.hole, p, { green, wind: this.moon ? null : this.wind });
     const close = () => this.lowerWatch(), b = (t, fn) => h('button', { class: 'btn', onclick: () => { close(); fn && fn(); } }, t), look = this.teed && this.state !== 'aim';
     const row = h('div', { class: 'row' });
     if (look && this.known()) row.append(b('Ride to the ball', () => this.jump(this.ball)));
@@ -1614,7 +1614,9 @@ class Game {
     if (this.mode === 'range') return this.watch.draw(this.watch.cv, { range: true, last: this.lastCarry });
     if (!this.round) return;
     const p = this.spot(), n = this.watch.numbers(this.hole, p.x, p.z), r = this.round, g = this.career.g, t = r.me.reduce((a, s, i) => a + s - this.course.holes[i].par, 0);
-    this.watch.draw(this.watch.cv, { n: this.hole.n, par: this.hole.par, f: n.f, m: n.m, b: n.b, plays: g.gear.watch > 0 ? n.plays : null, score: r.me.length ? toPar(t) : 'E', shot: this.state === 'holed' ? this.strokes : this.strokes + 1, vs: this.crew ? this.crew.line() : '', pot: r.mode === 'skins' || r.kind === 'skins' ? r.pot : 0 });
+    // wind against the way you are playing: your aim over the ball, otherwise straight at the green
+    const to = ['aim', 'back', 'down', 'fly', 'done'].includes(this.state) ? this.aim : Math.atan2(this.hole.green[0] - p.x, -(this.hole.green[1] - p.z)), wd = this.moon ? null : { mph: this.wind.mph, r: Math.round((wrap(this.wind.a - to) * 57.2958) / 5) * 5 };
+    this.watch.draw(this.watch.cv, { wind: wd, n: this.hole.n, par: this.hole.par, f: n.f, m: n.m, b: n.b, plays: g.gear.watch > 0 ? n.plays : null, score: r.me.length ? toPar(t) : 'E', shot: this.state === 'holed' ? this.strokes : this.strokes + 1, vs: this.crew ? this.crew.line() : '', pot: r.mode === 'skins' || r.kind === 'skins' ? r.pot : 0 });
   }
 
   // the line a putt will take at a good pace, for Green Readers only

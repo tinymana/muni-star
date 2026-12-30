@@ -182,6 +182,17 @@ export class Watch {
     g.arc(R, R, R * 0.81, 0, 7);
     g.fill();
   }
+  // which way it blows: straight up is with you, straight down is in your face
+  arrow(g, x, y, l, a) {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.fillStyle = '#dfff00';
+    g.beginPath();
+    [[0, -1], [0.72, -0.1], [0.24, -0.1], [0.24, 1], [-0.24, 1], [-0.24, -0.1], [-0.72, -0.1]].forEach(([u, v], i) => g[i ? 'lineTo' : 'moveTo'](u * l, v * l));
+    g.fill();
+    g.restore();
+  }
   draw(cv, o) {
     const g = cv.getContext('2d'), R = cv.width / 2, key = JSON.stringify(o);
     if (cv === this.cv && key === this.last) return;
@@ -201,6 +212,10 @@ export class Watch {
     }
     T(`HOLE ${o.n}  PAR ${o.par}`, 0, -0.5, 0.165, 'rgba(248,237,208,.78)');
     T(o.b, 0, -0.27, 0.23, '#f8edd0');
+    if (o.wind) {
+      this.arrow(g, R + R * -0.44, R - R * 0.35, R * 0.15, (o.wind.r * Math.PI) / 180);
+      T(`${o.wind.mph} MPH`, 0.45, -0.29, 0.165, '#dfff00');
+    }
     T(o.m, 0, 0.21, 0.62, '#dfff00', 'italic 800', 'Kanit, Arial Black');
     T(o.f, 0, 0.45, 0.23, '#f8edd0');
     T(`${o.score}   SHOT ${o.shot}`, 0, o.vs ? 0.61 : 0.66, o.vs ? 0.16 : 0.18, '#f8edd0', 700);
@@ -276,6 +291,19 @@ export class Watch {
     g.arc(mx, my, R * 0.034, 0, 7);
     g.fill();
     g.stroke();
+    if (o.wind) {
+      // the same wind, turned to match the map
+      const x = R * 1.56, y = R * 0.78;
+      g.fillStyle = 'rgba(4,23,12,.78)';
+      g.beginPath();
+      g.roundRect(x - R * 0.13, y - R * 0.15, R * 0.26, R * 0.44, R * 0.07);
+      g.fill();
+      this.arrow(g, x, y, R * 0.105, o.wind.a - a);
+      g.fillStyle = '#f8edd0';
+      g.textAlign = 'center';
+      g.font = `700 ${R * 0.12}px "Barlow Condensed", Arial Narrow`;
+      g.fillText(o.wind.mph, x, y + R * 0.24);
+    }
     g.restore();
   }
 }

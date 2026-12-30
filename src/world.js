@@ -837,14 +837,6 @@ export class World {
       g.rotation.y = Math.atan2(h.tee[0] - f[0] * 6 - p[0], h.tee[1] - f[1] * 6 - p[1]);
       this.signs.add(g);
     }
-    this.windAt = c.holes.map((h) => {
-      const a = (h.heading * Math.PI) / 180, f = [Math.sin(a), -Math.cos(a)], r = [Math.cos(a), Math.sin(a)];
-      for (const [u, v] of [[2.9, 15], [2.9, 13], [3.1, 17], [-2.9, 15], [-2.9, 13], [-3.1, 17], [3.6, 20], [-3.6, 20], [4.6, 12], [-4.6, 12]]) {
-        const x = h.tee[0] + r[0] * u + f[0] * v, z = h.tee[1] + r[1] * u + f[1] * v;
-        if (open(x, z, 0.5)) return [x, z];
-      }
-      return [h.tee[0] + r[0] * 5 - f[0] * 3, h.tee[1] + r[1] * 5 - f[1] * 3];
-    });
     this.furniture = { bench, wash, bin, signs: this.signs.children.map((g) => [g.position.x, g.position.z]) };
     this.scene.add(this.signs);
     Mx(bench, 'bench');
@@ -882,14 +874,6 @@ export class World {
       return g;
     };
     this.pinFlags = c.holes.map((h) => mkFlag(0, 0, red));
-    // a pennant by every tee, close enough to read the wind from
-    const lime = new THREE.MeshLambertMaterial({ color: 0xc9e800, side: THREE.DoubleSide, emissive: 0x2c3400 });
-    this.teeFlags = this.windAt.map(([x, z]) => {
-      const g = mkFlag(x, z, lime), cloth = g.children[1];
-      cloth.position.y = 1.95;
-      cloth.userData.k = 1.5;
-      return g;
-    });
     R.greens.forEach((g) => mkFlag(R.tee[0] + g[1], R.tee[1] - g[0], yel));
     this.cups = c.holes.map(() => {
       const g = new THREE.Group(), off = { polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 };
