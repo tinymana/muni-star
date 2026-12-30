@@ -2,6 +2,7 @@
 import { Mate, BALLS } from './mates.js';
 import { think, after, localsOf, markFor, STAKE, CROWN, TALK } from './locals.js';
 import { S, courseInfo } from './course.js';
+import { THEIRS } from './markers.js';
 import { clamp, toPar, toYards } from './util.js';
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -12,7 +13,7 @@ export const short = (n) => n.match(/^Mrs/) ? n : n.replace(/^(Coach|Old|Profess
 export class Match {
   constructor(G, who, saved) {
     this.G = G;
-    this.P = who.map((w, i) => ({ w, name: w.name, n: 0, done: false, ball: null, scores: [], seat: i + 1, mate: new Mate(G, { name: short(w.name), look: w.look, seat: i + 1, color: BALLS[i + 1], mark: markFor(w) }), ...(saved ? saved[i] : {}) }));
+    this.P = who.map((w, i) => ({ w, name: w.name, n: 0, done: false, ball: null, scores: [], seat: i + 1, mate: new Mate(G, { name: short(w.name), look: w.look, seat: i + 1, color: BALLS[i + 1], mark: markFor(w), mk: THEIRS[w.id] }), ...(saved ? saved[i] : {}) }));
     this.cool = 2;
     this.said = {};
     this.hush = 0; // seconds until somebody may pipe up again

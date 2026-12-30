@@ -100,7 +100,7 @@ Object.assign(Menus.prototype, {
   },
   kit() {
     const C = this.g.career;
-    return { look: C.look, ball: C.wear.ball || (C.g.goldBall ? 'gold' : null), cart: { ...(C.g.cart ? C.g.cart.on : {}) }, hcp: C.handicap, net: C.d.strokes === 0 ? 0 : 1, mark: markOf(C.g) };
+    return { look: C.look, ball: C.wear.ball || (C.g.goldBall ? 'gold' : null), cart: { ...(C.g.cart ? C.g.cart.on : {}) }, hcp: C.handicap, net: C.d.strokes === 0 ? 0 : 1, mark: markOf(C.g), mk: this.g.markerOf() };
   },
   async crewDoor(code = '') {
     const G = this.g;

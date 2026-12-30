@@ -5,6 +5,7 @@ import { S, COURSES } from './course.js';
 import { short, GIMME } from './crew.js';
 import { CLUBS } from './physics.js';
 import { STOCK } from './garage.js';
+import { THEIRS } from './markers.js';
 import { clamp } from './util.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -34,7 +35,7 @@ export class Ahead {
     (this.P || []).forEach((p) => p.mate.dispose());
     this.P = this.A.who.map(([c, id], i) => {
       const w = localsOf(c).find((q) => q.id === id) || localsOf(c)[i];
-      return { w, home: c === G.course.id, name: short(w.name), n: 0, done: true, ball: null, mate: new Mate(G, { name: short(w.name), look: w.look, seat: i + 1, color: BALLS[i + 1], mark: markFor(w), cart: i ? null : STOCK, near: 75 }) };
+      return { w, home: c === G.course.id, name: short(w.name), n: 0, done: true, ball: null, mate: new Mate(G, { name: short(w.name), look: w.look, seat: i + 1, color: BALLS[i + 1], mark: markFor(w), mk: THEIRS[w.id], cart: i ? null : STOCK, near: 75 }) };
     });
     this.P.forEach((p) => (p.mate.sight = 320));
     this.P.forEach((p) => {

@@ -8,6 +8,7 @@ import { h, $ } from './ui.js';
 import { MERCH } from './merch.js';
 import { paintBall, setBall, turnBall, clean } from './ball.js';
 import { Actor } from './moves.js';
+import { MARKERS, build, jiggle, beside, put } from './markers.js';
 import { clamp, damp, lerp, smoothstep, easeOutCubic } from './util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -30,6 +31,7 @@ export class Mate {
     this.orbOf = MERCH[o.orb] || o.orb === 'gold' ? o.orb : null;
     this.color = o.color || BALLS[this.seat % 4];
     this.mark = clean(o.mark);
+    this.mkId = Object.hasOwn(MARKERS, o.mk || '') ? o.mk : 'penny';
     this.mode = 'stand'; // stand, walk, ride (your passenger), drive (own cart), swing
     this.x = this.z = this.yaw = 0;
     this.vel = this.phase = 0;
@@ -78,7 +80,8 @@ export class Mate {
     this.tag.remove();
     if (!this.live) return;
     this.live = false;
-    [this.man.root, this.club, this.orb, this.tee].forEach((o) => o.removeFromParent());
+    [this.man.root, this.club, this.orb, this.tee, this.mk].forEach((o) => o && o.removeFromParent());
+    if (this.mk) this.mk.dispose();
     this.man.dispose();
     this.mat.dispose();
     if (this.cart) this.cart.g.removeFromParent();
@@ -191,6 +194,11 @@ export class Mate {
     this.orb.position.set(x, y + BALL_R + (tee ? 0.047 : lie === S.ROUGH ? -0.006 : 0), z);
     this.tee.visible = !!tee;
     this.tee.position.set(x, y - 0.005, z);
+    const green = lie === S.GREEN && !tee;
+    if (green && !this.mk) this.G.world.scene.add((this.mk = build(this.mkId, this.G.world.env)));
+    if (!this.mk) return;
+    this.mk.userData.on = green;
+    if (green) put(this.mk, beside(c, this.ball));
   }
   address(aim) {
     const m = this.man, a = (Math.PI / 2) * m.side - aim, s = m.look.height || 1, bx = m.ball.x * s * m.side, bz = m.ball.z * s, C = Math.cos(a), Sn = Math.sin(a), c = this.G.course;
@@ -266,6 +274,10 @@ export class Mate {
     } else if (d < 120) m.idle(this.t);
     if (this.mode !== 'swing' && !this.actQ) this.club.visible = false;
     if (this.sim) this.flight(dt);
+    if (this.mk) {
+      const u = this.mk.userData, b = G.sim, P = this.mk.position;
+      if ((this.mk.visible = !!u.on && this.orb.visible && d < 60)) jiggle(this.mk, dt, b && b.mode === 'roll' ? clamp(1 - Math.hypot(b.x - P.x, b.z - P.z) / 1.4, 0, 1) : 0);
+    }
     // never stand inside you, or between you and your shot
     const mine = G.man.root.position, close = Math.hypot(this.x - mine.x, this.z - mine.z);
     const cam = G.cam.position, inWay = ['aim', 'back', 'down', 'fly', 'done'].includes(G.state) && (close < 1.15 || (this.mode !== 'swing' && close < 7 && this.blocks(cam)));
@@ -282,6 +294,7 @@ export class Mate {
   // not out here just now
   vanish() {
     this.man.root.visible = this.club.visible = this.orb.visible = this.tee.visible = false;
+    if (this.mk) this.mk.visible = false;
     this.tag.hidden = true;
     this.sim = null;
     if (this.cart) this.cart.g.visible = false;

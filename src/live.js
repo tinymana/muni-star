@@ -28,7 +28,7 @@ export class Live {
     this.i = this.card.length;
     const host = v.players.find((p) => p.seat === v.host);
     this.dotted = !this.scr && !!(host && host.kit && host.kit.net);
-    this.F = v.players.filter((p) => p.seat !== v.me).map((p) => ({ hcp: hcpAt((p.kit || {}).hcp, G.course.id), seat: p.seat, name: p.name, short: p.name, team: p.team, scores: [...p.card], gone: p.gone, heard: performance.now(), mate: new Mate(G, { name: p.name, look: (p.kit || {}).look, cart: (p.kit || {}).cart || {}, orb: (p.kit || {}).ball, mark: (p.kit || {}).mark, seat: p.seat, color: BALLS[p.seat] }) }));
+    this.F = v.players.filter((p) => p.seat !== v.me).map((p) => ({ hcp: hcpAt((p.kit || {}).hcp, G.course.id), seat: p.seat, name: p.name, short: p.name, team: p.team, scores: [...p.card], gone: p.gone, heard: performance.now(), mate: new Mate(G, { name: p.name, look: (p.kit || {}).look, cart: (p.kit || {}).cart || {}, orb: (p.kit || {}).ball, mark: (p.kit || {}).mark, mk: (p.kit || {}).mk, seat: p.seat, color: BALLS[p.seat] }) }));
     this.F.forEach((p) => p.mate.load().then((m) => { if (m.live && G.hole) this.park(p); }));
     this.ver = v.ver;
     this.S = v.live && v.live.i === this.i ? v.live : null;

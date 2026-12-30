@@ -5,6 +5,7 @@ import { clubGeo, dressed, MERCH } from './merch.js';
 import { paintBall, PATCH } from './ball.js';
 import { BALL_R } from './physics.js';
 import { FACES } from './faces.js';
+import { build } from './markers.js';
 
 const cache = new Map();
 
@@ -122,6 +123,12 @@ export class Studio {
       m.envMap = w.env;
       if (!close) b.rotation.set(0.1, -0.1, 0.06);
       return { o: b, at: [0, 0, 0], from: [0, 0, 1], fov: (360 / Math.PI) * Math.atan(BALL_R * (close ? Math.sin(PATCH / 2) : 1.04)), done: () => m.dispose() };
+    });
+  }
+  trinket(id) {
+    return this.take(`mk:${id}`, 104, 104, async () => {
+      const o = build(id, this.G.world.env), b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3()), r = Math.max(s.x, s.y, s.z) * 0.72 + 0.006;
+      return { o, at: c.toArray(), from: [c.x + 0.09, c.y + 0.2, c.z + 0.34], fov: (360 / Math.PI) * Math.atan(r / 0.4), done: () => o.dispose() };
     });
   }
   // the ball at your feet, turned the way it is really lying

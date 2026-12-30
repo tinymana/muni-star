@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { MOVES, SLOTS, pose, drift, hold } from './moves.js';
 import { Menus, h } from './ui.js';
 import { CLUBS } from './physics.js';
-import { S } from './course.js';
+import { S, courseInfo } from './course.js';
+import { MARKERS } from './markers.js';
 import { DEFAULT_LOOK } from './human.js';
 import { LOCALS_BY } from './locals.js';
 
@@ -139,5 +140,26 @@ Object.assign(Menus.prototype, {
       h('button', { class: 'btn go wide pin', style: 'margin-top:14px', 'data-back': true, onclick: () => { G.mv = null; G.lobby(); G.setGolfer(C.look); this.golfer(); } }, 'Looking good')));
     G.preview({ ...DEFAULT_LOOK, ...C.look }, 'Moves');
     setTimeout(() => G.state === 'create' && play(sel || FREE[slot]), 700);
+  },
+});
+
+// the drawer you keep them in
+Object.assign(Menus.prototype, {
+  markers() {
+    const G = this.g, C = G.career, g = C.g, box = h('div', { class: 'mks' }), foot = h('div', {}), named = (id) => Object.values(LOCALS_BY).flat().find((w) => w.id === id).name;
+    let sel = G.markerOf();
+    const how = (q) => (q.course ? `Finish nine at ${courseInfo(q.course).name}.` : q.from ? `Beat ${named(q.from)} twice.` : q.earn || '');
+    const draw = () => {
+      const q = MARKERS[sel], own = G.ownsMarker(sel), poor = q.price && g.money < q.price;
+      box.replaceChildren(...Object.keys(MARKERS).map((k) => {
+        const im = h('img', { alt: '' }), has = G.ownsMarker(k);
+        G.studio.trinket(k).then((u) => (im.src = u)).catch(() => {});
+        return h('button', { class: has ? '' : 'no', 'aria-label': MARKERS[k].t, 'aria-pressed': String(sel === k), onclick: () => { sel = k; G.sfx.tick(); if (has) { g.marker = k; C.save(); } draw(); } }, im, h('span', {}, G.markerOf() === k ? 'On' : has ? '' : MARKERS[k].price ? `$${MARKERS[k].price}` : '?'));
+      }));
+      foot.replaceChildren(h('b', {}, q.t), h('p', {}, own ? q.about : q.price ? q.about : how(q)),
+        !own && q.price ? h('button', { class: 'btn go wide', disabled: poor || null, onclick: () => { C.earn(-q.price); (g.markers || (g.markers = [])).push(sel); (g.markersSeen || (g.markersSeen = [])).push(sel); g.marker = sel; C.save(); G.sfx.cash(); draw(); } }, poor ? `You have $${g.money}` : `Buy it, $${q.price}`) : '');
+    };
+    draw();
+    this.page('Ball markers', h('p', {}, 'Put down on the green when your ball stops. Your friends see it too.'), box, h('div', { class: 'mkfoot' }, foot), h('button', { class: 'btn go wide', style: 'margin-top:14px', 'data-back': true, onclick: () => this.golfer() }, 'Done'));
   },
 });

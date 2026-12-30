@@ -89,6 +89,10 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/mates.js`, `src/live.js` | Anybody else on the course, and live play with friends |
 | `src/net.js`, `src/online.js` | Log-in, saving, tournaments, the live line between phones |
 | `src/board.js` | The record board every phone shares |
+| `src/desk.js`, `src/staff.js` | Who works at each course, what they say, and the starter by the first tee |
+| `src/alive.js` | Voices and noises from other holes |
+| `src/moves.js`, `src/routine.js` | The moves golfers do before and after a shot, and the pages you pick moves and markers on |
+| `src/markers.js` | Ball markers |
 | `src/season.js` | Season standings, crews and pay day |
 | `src/level.js` | Levels, what they open, and ball tracers |
 | `src/stats.js` | The career stats page |

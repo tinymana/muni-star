@@ -23,6 +23,7 @@ import { Sfx } from './audio.js';
 import { Desk, Starter, FIX } from './desk.js';
 import { Alive } from './alive.js';
 import { Routine, TAUGHT } from './routine.js';
+import { Marking, MARKERS } from './markers.js';
 import { MOVES, drift as sway } from './moves.js';
 import { bindKeys, badge } from './keys.js';
 import { Radio } from './radio.js';
@@ -679,6 +680,7 @@ class Game {
     if (mode === 'open') C.g.money -= 100 * k;
     if (['casual', 'skins', 'match', 'open'].includes(mode)) C.teeOff(this.course.id, this.slot ?? 1, mode === 'open');
     C.g.rounds++;
+    if (!C.g.markersSeen) this.freshMarkers();
     C.save();
     this.pull().then(() => this.signIn()).catch(() => {});
     this.lookAhead();
@@ -1946,6 +1948,7 @@ class Game {
       this.sfx.win();
       this.sfx.voice('champ');
     } else if (opened.length) this.sfx.win();
+    this.freshMarkers().forEach((k) => lines.push(`Something for your pocket: ${MARKERS[k].t[0].toLowerCase()}${MARKERS[k].t.slice(1)}. It is with your ball markers.`));
     C.bonus = 1;
     const up = C.gain(this.earned(r, tot, pars, post, head), this.course.id);
     if (up.open.some((q) => q[0] === 'gold')) this.repaint();
@@ -2284,6 +2287,7 @@ class Game {
     }
     // flag comes out for short putts
     if (this.round || this.drill) this.world.pinFlags[this.round ? this.round.i : this.drill.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
+    this.markStep(dt);
     if (this.crew) this.crew.tick(dt);
     if (this.ahead) this.ahead.tick(dt);
     if (this.penny) this.penny.tick(dt);
@@ -2571,7 +2575,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Board, Practice, React, Trouble, Nerve, Bets);
+Object.assign(Game.prototype, Desk, Routine, Marking, Board, Practice, React, Trouble, Nerve, Bets);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {
