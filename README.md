@@ -48,6 +48,14 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/course.js` | Loads a baked course and answers what is underfoot |
 | `src/career.js` | Golfer DNA, money, gear, yardage book, records |
 | `src/cart.js` | Cart physics |
+| `src/locals.js`, `src/crew.js` | The 18 regulars, what they say, and matches against them |
+| `src/mates.js`, `src/live.js` | Anybody else on the course, and live play with friends |
+| `src/net.js`, `src/online.js` | Log-in, saving, tournaments, the live line between phones |
+| `src/board.js` | The record board every phone shares |
+| `src/practice.js` | Practice green |
+| `src/react.js` | Emoji reactions |
+| `src/merch.js`, `src/studio.js` | Pro shop goods and their product pictures |
+| `db/muni.sql`, `db/records.sql` | The database, run in that order in the Supabase SQL editor |
 | `src/audio.js` | Effects, the starter's voice, ambience and music. `LINES` holds what he says |
 
 `dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.
@@ -60,7 +68,8 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/blender/props.py <out>` and `plants.py <out>` build the cart, clubs, buildings and plants.
 - `tools/course/bake.py <course> assets/courses/<course>` bakes a course from its definition in `tools/course/<course>.py`. New courses describe holes by length, turns and hazards; `layout.py` finds room for them and draws the cart paths.
 - `tools/course/pano.py assets/courses/<course> @<course>` paints its sky and horizon.
-- `tools/audio.py all.wav tools/audio_index.txt assets/audio` cuts a joined recording into the effects and voice sprites and the loops.
+- `tools/audio.py all.wav tools/audio_index.txt assets/audio` cuts a joined recording into the effects and voice sprites and the loops. It rewrites `index.json`, so run the next one after it.
+- `tools/voices.py locals.wav index.txt assets/audio` cuts the regulars' lines into one file a course.
 
 ## Credits
 
