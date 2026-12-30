@@ -16,6 +16,9 @@ for i,(k,t) in enumerate(((4,0),(5,1))):  # a flap of turf pressed back: leafy, 
     x=lp(seg(k),2000,3)[:int(3*sr)]; p=np.argmax(np.abs(x)); y=x[max(0,p-int(.12*sr)):p+int(.35*sr)]; y=y/np.abs(y).max()*.5; q=lp(taps[t],900); q=q/np.abs(q).max(); o=max(0,np.argmax(np.abs(y))-np.argmax(np.abs(q))); z=np.zeros(max(len(y),o+len(q))); z[:len(y)]+=y; z[o:o+len(q)]+=q*.8; out[f'turf_{"ab"[i]}']=z
 S=wavfile.read('../radio/songs.wav')[1].astype(float)/32768
 for i in (0,1): out[f'dial_{"ab"[i]}']=lp(S[int((950+95*i)*sr):int((950+95*i+1.5)*sr)],7000)  # radio tuning
+U=wavfile.read('v4.wav')[1].astype(float)/32768
+for k,(p,q) in dict(range=(0,3.05),number=(4.66,8.6),cartup=(9.3,10.62),tip=(11.68,15.8),face=(16.24,19.1),climb=(19.5,22.64)).items():  # more of the starter's lines
+    y=U[int(p*sr):int(q*sr)]; e=np.sqrt(np.convolve(y*y,np.ones(1323)/1323,'same')); d=np.flatnonzero(e>e.max()*.03); y=y[max(0,d[0]-1700):d[-1]+5000].copy(); y[-2000:]*=np.linspace(1,0,2000); out[f'vx_{k}']=y
 r1,b=wavfile.read('all_v1.wav'); idx=[q for q in open('index_v1.txt').read().split() if not q.startswith('pat_')]; old=[q.split(':') for q in open('index_v1.txt').read().split() if q.startswith('pat_a')][0]
 def st(x): X=np.abs(np.fft.rfft(x))**2; f=np.fft.rfftfreq(len(x),1/sr); return f'len {len(x)/sr:.2f} centroid {(X*f).sum()/X.sum():.0f} Hz, above 3k {X[f>3000].sum()/X.sum():.3f}'
 o=b[int(old[1]):int(old[1])+int(old[2])].mean(1)/32768; print('OLD pat',st(o))

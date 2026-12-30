@@ -14,7 +14,7 @@ def sprite(items, name, rate):  # starts with a click at 0.1 s so the game can m
     enc(np.concatenate(buf), name, rate); return m
 sfx = []
 for n in sorted(I):
-    if n.startswith(('amb', 'voice')) or n in ('theme', 'win', 'motor', 'driver_c', 'land_b'): continue
+    if n.startswith(('amb', 'voice', 'vx_')) or n in ('theme', 'win', 'motor', 'driver_c', 'land_b'): continue
     hit = n.split('_')[0] in ('driver', 'iron', 'wedge', 'putt', 'land', 'clack', 'stepgrass', 'steppath', 'blast', 'splash', 'tree', 'cup', 'mend', 'tamp', 'turf'); x = trim(clip(n), thr=.85 if hit else .05, lead=.007 if hit else .004, tail=.012 if n != 'splash_a' and n != 'blast_b' else .001); sfx.append((n, x*.9/np.abs(x).max())); e = env(x, 12); pk = np.argmax(e)/sr; print(f'{n:13s} {len(x)/sr:.2f}s peak at {pk:.3f}s')
 w = trim(clip('win'), thr=.02, tail=.004); sfx.append(('win', w*.85/np.abs(w).max())); M = dict(sfx=sprite(sfx, 'sfx', '112k'))
 LINES = [['hello_mulligan', 'hello_coyote', 'hello_harbor', 'hello_quarry', 'hello_lagoon', 'hello_moon', 'skins', 'open', 'range', 'noclub', 'marshal', 'carts', 'fixed'], ['ace', 'eagle', 'birdie', 'par', 'bogey', 'double', 'record', 'champ', 'pickup', 'lip', 'divot'], ['main', 'flag', 'dance', 'good', 'play', 'wood', 'timber', 'path', 'sand', 'long', 'rough', 'ob', 'wet', 'going', 'houston']]; vo = []
@@ -28,6 +28,7 @@ for k, names in enumerate(LINES, 1):
     if best is None:
         g = int(.6*sr); d = np.flatnonzero(on); br = np.flatnonzero(np.diff(d) > g); print([(round(float(p/sr), 2), round(float(q/sr), 2)) for p, q in zip(np.r_[d[0], d[br + 1]], np.r_[d[br], d[-1]])]); continue
     for n, s, t in zip(names, *best[:2]): y = x[max(0, s - int(.04*sr)):t + int(.12*sr)].copy(); y[-int(.05*sr):] *= np.linspace(1, 0, int(.05*sr)); vo.append((n, y*.88/np.abs(y).max()))
+new = {n[3:]: clip(n) for n in I if n.startswith('vx_')}; vo = [(n, y) for n, y in vo if n not in new] + [(n, y*.88/np.abs(y).max()) for n, y in new.items()]  # later recordings replace earlier ones
 M['voice'] = sprite(vo, 'voice', '80k')
 def loop(x, fade):  # end folded into the start, plus half a second of wrap on both sides so any decoder delay is harmless
     f = int(fade*sr); n = len(x) - f; y = x[:n].copy(); r = np.linspace(0, 1, f); y[:f] = x[:f]*np.sqrt(r) + x[n:]*np.sqrt(1 - r); p = int(.5*sr); return np.concatenate([y[-p:], y, y[:p]]), n/sr

@@ -1,7 +1,7 @@
 // Everything drawn in HTML: the watch, the swing pad, the stick and the menus.
 import { clamp, toYards, toPar } from './util.js';
 import { COURSES, S, courseInfo } from './course.js';
-import { STATS, SKILLS, GEAR, Career, LOCALS } from './career.js';
+import { STATS, SKILLS, GEAR, Career, LOCALS, poss } from './career.js';
 import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf } from './garage.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
 
@@ -26,7 +26,7 @@ export class Pad {
     this.kn = $('#pad b');
     this.reset();
     this.on = false;
-    this.start = this.fire = this.cancel = () => {};
+    this.start = this.fire = this.cancel = this.full = () => {};
     const e = this.el;
     e.addEventListener('pointerdown', (ev) => {
       if (!this.on || this.ph !== 'idle') return;
@@ -35,6 +35,7 @@ export class Pad {
       try { e.setPointerCapture(ev.pointerId); } catch (x) { /* synthetic */ }
       this.y0 = this.ym = ev.clientY;
       this.x0 = this.xm = ev.clientX;
+      this.seen = [{ t: performance.now(), x: ev.clientX, y: ev.clientY }];
       this.ph = 'back';
       this.start();
     });
@@ -42,12 +43,17 @@ export class Pad {
       if (ev.pointerId !== this.id) return;
       const T = this.travel, y = ev.clientY, x = ev.clientX;
       if (this.ph === 'back') {
+        // the last moment of thumb travel: a flick swings, easing back up just takes some off
+        const now = performance.now(), L = this.seen, was = this.pull;
+        L.push({ t: now, x, y });
+        while (L.length > 2 && now - L[0].t > 170) L.shift();
+        const low = L.reduce((a, q) => (q.y >= a.y ? q : a), L[0]);
+        this.ym = low.y;
+        this.xm = low.x;
+        this.top = clamp((low.y - this.y0) / T, 0, 1.12);
         this.pull = clamp((y - this.y0) / T, 0, 1.12);
-        if (y >= this.ym) {
-          this.ym = y;
-          this.xm = x;
-          this.top = this.pull;
-        } else if (this.top > 0.04 && y < this.ym - 11) {
+        if ((was < 1) !== (this.pull < 1)) this.full();
+        if (this.top > 0.04 && y < low.y - 11 && (low.y - y) / Math.max(now - low.t, 4) > 0.26) {
           this.ph = 'fwd';
           this.fire(this.top);
         }
@@ -188,7 +194,9 @@ export class Watch {
     T(o.b, 0, -0.27, 0.23, '#f8edd0');
     T(o.m, 0, 0.21, 0.62, '#dfff00', 'italic 800', 'Kanit, Arial Black');
     T(o.f, 0, 0.45, 0.23, '#f8edd0');
-    T(o.plays != null ? `plays ${o.plays}` : o.time, 0, 0.66, 0.165, 'rgba(248,237,208,.7)', 600);
+    T(`${o.score}   SHOT ${o.shot}`, 0, 0.66, 0.18, '#f8edd0', 700);
+    const top = [o.plays != null ? `PLAYS ${o.plays}` : '', o.pot ? `$${o.pot}` : ''].filter(Boolean).join('  ');
+    if (top) T(top, 0, -0.655, 0.14, '#dfff00', 700);
   }
   // big face: the hole from above, with you on it. Never the ball.
   drawBig(cv, hole, me, o) {
@@ -283,7 +291,7 @@ export class Menus {
     this.put();
   }
   stats(dna, zero) {
-    return STATS.map(([k, n]) => h('div', { class: 'stat' }, h('b', {}, n), h('i', { style: `--v:${zero ? 0 : dna[k]}`, 'data-v': dna[k] }), h('span', {}, String(dna[k]))));
+    return STATS.map(([k, n, what]) => h('div', { class: 'stat' }, h('b', {}, n, h('small', {}, what)), h('i', { style: `--v:${zero ? 0 : dna[k]}`, 'data-v': dna[k] }), h('span', {}, String(dna[k]))));
   }
   skill(id) {
     const s = SKILLS.find((x) => x.id === id);
@@ -295,10 +303,10 @@ export class Menus {
     this.put(h('div', { id: 'title' }, h('img', { src: 'assets/art/logo.png', alt: 'MUNI STAR' }), h('button', { class: 'btn go', style: 'min-width:230px', onclick: () => { G.sfx.unlock(); G.sfx.tick(); G.enter(); } }, G.career.g ? 'Back to the course' : 'Tee off')));
   }
 
-  creator() {
+  creator(keep) {
     const G = this.g;
-    const L = (this.look = { ...DEFAULT_LOOK, sex: Math.random() < 0.5 ? 'male' : 'female' });
-    if (L.sex === 'female') Object.assign(L, { hair: 'tail', hat: 'visor', shirt: FABRIC[3], bottomColor: FABRIC[4], skin: SKINS[5], hairColor: HAIRCOL[0] });
+    const L = (this.look = { ...DEFAULT_LOOK, sex: Math.random() < 0.5 ? 'male' : 'female', ...(keep || {}) });
+    if (L.sex === 'female' && !keep) Object.assign(L, { hair: 'tail', hat: 'visor', shirt: FABRIC[3], bottomColor: FABRIC[4], skin: SKINS[5], hairColor: HAIRCOL[0] });
     let name = pick(NAMES[L.sex]), typed = false, tab = 'Body';
     const upd = (o) => { Object.assign(L, o); G.preview(L, tab); };
     const box = h('div', {}), inp = h('input', { type: 'text', maxlength: 18, 'aria-label': 'Name', value: name, oninput: (e) => { name = e.target.value; typed = true; } });
@@ -310,7 +318,8 @@ export class Menus {
         h('div', { class: 'opt' }, h('span', {}, 'Height'), h('input', { type: 'range', min: 0.93, max: 1.07, step: 0.01, value: L.height, 'aria-label': 'Height', oninput: (e) => upd({ height: +e.target.value }) }))],
       Face: () => [opt('Face', [[0, 'One'], [1, 'Two'], [2, 'Three'], [3, 'Four']], L.face, (v) => upd({ face: v })), opt('Age', [[0, 'Young'], [0.45, 'Seasoned'], [0.95, 'Veteran']], L.age, (v) => upd({ age: v })), opt('Eyes', EYES, L.eyes, (v) => upd({ eyes: v }), 'c'), L.sex === 'male' && opt('Beard', [[0, 'Clean'], [0.35, 'Stubble'], [1, 'Full']], L.beard, (v) => upd({ beard: v }))],
       Hair: () => [opt('Style', L.sex === 'male' ? [['short', 'Short'], ['curly', 'Curly'], ['bald', 'Bald']] : [['tail', 'Ponytail'], ['puff', 'Puff'], ['bob', 'Bob']], L.hair, (v) => upd({ hair: v })), opt('Color', HAIRCOL, L.hairColor, (v) => upd({ hairColor: v }), 'c'), opt('Hat', [['none', 'None'], ['cap', 'Cap'], ['visor', 'Visor'], ['bucket', 'Bucket']], L.hat, (v) => upd({ hat: v })), opt('Hat color', FABRIC, L.hatColor, (v) => upd({ hatColor: v }), 'c')],
-      Outfit: () => [opt('Shirt', FABRIC, L.shirt, (v) => upd({ shirt: v }), 'c'), opt('Pattern', [['solid', 'Solid'], ['stripes', 'Stripes'], ['pin', 'Pinstripe'], ['block', 'Block'], ['camo', 'Camo']], L.pattern, (v) => upd({ pattern: v })), opt('Second color', FABRIC, L.shirt2, (v) => upd({ shirt2: v }), 'c'), opt('Bottoms', [['pants', 'Pants'], ['shorts', 'Shorts']], L.bottom, (v) => upd({ bottom: v })), opt('Bottoms color', FABRIC, L.bottomColor, (v) => upd({ bottomColor: v }), 'c'), opt('Shoes', FABRIC, L.shoes, (v) => upd({ shoes: v }), 'c')],
+      Shirt: () => [opt('Color', FABRIC, L.shirt, (v) => upd({ shirt: v }), 'c'), opt('Pattern', [['solid', 'Solid'], ['stripes', 'Stripes'], ['pin', 'Pinstripe'], ['block', 'Block'], ['camo', 'Camo']], L.pattern, (v) => upd({ pattern: v })), opt('Second color', FABRIC, L.shirt2, (v) => upd({ shirt2: v }), 'c')],
+      Legs: () => [opt('Bottoms', [['pants', 'Pants'], ['shorts', 'Shorts']], L.bottom, (v) => upd({ bottom: v })), opt('Bottoms color', FABRIC, L.bottomColor, (v) => upd({ bottomColor: v }), 'c'), opt('Shoes', FABRIC, L.shoes, (v) => upd({ shoes: v }), 'c')],
     };
     const tabs = h('div', { class: 'tabs' }, Object.keys(pages).map((t) => h('button', { 'aria-pressed': String(t === tab), onclick: () => { tab = t; [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === t))); box.replaceChildren(...pages[t]().filter(Boolean)); G.preview(L, tab); } }, t)));
     box.replaceChildren(...pages[tab]().filter(Boolean));
@@ -325,7 +334,7 @@ export class Menus {
     G.preview(look, 'Body');
     G.sfx.applause(0.4);
     const st = this.stats(r.dna, true);
-    this.put(h('div', { class: 'sheet' }, ...[h('h1', {}, name), h('p', {}, 'This is who you are. You get one golfer at a time, and these numbers never change. Retire to roll again.'), st, this.skill(r.skill), magic ? h('p', { style: 'color:var(--lime)' }, 'With a name like that, every gate in the city is open.') : null, h('button', { class: 'btn go wide', onclick: () => G.toRange() }, 'Find your yardages'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.home() }, 'Go to the clubhouse')].filter(Boolean)));
+    this.put(h('div', { class: 'sheet' }, ...[h('h1', {}, name), h('p', {}, 'This is who you are. You get one golfer at a time, and these numbers never change.'), st, this.skill(r.skill), magic ? h('p', { style: 'color:var(--lime)' }, 'With a name like that, every gate in the city is open.') : null, h('button', { class: 'btn go wide', onclick: () => G.toRange() }, 'Find your yardages'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.home() }, 'Go to the clubhouse')].filter(Boolean)));
     requestAnimationFrame(() => setTimeout(() => st.forEach((s) => ($('i', s).style.cssText = `--v:${$('i', s).dataset.v}`)), 60));
   }
 
@@ -345,11 +354,11 @@ export class Menus {
   }
 
   // what is in the bag, and what your own book says about it
-  bag(done, last = 0) {
+  bag(held, done, last = 0) {
     const G = this.g, g = G.career.g;
-    this.put(h('div', { class: 'sheet' }, h('h2', {}, 'Take a club'), h('div', { class: 'bag' }, G.clubs.filter((c) => c.head !== 'putter').map((c) => {
-      const y = G.career.yardage(c.id);
-      return h('button', { class: 'btn', onclick: () => done(G.clubs.indexOf(c)) }, h('b', {}, c.short.toUpperCase()), h('small', {}, y ? String(y) : '--'));
+    this.put(h('div', { class: 'sheet' }, h('h2', {}, 'Take a club'), h('div', { class: 'bag' }, G.clubs.filter((c) => c.head !== 'putter' || G.mode !== 'range').map((c) => {
+      const y = G.career.yardage(c.id), mine = G.clubs.indexOf(c) === (G.mode === 'range' ? G.ci : held);
+      return h('button', { class: 'btn' + (mine ? ' held' : ''), 'aria-current': mine ? 'true' : null, onclick: () => done(G.clubs.indexOf(c)) }, h('b', {}, c.short.toUpperCase()), h('small', {}, c.head === 'putter' ? 'roll it' : y ? String(y) : '--'));
     })), h('button', { class: 'btn wide', onclick: () => done(null), 'data-back': true }, 'Leave them')));
     const b = this.el.querySelectorAll('.bag .btn');
     if (document.body.classList.contains('pc')) (b[last] || b[0]).focus();
@@ -358,9 +367,9 @@ export class Menus {
   play() {
     const G = this.g, C = G.career;
     this.page('Where to?', COURSES.map((c) => {
-      const open = C.isOpen(c), b = C.d.boards[c.id], low = b && b.low.mine ? `Your record: ${b.low.v}` : null;
+      const open = C.isOpen(c), low = C.boardOf(c.id).low, own = low.who === C.g.name, best = C.best(c.id), nx = C.next(c.id);
       if (!open) return h('div', { class: 'item shut' }, h('div', {}, h('b', {}, c.tier === 'WTF' ? '???' : c.name), h('small', {}, c.need.text)), h('div', { class: 'v' }, c.tier));
-      return h('button', { class: 'item' + (c.id === G.course.id ? ' mine' : ''), onclick: () => { G.sfx.tick(); G.go(c.id); } }, h('div', {}, h('b', {}, c.name), h('small', {}, c.about), h('small', {}, [`Slope ${c.slope}`, low].filter(Boolean).join('. '))), h('div', { class: 'v' }, c.tier));
+      return h('button', { class: 'item' + (c.id === G.course.id ? ' mine' : ''), onclick: () => { G.sfx.tick(); G.go(c.id); } }, h('div', {}, h('b', {}, c.name), h('small', {}, c.about), h('small', {}, `Slope ${c.slope}. ${own ? `You hold the record, ${low.v}` : `Record ${low.v}, ${low.who}`}.${best ? ` Your best ${best}.` : ''}`), nx && h('small', { class: 'next' }, `Beat ${poss(nx.name)} ${nx.v} for $${nx.pay}`)), h('div', { class: 'v' }, c.tier));
     }));
   }
 
@@ -433,21 +442,44 @@ export class Menus {
   }
 
   records() {
-    const C = this.g.career, b = C.board, f = { low: (v) => v, drive: (v) => `${v} yds`, putt: (v) => `${v} ft`, pin2: (v) => `${v} ft`, pin6: (v) => `${v} ft` };
-    this.page('Course records', h('p', {}, `${courseInfo(this.g.course.id).name}, par 36.`), Object.keys(b).map((k) => h('div', { class: 'item' + (b[k].mine ? ' mine' : '') }, h('div', {}, h('b', {}, b[k].who), h('small', {}, b[k].label)), h('div', { class: 'v' }, String(f[k](b[k].v))))),
-      C.d.retired.length ? [h('h2', { style: 'margin-top:24px' }, 'Retired'), C.d.retired.map((r) => h('div', { class: 'item' }, h('div', {}, h('b', {}, r.name), h('small', {}, `${r.rounds} rounds, $${r.won} won`)), h('div', { class: 'v' }, r.best ? String(r.best) : '')))] : null);
+    const C = this.g.career, id = this.g.course.id, b = C.board, me = C.g.name, unit = (k, v) => (k === 'drive' ? `${v} yds` : k === 'low' ? v : `${v} ft`), best = C.best(id);
+    const rows = [...C.ladder(id).map((q) => ({ name: q.name, v: q.v, note: q.beat ? 'Passed' : `Beat it for $${q.pay}`, done: q.beat })), ...(best ? [{ name: me, v: best, note: 'You', mine: true }] : [])].sort((a, c) => a.v - c.v || (a.mine ? 1 : -1));
+    this.page(courseInfo(id).name, h('p', {}, best ? `Par 36. Your best is ${best}.` : 'Par 36. Finish a round to get on the board.'), h('h2', {}, 'The board'),
+      rows.map((r) => h('div', { class: 'item' + (r.mine ? ' mine' : '') + (r.done ? ' done' : '') }, h('div', {}, h('b', {}, r.name), h('small', {}, r.note)), h('div', { class: 'v' }, String(r.v)))),
+      h('h2', { style: 'margin-top:24px' }, 'Course records'),
+      Object.keys(b).map((k) => h('div', { class: 'item' + (b[k].who === me ? ' mine' : '') }, h('div', {}, h('b', {}, b[k].who), h('small', {}, b[k].label)), h('div', { class: 'v' }, String(unit(k, b[k].v))))),
+      C.d.retired.length ? [h('h2', { style: 'margin-top:24px' }, 'Retired'), C.d.retired.map((r) => h('div', { class: 'item' }, h('div', {}, h('b', {}, r.name), h('small', {}, `${r.rounds} round${r.rounds === 1 ? '' : 's'}, $${r.won} won`)), h('div', { class: 'v' }, r.best ? String(r.best) : '')))] : null);
   }
 
   golfer() {
     const G = this.g, g = G.career.g, ids = Object.keys(g.book);
-    let sure = false;
-    this.page(g.name, this.stats(g.dna), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(g.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(g.look); }), g.fixed ? h('p', {}, `${g.fixed} divots and ball marks fixed.`) : null, h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('b', {}, c.name), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
-      h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: (e) => { if (!sure) { sure = true; e.currentTarget.textContent = `Retire ${g.name} for good?`; return; } G.career.retire(); this.creator(); } }, 'Retire and start over'));
+    this.page(g.name, this.stats(g.dna), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(g.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(g.look); }), g.fixed ? h('p', {}, `${g.fixed} ${g.fixed === 1 ? 'divot or ball mark' : 'divots and ball marks'} fixed.`) : null, h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
+      h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.retire() }, 'Retire'));
+  }
+
+  // what retiring really costs, and what you may keep
+  retire() {
+    const G = this.g, C = G.career, g = C.g, look = { ...g.look }, books = new Set(Object.keys(g.book).map((k) => k.replace('moon', ''))).size, lose = [`$${g.money}`, Object.values(g.gear).some(Boolean) && 'your clubs and gear', g.cart && Object.keys(g.cart.own).length && 'your cart', books && 'your yardage book', Object.keys(g.bests || {}).length && 'your place on the board'].filter(Boolean);
+    this.page(`Retire ${g.name}?`, h('p', {}, `You give up ${lose.length > 1 ? `${lose.slice(0, -1).join(', ')} and ${lose.at(-1)}` : lose[0]}. Course records you set stay up, and so do the courses you opened.`), h('p', {}, 'The next golfer gets new DNA and a new skill. No promises they are better.'),
+      h('button', { class: 'btn go wide', 'data-noe': true, onclick: () => { C.retire(); this.creator(look); } }, 'Retire, keep the look'),
+      h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => { C.retire(); this.creator(); } }, 'Retire, start fresh'));
   }
 
   results(o) {
-    const pars = o.pars, tot = (a) => a.reduce((x, y) => x + y, 0), row = (n, a, me) => h('tr', { class: me ? 'me' : '' }, h('th', {}, n), a.map((v) => h('td', {}, String(v))), h('td', {}, String(tot(a))));
-    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, o.head), h('p', {}, o.text), h('table', {}, row('Par', pars), row(this.g.career.g.name, o.me, true), o.opp.map((p) => row(p.name, p.scores))), o.lines.map((l) => h('p', { style: 'color:var(--lime);font-weight:700' }, l)), h('button', { class: 'btn go wide', onclick: () => this.home() }, 'Clubhouse'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.g.brag.round(o) }, 'Share your card'))));
+    const pars = o.pars, tot = (a) => a.reduce((x, y) => x + y, 0), G = this.g, C = G.career;
+    // circles under par, squares over, doubled for two or more
+    const cell = (v, p) => h('td', {}, h('i', { class: v < p ? (v < p - 1 ? 'm u2' : 'm u1') : v > p ? (v > p + 1 ? 'm o2' : 'm o1') : 'm' }, String(v)));
+    const row = (n, a, cls) => h('tr', { class: cls || '' }, h('th', {}, n), a.map((v, i) => (cls === 'head' || cls === 'par' ? h('td', {}, String(v)) : cell(v, pars[i]))), h('td', { class: 'tot' }, cls === 'head' ? 'Tot' : String(tot(a))));
+    const st = o.st, fw = st.filter((q) => q.f !== null), gap = o.tot - o.rec.v, nx = C.next(o.id), full = st.length === 9;
+    const stat = (v, t) => h('div', {}, h('b', {}, v), h('span', {}, t));
+    this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, o.head), h('p', {}, o.text),
+      h('table', { class: 'score' }, row('Hole', pars.map((_, i) => i + 1), 'head'), row('Par', pars, 'par'), row(C.g.name, o.me, 'me'), o.opp.map((p) => row(p.name, p.scores))),
+      full ? h('div', { class: 'trio' }, stat(`${fw.filter((q) => q.f).length}/${fw.length}`, 'Fairways'), stat(`${st.filter((q) => q.g).length}/9`, 'Greens in reg'), stat(String(tot(st.map((q) => q.p))), 'Putts')) : null,
+      o.lines.map((l) => h('p', { class: 'news' }, l)),
+      h('div', { class: 'pays' }, o.post.lines.map(([t, v]) => h('div', {}, h('span', {}, t), h('b', {}, `$${v}`)))),
+      h('p', {}, gap > 0 ? `${gap} off the course record${nx ? `. Next up: ${poss(nx.name)} ${nx.v}, worth $${nx.pay}` : ''}.` : gap === 0 ? 'That ties the course record. One better takes it.' : 'The course record is yours.'),
+      h('button', { class: 'btn go wide', onclick: () => { G.lobby(); this.games(); } }, 'Play it again'),
+      h('div', { class: 'cols', style: 'margin-top:10px' }, h('button', { class: 'btn', onclick: () => G.brag.round(o) }, 'Share your card'), h('button', { class: 'btn', 'data-back': true, onclick: () => this.home() }, 'Clubhouse')))));
   }
 }
 export { LOCALS, toPar, S };

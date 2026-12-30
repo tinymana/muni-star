@@ -1,7 +1,7 @@
 // Your one golfer: random DNA, the bag, the yardage book, money and the record board. Saved on this device.
 import { makeRng } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
-import { COURSES } from './course.js';
+import { COURSES, courseInfo } from './course.js';
 import { STOCK, priceOf, idOf } from './garage.js';
 
 const KEY = 'munistar.v2';
@@ -50,6 +50,18 @@ const HOLD = {
   lagoon: [['Mrs. Pak', 34], ['Tiny Morales', 312], ['Walt the Starter', 46], [2, 'Coach Renfro', 7], [5, 'Lupe Ortega', 5]],
   moon: [['Duck Delgado', 33], ['Tiny Morales', 545], ['Mrs. Pak', 61], [2, 'Walt the Starter', 11], [5, 'Lupe Ortega', 14]],
 };
+// what each local has posted, course by course: six rungs between a first round and the record
+export const POSTED = {
+  mulligan: { 'Mrs. Pak': 29, 'Lupe Ortega': 32, 'Walt the Starter': 34, 'Coach Renfro': 36, 'Duck Delgado': 39, 'Tiny Morales': 42 },
+  coyote: { 'Lupe Ortega': 30, 'Mrs. Pak': 32, 'Walt the Starter': 35, 'Coach Renfro': 37, 'Duck Delgado': 40, 'Tiny Morales': 44 },
+  harbor: { 'Mrs. Pak': 32, 'Lupe Ortega': 34, 'Walt the Starter': 37, 'Coach Renfro': 39, 'Duck Delgado': 42, 'Tiny Morales': 46 },
+  quarry: { 'Coach Renfro': 33, 'Mrs. Pak': 35, 'Lupe Ortega': 37, 'Walt the Starter': 40, 'Duck Delgado': 43, 'Tiny Morales': 47 },
+  lagoon: { 'Mrs. Pak': 34, 'Lupe Ortega': 37, 'Walt the Starter': 40, 'Coach Renfro': 43, 'Duck Delgado': 47, 'Tiny Morales': 51 },
+  moon: { 'Duck Delgado': 33, 'Mrs. Pak': 36, 'Lupe Ortega': 39, 'Walt the Starter': 42, 'Coach Renfro': 45, 'Tiny Morales': 49 },
+};
+// what passing each rung pays, top of the board first; harder courses multiply it
+const PURSE = [250, 120, 80, 60, 40, 25];
+export const poss = (n) => (n.endsWith('s') ? `${n}'` : `${n}'s`);
 const nth = (n) => n + (['', 'st', 'nd', 'rd'][n] || 'th');
 const BOARD = (id) => {
   const [l, d, p, a, b] = HOLD[id], pin = ([n, who, v]) => ({ [`pin${n}`]: { label: `Closest to the pin, ${nth(n)}`, who, v } });
@@ -217,6 +229,39 @@ export class Career {
     }
     this.save();
     return true;
+  }
+  // ---------- climbing the board ----------
+  best(id) {
+    const g = this.g;
+    return (g && g.bests && g.bests[id]) || null;
+  }
+  ladder(id) {
+    const k = courseInfo(id).k, b = this.best(id);
+    return Object.entries(POSTED[id]).sort((a, c) => a[1] - c[1]).map(([name, v], i) => ({ name, v, pay: Math.round((PURSE[i] * k) / 5) * 5, beat: b !== null && b < v }));
+  }
+  // the lowest rung you have not passed yet
+  next(id) {
+    return this.ladder(id).filter((q) => !q.beat).at(-1) || null;
+  }
+  // a finished round: who you passed and what it paid
+  post(id, tot) {
+    const g = this.g, was = this.best(id), k = courseInfo(id).k, L = this.ladder(id).filter((q) => !q.beat && tot < q.v), out = { was, passed: L.map((q) => q.name), pay: 0, lines: [] };
+    const show = this.earn(10 * k);
+    out.pay += show;
+    out.lines.push([`Finished nine`, show]);
+    if (was !== null && tot < was) {
+      const v = this.earn(20 * k);
+      out.pay += v;
+      out.lines.push([`Your best here, was ${was}`, v]);
+    }
+    L.reverse().forEach((q) => {
+      const v = this.earn(q.pay);
+      out.pay += v;
+      out.lines.push([`Passed ${poss(q.name)} ${q.v}`, v]);
+    });
+    if (was === null || tot < was) (g.bests || (g.bests = {}))[id] = tot;
+    this.save();
+    return out;
   }
   record(key, v, lower = false) {
     const r = this.board[key];

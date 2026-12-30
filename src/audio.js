@@ -10,7 +10,7 @@ export const LINES = {
   hello_quarry: "The Old Quarry. Watch your step. It's a long way down.",
   hello_lagoon: 'Lost Ball Lagoon. I hope you brought a dozen.',
   hello_moon: "Tranquility Muni. Don't ask me how you're breathing.",
-  skins: 'Skins, huh? No crying.', open: 'City Open today. Tuck your shirt in.', range: 'Hit every club once. Write it down.', noclub: 'Your clubs are on the cart.', marshal: "Over here, partner! It's right here.", carts: 'Hey! Carts off the greens!', fixed: 'Good as new.',
+  skins: 'Skins, huh? No crying.', open: 'City Open today. Tuck your shirt in.', range: 'Hit every club three times. Write it down.', number: "There's a number on the board. Somebody ought to do something about it.", cartup: 'Kid brought your cart up.', tip: "Five bucks? Sure. It's right over here.", face: "Tap that watch. The hole map's in there.", climb: "Well, look at that. You're climbing the board.", noclub: 'Your clubs are on the cart.', marshal: "Over here, partner! It's right here.", carts: 'Hey! Carts off the greens!', fixed: 'Good as new.',
   ace: 'Hole in one! Drinks are on you!', eagle: 'Eagle! Somebody call the paper.', birdie: 'Birdie. Now that is golf.', par: 'Par. Never hurt anybody.', bogey: "Bogey. We've all been there.", double: 'Double. Shake it off.', record: "That's a new course record!", champ: 'Your city champion!', pickup: 'Pick it up, partner.', lip: 'Ooh, that one lipped out.', divot: "Rolled into a divot nobody fixed. It'll come out heavy.",
   main: 'Right down Main Street.', flag: 'Never left the flag.', dance: 'That might be on the dance floor.', good: 'Looked good all the way.', play: "Good. That'll play.", wood: 'You heard wood.', timber: 'Timber!', path: 'Cart path. That took a big hop.', sand: 'Puff of sand.', long: 'Long way off line. Good luck.', rough: 'Drifted into the rough.', ob: 'Gone. Over the fence.', wet: 'Wet. Drop where it crossed.', going: 'And it is still going.', houston: 'Houston, that is not coming back.',
 };
@@ -223,6 +223,9 @@ export class Sfx {
   }
   clubs() {
     this.play('clubs', 0.5) || this.bump(0.25);
+  }
+  notch() {
+    this.tone(1500, 0.022, { gain: 0.05, type: 'square', f1: 900 });
   }
   shutter() {
     this.noise(0.035, { f0: 3200, q: 0.7, gain: 0.22 });

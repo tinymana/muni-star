@@ -22,7 +22,8 @@ export function bindKeys(G) {
     }
     if (G.state === 'walk') return void (G.eFn && G.eFn());
     if (G.state === 'drive') return G.hopOut();
-    if (G.state === 'aim' && G.mode === 'range') G.openBag();
+    if (G.state === 'aim' && G.mode === 'range') return G.openBag();
+    if (G.state === 'aim' && vis($('#act'))) $('#act').click();
   };
   const other = () => {
     if (shot()) return $('#shot [data-back]').click();
@@ -55,6 +56,7 @@ export function bindKeys(G) {
         return move(...d);
       }
     }
+    if (hud && G.mode === 'range' && G.state === 'aim' && /^arrow(left|right)$/.test(k)) return G.stepClub(k === 'arrowleft' ? -1 : 1);
     if (e.repeat) return;
     const f = { e: press, q: other, escape: hud && $('#face').hidden && !shot() ? null : other, b: () => vis($('#brag')) && !shot() && $('#brag').click(), c: hud ? () => ((vis($('#tagBag')) || (G.state === 'aim' && G.mode === 'range')) && $('#face').hidden ? G.openBag() : G.swapPutter()) : null, f: hud ? () => G.fix() : null, h: hud ? () => G.honk() : null, r: hud ? () => G.state === 'drive' && G.radio.next(e.shiftKey ? -1 : 1) : null }[k];
     if (!f) return;

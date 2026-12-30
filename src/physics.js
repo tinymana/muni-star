@@ -44,7 +44,7 @@ export const CLUBS = [
   { id: '7I', name: '7 IRON', short: '7i', carry: y2m(164), launch: 21, spin: 6600, len: 0.93, head: 'iron' },
   { id: '8I', name: '8 IRON', short: '8i', carry: y2m(151), launch: 23.5, spin: 7400, len: 0.92, head: 'iron' },
   { id: '9I', name: '9 IRON', short: '9i', carry: y2m(138), launch: 26.5, spin: 8200, len: 0.9, head: 'iron' },
-  { id: 'PW', name: 'PITCHINGAP WEDGE', short: 'PW', carry: y2m(124), launch: 30, spin: 9000, len: 0.89, head: 'iron' },
+  { id: 'PW', name: 'PITCHING WEDGE', short: 'PW', carry: y2m(124), launch: 30, spin: 9000, len: 0.89, head: 'iron' },
   { id: 'GW', name: 'GAP WEDGE', short: 'GW', carry: y2m(108), launch: 33, spin: 9600, len: 0.89, head: 'iron' },
   { id: 'SW', name: 'SAND WEDGE', short: 'SW', carry: y2m(92), launch: 36, spin: 10200, len: 0.88, head: 'iron' },
   { id: 'LW', name: 'LOB WEDGE', short: 'LW', carry: y2m(74), launch: 40, spin: 10600, len: 0.88, head: 'iron' },
