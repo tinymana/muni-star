@@ -4,8 +4,9 @@ import { COURSES, S, courseInfo } from './course.js';
 import { localsOf, stakeFor, CROWN } from './crew.js';
 import { MERCH, KINDS, merchPrice, perk } from './merch.js';
 import { STATS, SKILLS, GEAR, Career, LOCALS, poss } from './career.js';
-import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf, levelOf } from './garage.js';
-import { TOP, UNLOCK, TRACERS, need } from './level.js';
+import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf, lockOf } from './garage.js';
+import { TOP, MOST, PERKS, GOLD, TRACERS, need, whereOf } from './level.js';
+import { crestUrl } from './merch.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
 import { skySay } from './sky.js';
 
@@ -374,7 +375,7 @@ export class Menus {
     G.preview(look, 'Body');
     G.sfx.applause(0.4);
     const st = this.stats(r.dna, true);
-    this.put(h('div', { class: 'sheet' }, ...[h('h1', {}, name), h('p', {}, 'This is who you are. You get one golfer at a time. Ten levels can nudge these numbers, nothing can change them.'), st, this.skill(r.skill), magic ? h('p', { style: 'color:var(--lime)' }, 'With a name like that, every gate in the city is open.') : null, h('button', { class: 'btn go wide', onclick: () => G.toRange() }, 'Find your yardages'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.home() }, 'Go to the clubhouse')].filter(Boolean)));
+    this.put(h('div', { class: 'sheet' }, ...[h('h1', {}, name), h('p', {}, 'This is who you are. You get one golfer at a time. Levels can nudge these numbers. Nothing can rewrite them.'), st, this.skill(r.skill), magic ? h('p', { style: 'color:var(--lime)' }, 'With a name like that, every gate in the city is open.') : null, h('button', { class: 'btn go wide', onclick: () => G.toRange() }, 'Find your yardages'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.home() }, 'Go to the clubhouse')].filter(Boolean)));
     requestAnimationFrame(() => setTimeout(() => st.forEach((s) => ($('i', s).style.cssText = `--v:${$('i', s).dataset.v}`)), 60));
   }
 
@@ -413,7 +414,7 @@ export class Menus {
     this.page('Where to?', COURSES.map((c) => {
       const open = C.isOpen(c), low = C.boardOf(c.id).low, own = C.d.world ? low.mine : low.who === C.g.name, best = C.best(c.id), nx = C.next(c.id);
       if (!open) return h('div', { class: 'item shut' }, h('div', {}, h('b', {}, c.tier === 'WTF' ? '???' : c.name), h('small', {}, c.need.text)), h('div', { class: 'v' }, c.tier));
-      return h('button', { class: 'item' + (c.id === G.course.id ? ' mine' : ''), onclick: () => { G.sfx.tick(); G.go(c.id); } }, h('div', {}, h('b', {}, c.name), h('small', {}, c.about), h('small', {}, `Slope ${c.slope}. ${own ? `You hold the record, ${low.v}` : `Record ${low.v}, ${low.who}`}.${best ? ` Your best ${best}.` : ''}`), nx && h('small', { class: 'next' }, `Beat ${poss(nx.name)} ${nx.v} for $${nx.pay}`)), h('div', { class: 'v' }, c.tier));
+      return h('button', { class: 'item' + (c.id === G.course.id ? ' mine' : ''), onclick: () => { G.sfx.tick(); G.go(c.id); } }, h('div', {}, h('b', {}, c.name), h('small', {}, c.about), h('small', {}, `Slope ${c.slope}. ${own ? `You hold the record, ${low.v}` : `Record ${low.v}, ${low.who}`}.${best ? ` Your best ${best}.` : ''}`), nx && h('small', { class: 'next' }, `Beat ${poss(nx.name)} ${nx.v} for $${nx.pay}`), h('small', { class: 'mini', style: `--v:${C.levelAt(c.id) * 10}` }, C.levelAt(c.id) >= TOP ? 'All ten levels' : `Level ${C.levelAt(c.id)} of ${TOP}`)), h('div', { class: 'v' }, c.tier));
     }));
   }
 
@@ -467,8 +468,8 @@ export class Menus {
       if (k === 'horn') G.sfx.horn(v);
       draw();
     };
-    const price = (k, v) => (C.owns(k, v) ? null : h('small', {}, levelOf(k, v) > C.level ? `Level ${levelOf(k, v)}` : `$${C.price(priceOf(k, v)).toLocaleString('en-US')}`));
-    const row = (k) => h('div', { class: 'opt' }, h('span', {}, SHOP[k][0]), h('div', { class: 'sw' }, SHOP[k][1].map(([v, t]) => h('button', { class: 't', disabled: levelOf(k, v) > C.level || null, 'aria-pressed': String(on()[k] === v), onclick: () => pick(k, v) }, t, price(k, v)))));
+    const price = (k, v) => (C.owns(k, v) ? null : h('small', {}, lockOf(k, v) ? whereOf(lockOf(k, v)) : `$${C.price(priceOf(k, v)).toLocaleString('en-US')}`));
+    const row = (k) => h('div', { class: 'opt' }, h('span', {}, SHOP[k][0]), h('div', { class: 'sw' }, SHOP[k][1].map(([v, t]) => h('button', { class: 't', disabled: (lockOf(k, v) && !C.opened(lockOf(k, v))) || null, 'aria-pressed': String(on()[k] === v), onclick: () => pick(k, v) }, t, price(k, v)))));
     const colors = (k, label, list = COLORS) => h('div', { class: 'opt' }, h('span', {}, label, k in PACKS && !C.owns(k, '-') ? `, $${C.price(PACKS[k][1])} for every color` : ''), h('div', { class: 'sw' }, list.map((v, i) => h('button', { style: `background:${v}`, 'aria-label': `${label} ${i + 1}`, 'aria-pressed': String(on()[k] === v), onclick: () => (v === STOCK[k] && k in PACKS ? stock(k) : pick(k, v)) }))));
     const stock = (k) => { trial = null; delete C.g.cart.on[k]; C.save(); G.sfx.tick(); draw(); };
     const pages = {
@@ -585,7 +586,7 @@ export class Menus {
       W && sub('Best players'), W && (top.length ? top.map((q, i) => h('div', { class: 'item' + (q.mine ? ' mine' : '') }, h('div', {}, h('b', {}, `${i + 1}. ${q.name}`)), h('div', { class: 'v' }, String(q.v)))) : h('p', {}, Z ? 'Nobody has signed for a round here this month. Be the first.' : 'Nobody has signed for a round here yet. Be the first.')),
       sub('The regulars'),
       rows.map((r) => h('div', { class: 'item' + (r.mine ? ' mine' : '') + (r.done ? ' done' : '') }, h('div', {}, h('b', {}, r.name), h('small', {}, r.note)), h('div', { class: 'v' }, String(r.v)))),
-      C.d.retired.length ? [sub('Retired'), C.d.retired.map((r) => h('div', { class: 'item' }, h('div', {}, h('b', {}, r.name), h('small', {}, `${r.level > 1 ? `Level ${r.level}, ` : ''}${r.rounds} round${r.rounds === 1 ? '' : 's'}, $${r.won} won`)), h('div', { class: 'v' }, r.best ? String(r.best) : '')))] : null);
+      h('button', { class: 'btn wide', style: 'margin-top:24px', onclick: () => this.wall() }, 'The wall'));
     if (again) return;
     const el = this.el.firstElementChild;
     G.pull(id).then((ok) => {
@@ -599,39 +600,64 @@ export class Menus {
   golfer() {
     const G = this.g, g = G.career.g, ids = Object.keys(g.book);
     this.page(g.name, this.ladder(), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(G.career.look); }), g.fixed ? h('p', {}, `${g.fixed} ${g.fixed === 1 ? 'divot or ball mark' : 'divots and ball marks'} fixed.`) : null, h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
-      h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.retire() }, 'Retire'));
+      h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.wall() }, 'The wall'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.retire() }, 'Retire'));
   }
 
-  // levels: how far along, points to place, and what each one opened
+  // levels: how far along, points to place, and what each course still has for you
   ladder() {
-    const G = this.g, C = G.career, g = C.g, box = h('div', {}), draw = () => {
-      const L = C.lv, top = L.n >= TOP;
-      box.replaceChildren(h('div', { class: 'lvl' }, h('b', {}, `Level ${L.n}`), h('span', {}, top ? 'As good as it gets' : `${L.xp} of ${need(L.n)}`), h('i', { style: `--v:${top ? 100 : (L.xp / need(L.n)) * 100}` })),
-        L.pts ? h('p', { class: 'news' }, `${L.pts} ${L.pts === 1 ? 'point' : 'points'} to spend. Tap a plus.`) : '',
-        ...STATS.map(([k, n, what]) => h('div', { class: `stat${L.pts ? ' up' : ''}` }, h('b', {}, n, h('small', {}, what)), h('i', { style: `--v:${g.dna[k]}` }), h('span', {}, String(g.dna[k])), L.pts ? h('button', { class: 'btn', 'aria-label': `Add one to ${n}`, disabled: g.dna[k] >= 99 || null, onclick: () => { if (C.spend(k)) { G.sfx.tick(); draw(); } } }, '+') : null)),
-        L.n >= 2 ? opt('Ball tracer', TRACERS.filter((q) => q[2] <= L.n).map(([v, t]) => [v, t]), g.tracer || 'off', (v) => { g.tracer = v; C.save(); }) : '',
-        L.n >= 10 ? opt('Gold ball', [[1, 'On'], [0, 'Off']], g.goldBall ? 1 : 0, (v) => { g.goldBall = v; C.save(); G.repaint(); }) : '',
-        h('details', { class: 'perks' }, h('summary', {}, 'What every level opens'), Object.entries(UNLOCK).map(([n, [t, d]]) => h('div', { class: `item${+n <= L.n ? '' : ' shut'}` }, h('div', {}, h('b', {}, t), h('small', {}, d)), h('div', { class: 'v' }, String(n)))), h('p', {}, 'Each level also gives you two points for any number. It all goes when you retire.')));
+    const G = this.g, C = G.career, g = C.g, box = h('div', {}), shown = new Set(), draw = () => {
+      const pts = C.lv.pts, all = C.level, T = TRACERS.filter(([k]) => C.opened(k));
+      box.replaceChildren(h('div', { class: 'lvl' }, h('b', {}, `Level ${all}`), h('span', {}, all >= MOST ? 'As good as it gets' : `of ${MOST}`), h('i', { style: `--v:${(all / MOST) * 100}` })),
+        pts ? h('p', { class: 'news' }, `${pts} ${pts === 1 ? 'point' : 'points'} to spend. Tap a plus.`) : '',
+        ...STATS.map(([k, n, what]) => h('div', { class: `stat${pts ? ' up' : ''}` }, h('b', {}, n, h('small', {}, what)), h('i', { style: `--v:${g.dna[k]}` }), h('span', {}, String(g.dna[k])), pts ? h('button', { class: 'btn', 'aria-label': `Add one to ${n}`, disabled: g.dna[k] >= 99 || null, onclick: () => { if (C.spend(k)) { G.sfx.tick(); draw(); } } }, '+') : null)),
+        T.length ? opt('Ball tracer', [['off', 'Off'], ...T], g.tracer || 'off', (v) => { g.tracer = v; C.save(); }) : '',
+        C.opened('gold') ? opt('Gold ball', [[1, 'On'], [0, 'Off']], g.goldBall ? 1 : 0, (v) => { g.goldBall = v; C.save(); G.repaint(); }) : '',
+        h('h2', { style: 'margin-top:22px' }, 'Ten levels at every course'),
+        h('p', {}, 'You earn them by playing there. A stat point comes every second level.'),
+        ...COURSES.map((c) => this.lane(c, shown)),
+        h('div', { class: `item gold${C.opened('gold') ? '' : ' shut'}` }, h('div', {}, h('b', {}, GOLD[1]), h('small', {}, `${GOLD[2]} Finish all six courses.`)), h('div', { class: 'v' }, String(MOST))));
     };
     draw();
     return box;
   }
+  // one course's ten
+  lane(c, shown) {
+    const C = this.g.career, open = C.isOpen(c), n = C.levelAt(c.id), P = Object.entries(PERKS[c.id]), nx = P.find(([l]) => +l > n), q = C.lv.c[c.id] || { xp: 0 };
+    if (!open && !n) return h('div', { class: 'lane shut' }, h('div', { class: 'top' }, h('em', {}, '?'), h('div', {}, h('b', {}, c.tier === 'WTF' ? '???' : c.name), h('small', {}, c.need.text))));
+    return h('details', { class: `lane${n >= TOP ? ' all' : ''}`, open: shown.has(c.id) || null, ontoggle: (e) => shown[e.currentTarget.open ? 'add' : 'delete'](c.id) }, h('summary', { class: 'top' }, h('img', { alt: '', src: crestUrl(c.id) }), h('div', {}, h('b', {}, c.name), h('small', {}, n >= TOP ? 'All ten done' : `${q.xp} of ${need(n)} to level ${n + 1}`)), h('span', {}, String(n)), h('i', { class: 'pips' }, Array.from({ length: TOP }, (_, i) => h('u', { class: i < n ? 'on' : '', style: i === n ? `--v:${(q.xp / need(n)) * 100}` : null })))),
+      P.map(([l, [k, t, d]]) => h('div', { class: `item${C.opened(k) ? '' : ' shut'}${nx && nx[0] === l ? ' soon' : ''}` }, h('div', {}, h('b', {}, t), h('small', {}, d)), h('div', { class: 'v' }, l))));
+  }
+
+  // everybody who ever played for you. It never comes down
+  wall() {
+    const G = this.g, C = G.career, L = [...(C.g ? [{ ...C.plaque(), now: true }] : []), ...C.d.retired], face = [];
+    this.page('The wall', h('p', {}, C.d.retired.length ? 'Every golfer you ever sent out.' : 'Retired golfers hang here for good, with their final level and the courses they finished.'),
+      L.map((r, i) => {
+        const id = `w${r.at && !r.now ? r.at : `${r.name}${JSON.stringify(r.look || '').length}`}${i > 0 ? '' : 'a'}`, c = r.c || (r.level ? { mulligan: Math.min(r.level, TOP) } : {}), k = SKILLS.find((s) => s.id === r.skill);
+        if (r.look) face.push({ id, look: r.look });
+        return h('div', { class: `plaque${r.now ? ' now' : ''}` }, h('i', { class: 'face', style: `background:${(r.look && r.look.shirt) || '#1f4a34'}` }, h('img', { alt: '', 'data-face': id })), h('div', {}, h('b', {}, r.name), h('small', {}, [r.now && 'Still playing', k && k.name, `${r.rounds} round${r.rounds === 1 ? '' : 's'}`, r.best && `best ${r.best}`, `$${Number(r.won || 0).toLocaleString('en-US')} won`].filter(Boolean).join(', '))), h('span', {}, h('b', {}, String(r.level || 1)), 'Level'),
+          h('div', { class: 'crests' }, COURSES.map((q) => h('span', { class: (c[q.id] || 0) >= TOP ? 'on' : '' }, C.isOpen(q) || c[q.id] ? h('img', { alt: q.name, src: crestUrl(q.id) }) : h('em', {}, '?'), String(c[q.id] || 0)))));
+      }));
+    G.faces(face, this.el);
+  }
 
   // what retiring really costs, and what you may keep
   retire() {
-    const G = this.g, C = G.career, g = C.g, look = { ...g.look }, books = new Set(Object.keys(g.book).map((k) => k.replace('moon', ''))).size, lose = [C.level > 1 && `level ${C.level}`, `$${g.money}`, Object.values(g.gear).some(Boolean) && 'your clubs and gear', g.cart && Object.keys(g.cart.own).length && 'your cart', books && 'your yardage book', Object.keys(g.bests || {}).length && 'your place on the board'].filter(Boolean);
-    this.page(`Retire ${g.name}?`, h('p', {}, `You give up ${lose.length > 1 ? `${lose.slice(0, -1).join(', ')} and ${lose.at(-1)}` : lose[0]}. Course records you set stay up, and so do the courses you opened.`), h('p', {}, 'The next golfer gets new DNA and a new skill. No promises they are better.'),
+    const G = this.g, C = G.career, g = C.g, look = { ...g.look }, books = new Set(Object.keys(g.book).map((k) => k.replace('moon', ''))).size, lose = [`level ${C.level}`, `$${g.money}`, Object.values(g.gear).some(Boolean) && 'your clubs and gear', g.cart && Object.keys(g.cart.own).length && 'your cart', books && 'your yardage book', Object.keys(g.bests || {}).length && 'your place on the board'].filter(Boolean);
+    this.page(`Retire ${g.name}?`, h('p', {}, `You give up ${lose.length > 1 ? `${lose.slice(0, -1).join(', ')} and ${lose.at(-1)}` : lose[0]}. Course records you set stay up, and so do the courses you opened. ${g.name} goes on the wall for good.`), h('p', {}, 'The next golfer gets new DNA and a new skill. No promises they are better.'),
       h('button', { class: 'btn go wide', 'data-noe': true, onclick: () => { C.retire(); this.creator(look); } }, 'Retire, keep the look'),
       h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => { C.retire(); this.creator(); } }, 'Retire, start fresh'));
   }
 
   // what the round did for your golfer
   climbed(u) {
-    const G = this.g, L = G.career.lv;
-    if (!u || !u.xp) return null;
+    const G = this.g, C = G.career;
+    if (!u) return null;
+    const name = courseInfo(u.id).name, n = C.levelAt(u.id), q = C.lv.c[u.id], next = COURSES.find((c) => C.isOpen(c) && C.levelAt(c.id) < TOP), done = n >= TOP;
+    if (u.full) return next ? h('p', {}, `${name} has nothing left to teach you. ${next.name} does.`) : null;
     if (u.ups.length) setTimeout(() => G.sfx.win(), 700);
-    return h('div', { class: `rise${u.ups.length ? ' on' : ''}` }, h('div', { class: 'lvl' }, h('b', {}, u.ups.length ? `Level ${L.n}` : `Level ${L.n}`), h('span', {}, `+${u.xp}${L.n < TOP ? `, ${need(L.n) - L.xp} to go` : ''}`), h('i', { style: `--v:${L.n >= TOP ? 100 : (L.xp / need(L.n)) * 100}` })),
-      h('small', {}, u.parts.map(([t, v]) => `${t} ${v}`).join(', ')), u.ups.map((n) => (UNLOCK[n] ? h('p', { class: 'news' }, `${UNLOCK[n][0]}. ${UNLOCK[n][1]}`) : null)), u.ups.length ? h('button', { class: 'btn wide', onclick: () => { G.lobby(); this.golfer(); } }, `Spend ${L.pts} points`) : null);
+    return h('div', { class: `rise${u.ups.length ? ' on' : ''}` }, h('div', { class: 'lvl' }, h('b', {}, `${name}, level ${n}`), h('span', {}, `+${u.xp}${done ? '' : `, ${need(n) - q.xp} to go`}`), h('i', { style: `--v:${done ? 100 : (q.xp / need(n)) * 100}` })),
+      h('small', {}, u.parts.map(([t, v]) => `${t} ${v}`).join(', ')), u.ups.length ? h('p', { class: 'total' }, `${C.g.name} is now level ${C.level} of ${MOST}.${done ? ` All ten at ${name}, done.` : ''}`) : null, u.open.map(([, t, d]) => h('p', { class: 'news' }, `${t}. ${d}`)), C.lv.pts && u.ups.length ? h('button', { class: 'btn wide', onclick: () => { G.lobby(); this.golfer(); } }, `Spend ${C.lv.pts} ${C.lv.pts === 1 ? 'point' : 'points'}`) : null);
   }
 
   // a bare scorecard

@@ -2,7 +2,7 @@
 import { makeRng } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
 import { COURSES, courseInfo } from './course.js';
-import { STOCK, priceOf, idOf, levelOf } from './garage.js';
+import { STOCK, priceOf, idOf, lockOf } from './garage.js';
 import { Levels } from './level.js';
 import { MERCH, dressed, merchPrice, HOME_PAY } from './merch.js';
 
@@ -167,8 +167,10 @@ export class Career {
     this.d.round = null;
     const g = this.g;
     if (!g) return;
-    this.d.retired.unshift({ name: g.name, rounds: g.rounds, best: g.best, won: g.won, skill: g.skill, level: this.level });
-    this.d.retired.length = Math.min(this.d.retired.length, 30);
+    this.d.retired.unshift(this.plaque());
+    // the wall never comes down. Only the newest forty keep their picture
+    this.d.retired.slice(40).forEach((r) => delete r.look);
+    this.d.retired.length = Math.min(this.d.retired.length, 300);
     this.d.golfer = null;
     this.save();
   }
@@ -274,7 +276,7 @@ export class Career {
     return { ...STOCK, ...g.cart.on };
   }
   owns(k, v) {
-    return this.cart && levelOf(k, v) <= this.level && (!priceOf(k, v) || !!this.g.cart.own[idOf(k, v)]);
+    return this.cart && (!lockOf(k, v) || this.opened(lockOf(k, v))) && (!priceOf(k, v) || !!this.g.cart.own[idOf(k, v)]);
   }
   fit(k, v) {
     if (!this.owns(k, v)) return false;

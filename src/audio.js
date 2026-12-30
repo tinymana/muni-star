@@ -254,6 +254,16 @@ export class Sfx {
   horn(kind) {
     if (!this.ctx) return;
     const n = (f, at, d, g = 0.09, type = 'sawtooth') => setTimeout(() => this.tone(f, d, { type, gain: g }), at * 1000);
+    if (['howl', 'fog', 'blast', 'ufo'].includes(kind)) {
+      this.file(`horn_${kind}`).then((b) => {
+        const s = this.ctx.createBufferSource(), g = this.ctx.createGain();
+        s.buffer = b;
+        g.gain.value = 0.5;
+        s.connect(g).connect(this.master);
+        s.start();
+      }).catch(() => this.bump(0.5));
+      return;
+    }
     if (kind === 'duck') [0, 0.17, 0.34, 0.6].forEach((t, i) => { const f = 520 - i * 26; setTimeout(() => { this.tone(f, 0.13, { type: 'sawtooth', gain: 0.1, f1: f * 0.62 }); this.noise(0.12, { f0: 1500, f1: 760, q: 3.5, gain: 0.16 }); }, t * 1000); });
     else if (kind === 'truck') [92, 116, 139].forEach((f) => { n(f, 0, 0.9, 0.2); n(f * 2, 0, 0.9, 0.08); });
     else if (kind === 'tune') [[523, 0, 0.12], [523, 0.14, 0.12], [784, 0.28, 0.2], [659, 0.5, 0.12], [784, 0.64, 0.12], [1047, 0.78, 0.42]].forEach(([f, t, d]) => { n(f, t, d, 0.1, 'square'); n(f * 0.75, t, d, 0.05, 'square'); });

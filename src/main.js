@@ -1203,7 +1203,7 @@ class Game {
     return true;
   }
   spinMax() {
-    return (this.career.has('spin') ? 6 : 3) + (this.career.localKit ? 1 : 0) + (this.career.level >= 7 ? 1 : 0);
+    return (this.career.has('spin') ? 6 : 3) + (this.career.localKit ? 1 : 0) + (this.career.opened('spin') ? 1 : 0);
   }
   // a little ball that turns the way you flicked it, with a dot for each flick you have left
   spinShow(b, s) {
@@ -1503,7 +1503,8 @@ class Game {
       this.sfx.voice('champ');
     } else if (opened.length) this.sfx.win();
     C.bonus = 1;
-    const up = C.gain(this.earned(r, tot, pars, post, head));
+    const up = C.gain(this.earned(r, tot, pars, post, head), this.course.id);
+    if (up.open.some((q) => q[0] === 'gold')) this.repaint();
     this.brag.clear();
     this.menus.results({ up, head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores] })), pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
     const beat = r.mode === 'match' && tot !== this.crew.P[0].scores.reduce((a, b) => a + b, 0) ? this.crew.P[0] : null, lag = beat ? this.sfx.local(beat.w.id, tot > beat.scores.reduce((a, b) => a + b, 0) ? 'win' : 'lose', 1, 0.7) * 1000 + 900 : 0;
@@ -1540,7 +1541,7 @@ class Game {
     if (f.win) this.sfx.win();
     this.career.bonus = 1;
     this.brag.clear();
-    this.menus.teamCard({ ...f, up: this.career.gain([['Finished nine', 40]]), me: r.me, pars, who: ['You', ...this.crew.F.map((p) => p.name)] });
+    this.menus.teamCard({ ...f, up: this.career.gain([['Finished nine', 40]], this.course.id), me: r.me, pars, who: ['You', ...this.crew.F.map((p) => p.name)] });
   }
 
   // ---------- range ----------
@@ -1845,7 +1846,7 @@ class Game {
 
   // the line you earned. Hangs a moment after the ball stops, then goes
   trace(dt) {
-    const f = this.fly, g = this.career.g, k = g && g.tracer, on = f && !f.putt && k && k !== 'off' && this.career.level > 1 && ['fly', 'done', 'holed'].includes(this.state);
+    const f = this.fly, g = this.career.g, k = g && g.tracer, on = f && !f.putt && k && k !== 'off' && this.career.opened(k) && ['fly', 'done', 'holed'].includes(this.state);
     if (!on) return this.trail.hide();
     if (this.state === 'fly' && this.sim.mode === 'air') f.end = [this.sim.x, this.sim.y, this.sim.z, f.path.length];
     if (!f.end) return this.trail.hide();

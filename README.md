@@ -15,7 +15,8 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Seasons.** Each month your best nine on every course scores points. Standings, a crew race, and prize money at the end.
 - **Crews.** Up to eight players, one name, two colors, a free polo. The four best players score.
 - **Night and rain.** Pick either or both before you tee off. Floodlights, glowing balls, soft ground, and better pay. Hosts pick for friends and tournaments.
-- **Levels.** Ten of them: two stat points each, plus tracers, paint, a horn, a discount, a spin and a gold ball. All gone when you retire.
+- **Levels.** Ten at every course, sixty in all, earned only by playing there. Thirty stat points along the way, three rewards a course (tracers, paint, horns, a discount, an extra spin) and a gold ball at sixty. All gone when you retire.
+- **The wall.** Every golfer you retire hangs there for good, with their final level and the courses they finished.
 
 Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and drive, mouse to aim and swing, and E for the obvious next thing (get a club, tee up, play it, drive, brake and get out). Q is the other button, C the clubs, F fixes a divot, Tab the watch.
 
@@ -78,6 +79,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/audio.py all.wav tools/audio_index.txt assets/audio` cuts a joined recording into the effects and voice sprites and the loops. It rewrites `index.json`, so run the next one after it.
 - `tools/voices.py locals.wav index.txt assets/audio` cuts the regulars' lines into one file a course.
 - `tools/weather.py folder assets/audio` adds the rain, the crickets and the thunder. Run it after the voices.
+- `tools/horns.py folder assets/audio` trims the four cart horns you can earn.
 
 ## Credits
 
