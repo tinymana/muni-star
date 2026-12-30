@@ -50,6 +50,7 @@ export class Match {
     this.said[id] = G.t;
     const go = () => {
       if (G.crew !== this) return;
+      if (k === 'hi') setTimeout(() => p.mate.feel(p.w.id, 'swing'), 1400);
       G.sfx.local(p.w.id, k, sure ? 1 : clamp(1.15 - far / 160, 0.35, 1));
       G.say(`${short(p.name)}: ${TALK[p.w.id][k]}`, 1500 + TALK[p.w.id][k].length * 60);
     };
@@ -182,7 +183,7 @@ export class Match {
     if (good || how === 'holed' || p.n >= max) {
       p.n = Math.min(p.n, max);
       this.finish(p);
-      if (how === 'holed' && p.n < par) m.joy = 1.9;
+      if (how === 'holed') p.n < par ? m.feel(p.w.id, 'make') : p.n > par + 1 && m.feel(p.w.id, 'miss');
     } else {
       p.ball = { x, z };
       if (m.live) m.lay(x, z);

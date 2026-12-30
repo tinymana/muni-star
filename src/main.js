@@ -22,6 +22,8 @@ import { $, h, Pad, Stick, Watch, Menus, firstLook } from './ui.js';
 import { Sfx } from './audio.js';
 import { Desk, Starter, FIX } from './desk.js';
 import { Alive } from './alive.js';
+import { Routine, TAUGHT } from './routine.js';
+import { MOVES, drift as sway } from './moves.js';
 import { bindKeys, badge } from './keys.js';
 import { Radio } from './radio.js';
 import { Brag } from './brag.js';
@@ -556,7 +558,8 @@ class Game {
       if (roam && this.stick.id === null && (this.lefty ? innerWidth - e.clientX : e.clientX) < innerWidth * 0.55 && e.clientY > innerHeight * 0.45) {
         this.stick.down(e);
         ptr.set(e.pointerId, 'stick');
-      } else ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY });
+        this.jab = { x: e.clientX, y: e.clientY, at: e.timeStamp };
+      } else ptr.set(e.pointerId, { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, at: e.timeStamp });
       try { c.setPointerCapture(e.pointerId); } catch (x) { /* synthetic */ }
     });
     c.addEventListener('pointermove', (e) => {
@@ -589,7 +592,11 @@ class Game {
     const up = (e) => {
       const p = ptr.get(e.pointerId);
       ptr.delete(e.pointerId);
-      if (p === 'stick') this.stick.up();
+      if (p === 'stick') {
+        this.stick.up();
+        const j = this.jab;
+        if (e.type === 'pointerup' && Math.hypot(e.clientX - j.x, e.clientY - j.y) < 9 && e.timeStamp - j.at < 300) this.tapped(e.clientX, e.clientY);
+      } else if (p && e.type === 'pointerup' && Math.hypot(e.clientX - p.x0, e.clientY - p.y0) < 9 && e.timeStamp - p.at < 400) this.tapped(e.clientX, e.clientY);
     };
     c.addEventListener('pointerup', up);
     c.addEventListener('pointercancel', up);
@@ -1076,6 +1083,7 @@ class Game {
       if (mph > 14 && d > 90) this.hint('under', 'Tap the brain for a punch. It flies low, where there is less wind.', 4600, aim);
       if (this.strokes) this.hint('mind', 'Tap the brain when you want something other than a normal swing.', 5000, aim);
     }
+    this.routine();
     if (this.leather()) this.hint('leather', 'Inside three feet. Pick it up, or putt it out to keep this round on the record board.', 5600, () => this.state === 'aim');
     this.card();
     this.keep();
@@ -1708,6 +1716,7 @@ class Game {
         this.say(putt[1], 3000);
       }
       this.lipped = false;
+      this.sulk = !!f.putt && !good && f.d0 < 2.2 && !!this.round;
       if (f.fromTee && this.hole.par > 3) this.hs.f = [S.FAIRWAY, S.GREEN, S.FRINGE].includes(surf) ? 1 : 0;
       if (surf === S.GREEN && !f.putt && this.strokes <= this.hole.par - 2) this.hs.g = 1;
       if (f.first && this.hole.par > 3 && surf === S.FAIRWAY) this.career.longest('far', yds);
@@ -1770,6 +1779,7 @@ class Game {
         this.tryRecord('putt', ft, false, `${ft} feet`);
       }
     }
+    this.after_(s, q.par, f.putt && !up, toFeet(f.d0 || 0));
     if (!up) this.teeShot({ d: 0, surf: S.GREEN, yds: Math.round(toYards(f.d0)) });
     this.state = 'holed';
     this.holdT = this.doneFor = 0;
@@ -1919,6 +1929,8 @@ class Game {
       if (rec.s === undefined) rec.s = rec.w;
       if (B.win > 0) {
         rec.w++;
+        const trick = rec.w === 3 && Object.keys(TAUGHT).find((k) => TAUGHT[k] === w.id);
+        if (trick) lines.unshift(`Three times now. ${w.name} shows you \u201c${MOVES[trick].t}\u201d. It is with your moves.`);
         if (!given) rec.s++;
         if (localsOf(info.id).every((q) => L[q.id] && (L[q.id].s ?? L[q.id].w)) && !L[`crown_${info.id}`]) {
           L[`crown_${info.id}`] = 1;
@@ -2184,13 +2196,22 @@ class Game {
     this.t = (this.t || 0) + dt;
     const looking = this.upT > 0 && !$('#hud').hidden && ['aim', 'walk', 'drive'].includes(st), tossing = golf && st === 'aim' && this.toss.on && this.toss.t < 2.1, stood = golf && st === 'aim' && (looking || tossing);
     // ease between poses rather than snapping
-    const pk = this.pose + (tossing ? 't' : stood ? 'w' : '') + (st === 'back' ? '' : '');
+    const acts = this.acting(dt), star = !!acts && !!acts.at && st === 'holed';
+    if (star !== this.starry) document.body.classList.toggle('show', (this.starry = star));
+    const pk = this.pose + (acts ? `m${acts.id}` : '') + (tossing ? 't' : stood ? 'w' : '') + (st === 'back' ? '' : '');
     if (pk !== this.posed) {
       if (this.posed && this.state !== 'create' && !this.snap) m.fade(golf && st === 'back' ? 0.12 : 0.32);
       this.posed = pk;
     }
     m.tick(dt, looking);
-    if (golf) {
+    if (acts) {
+      this.actStep(dt);
+      if (golf && st === 'aim') {
+        this.padBall();
+        if (this.lineDirty) this.readLine();
+        if (this.auto && this.auto.go) this.mv = null;
+      }
+    } else if (golf) {
       if (stood) {
         this.placeAddress();
         if (tossing) m.toss(this.toss.arm, this.toss.open);
@@ -2259,7 +2280,7 @@ class Game {
       if (ok) this.doneFor += dt;
       const go = !ok && this.holdT > 2.4 ? W.wait() : null;
       if ($('#act').hidden === !!go) this.action(go, () => W.rush());
-      if (this.holdT > 3.6 && ok && !((this.handing || (W && this.sfx.talking)) && this.holdT < 9) && this.doneFor > (this.round.mode === 'skins' || this.round.kind === 'skins' ? 3.8 : W ? 2 : 0)) this.after();
+      if (this.holdT > 3.6 && ok && !this.mv && !((this.handing || (W && this.sfx.talking)) && this.holdT < 9) && this.doneFor > (this.round.mode === 'skins' || this.round.kind === 'skins' ? 3.8 : W ? 2 : 0)) this.after();
     }
     // flag comes out for short putts
     if (this.round || this.drill) this.world.pinFlags[this.round ? this.round.i : this.drill.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
@@ -2455,7 +2476,21 @@ class Game {
         if (ed < 1.7) pos.set(m.x + (ex / (ed || 1)) * 1.7, pos.y, m.z + (ez / (ed || 1)) * 1.7);
       } else if (st === 'holed') {
         const star = this.holdT > 2.2 && this.crew ? this.crew.star() : null, q = star && star.ball ? Math.hypot(star.ball.x - c.pin.x, star.ball.z - c.pin.z) : 0;
-        if (q > 1.2) {
+        if (this.mv && this.mv.at) {
+          // the moment belongs to your golfer: round to the front, a little low, drifting in
+          const Q = this.mv, [mx, mz, my] = Q.at, dz = sway(Q.id, Q.t).z, R = this.man.root.position, y0 = c.heightAt(mx, mz), was = Math.atan2(cam.position.x - mx, cam.position.z - mz);
+          if (!Q.cam) {
+            Q.cam = Math.sin(was - my) >= 0 ? 0.55 : -0.55;
+            if (Math.cos(was - my) < 0.2) this.snap = true;
+          }
+          const a = my + Q.cam + Q.t * 0.05, r = lerp(3.5, 4.3, T) - Q.t * 0.12;
+          pos.set(mx + Math.sin(a) * r, y0 + 1.15, mz + Math.cos(a) * r);
+          // on a wide screen they stand to one side, clear of the lettering
+          const off = lerp(1.25, 0, T);
+          look.set(lerp(mx, R.x, 0.8) + Math.cos(a) * off, y0 + lerp(1.02, 1.42, T), lerp(mz, R.z, 0.8) - Math.sin(a) * off);
+          fov = lerp(42, 48, T);
+          k = kl = dz ? 4 : 5;
+        } else if (q > 1.2) {
           // stand behind whoever is still playing
           const b = star.ball, ux = (c.pin.x - b.x) / q, uz = (c.pin.z - b.z) / q, o = star.orb.position, back = q > 25 ? 6.2 : 4.2;
           pos.set(b.x - ux * back - uz * 0.9, 0, b.z - uz * back + ux * 0.9);
@@ -2536,7 +2571,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Board, Practice, React, Trouble, Nerve, Bets);
+Object.assign(Game.prototype, Desk, Routine, Board, Practice, React, Trouble, Nerve, Bets);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

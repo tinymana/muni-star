@@ -7,6 +7,7 @@ import { S } from './course.js';
 import { h, $ } from './ui.js';
 import { MERCH } from './merch.js';
 import { paintBall, setBall, turnBall, clean } from './ball.js';
+import { Actor } from './moves.js';
 import { clamp, damp, lerp, smoothstep, easeOutCubic } from './util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -253,6 +254,7 @@ export class Mate {
     }
     else if (this.mode === 'drive') m.drive(this.cart.steer * m.side);
     else if (this.mode === 'swing') this.swing(dt);
+    else if (this.actQ && this.doing(dt)) { /* in the middle of something */ }
     else if (this.vel > 0.05) m.walk(this.phase, this.vel);
     else if (this.joy > 0) {
       this.joy -= dt;
@@ -262,7 +264,7 @@ export class Mate {
       this.hi -= dt;
       m.hello(this.t, smoothstep(0, 0.35, this.hi) * smoothstep(2.4, 2.0, this.hi));
     } else if (d < 120) m.idle(this.t);
-    if (this.mode !== 'swing') this.club.visible = false;
+    if (this.mode !== 'swing' && !this.actQ) this.club.visible = false;
     if (this.sim) this.flight(dt);
     // never stand inside you, or between you and your shot
     const mine = G.man.root.position, close = Math.hypot(this.x - mine.x, this.z - mine.z);
@@ -376,3 +378,4 @@ export class Mate {
     if (q.done) q.done(s);
   }
 }
+Object.assign(Mate.prototype, Actor);

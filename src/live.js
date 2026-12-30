@@ -189,6 +189,12 @@ export class Live {
       p.faced = now;
       return void G.showFace(p.name, m.e | 0, M);
     }
+    if (m.k === 'mv') {
+      const now = performance.now();
+      if (now - (p.moved || -1e9) < 1200) return;
+      p.moved = now;
+      return void M.do(String(m.m));
+    }
     if (m.k === 'x') return void this.skip.add(m.who);
     if (m.k === 'c') return void this.take(m.S);
     if (m.k === 'h') {

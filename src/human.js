@@ -1246,9 +1246,9 @@ export class Human {
         basisQ(m, thumb, q).multiply(this.R[s].qHand);
         if (sk && n) w.copy(w0).lerp(mouth.clone().sub(this.can.position.clone().applyQuaternion(q)).add((this.cup === 'dog' ? V(0, -0.012, 0.062) : V(0, -0.06, 0.03)).applyQuaternion(this.T.head.q)), sk).add(V(-0.05, 0, 0.1).multiplyScalar(Math.sin(sk * Math.PI)));
       }
-      if (s === 'r' && this.toting && !sk) {
-        // a club carried at the side: the head out in front and low, the hand closed round the grip
-        const c = V(-0.1, -0.52, 0.85).applyQuaternion(this.qChest).normalize(), f = V(1, 0, 0).applyQuaternion(this.qChest).addScaledVector(c, 0);
+      if (s === 'r' && (o.club || this.toting) && !sk) {
+        // a club carried at the side: the head out in front and low, the hand closed round the grip. Or wherever the pose wants it
+        const c = o.club ? V(...o.club).normalize() : V(-0.1, -0.52, 0.85).applyQuaternion(this.qChest).normalize(), f = o.club ? V(...(o.face || [1, 0, 0])) : V(1, 0, 0).applyQuaternion(this.qChest);
         f.addScaledVector(c, -f.dot(c)).normalize();
         const qc = Q().setFromRotationMatrix(_m.makeBasis(f, V().copy(c).negate(), V().crossVectors(c, f)));
         q.copy(qc).multiply(this.hold.r.q);

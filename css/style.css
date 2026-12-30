@@ -65,6 +65,9 @@ body:has(#hud.shot #act:not([hidden])) #shout { top: max(24%, calc(var(--t) + 22
 body:has(#shout.on):has(#hud.shot #act:not([hidden])) #hud #say:not(#x) { top: max(calc(24% + var(--sh, 124px)), calc(var(--t) + 222px + var(--sh, 124px))); }
 #shout { left: 0; right: 0; top: 24%; text-align: center; font: italic 800 clamp(40px, 13vw, 84px)/0.95 var(--display); color: var(--lime); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 3px 5px 0 var(--ink); opacity: 0; transform: scale(0.92); transition: opacity 0.25s, transform 0.25s; }
 #shout.on { opacity: 1; transform: none; }
+/* your golfer is having a moment: the lettering moves up off their face */
+body.show #hud #shout { top: calc(var(--t) + 74px); }
+body.show:has(#shout.on) #hud #say:not(#x) { top: calc(var(--t) + 74px + var(--sh, 124px)); }
 #shout small { display: block; font: 700 22px/1.3 var(--ui); color: var(--cream); -webkit-text-stroke: 0; text-shadow: 0 1px 6px #000; margin-top: 8px; }
 #club { left: calc(var(--l) + 12px); bottom: calc(var(--b) + 24px); width: 126px; text-align: center; background: var(--glass); border: 1px solid var(--line); border-radius: 14px; padding: 12px 6px; }
 #club b { display: block; font: italic 800 23px/1.05 var(--display); }
@@ -139,6 +142,8 @@ body:has(#shout.on):has(#hud.shot #act:not([hidden])) #hud #say:not(#x) { top: m
 #brag.pop { animation: pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) 0.6s backwards; }
 @keyframes pop { from { transform: translateX(-50%) scale(0); } }
 @media (prefers-reduced-motion: reduce) { #brag.pop { animation: none; } }
+/* sideways, the caption runs along the top, so this sits beside the watch */
+@media (max-height: 480px) { #brag, #brag.pop { left: calc(var(--l) + 74px); transform: none; animation: none; } }
 #shot { position: fixed; inset: 0; z-index: 4; background: rgba(4, 18, 10, 0.94); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: calc(var(--t) + 14px) 16px calc(var(--b) + 14px); }
 #shot[hidden] { display: none; }
 #shot img { max-width: 100%; max-height: calc(100% - 150px); border-radius: 14px; box-shadow: 0 14px 40px rgba(0, 0, 0, 0.6); -webkit-touch-callout: default; user-select: auto; }

@@ -174,7 +174,7 @@ export class Ahead {
     p.ball = { x, z };
     if (p.done) m.orb.visible = false;
     else m.lay(x, z);
-    if (how === 'holed' && p.n < G.hole.par) m.joy = 1.9;
+    if (how === 'holed') p.n < G.hole.par ? m.feel(p.w.id, 'make') : p.n > G.hole.par + 1 && m.feel(p.w.id, 'miss');
     yield [() => m.mode !== 'swing', 4];
     yield 0.4;
   }
