@@ -7,7 +7,7 @@ import { BallSim, setPlace, simulate, makeLaunch, CLUBS, BALL_R } from './physic
 import { Cart } from './cart.js';
 import { Career, LOCALS, localScore } from './career.js';
 import { Match, localsOf, stakeFor, short, CROWN } from './crew.js';
-import { $, h, Pad, Stick, Watch, Menus } from './ui.js';
+import { $, h, Pad, Stick, Watch, Menus, firstLook } from './ui.js';
 import { Sfx, LINES } from './audio.js';
 import { bindKeys, badge } from './keys.js';
 import { Radio } from './radio.js';
@@ -88,7 +88,7 @@ class Game {
 
   // everything that belongs to one course: land, light, props, cart
   async level(id) {
-    const g = this.career.g, look = g ? this.career.look : this.man ? this.man.look : {};
+    const g = this.career.g, look = g ? this.career.look : this.man ? this.man.look : (this.starter = firstLook());
     this.busy = true;
     this.dropCrew();
     if (this.world) {
@@ -250,7 +250,8 @@ class Game {
   }
 
   async setGolfer(look) {
-    const d = await loadBody(look.sex || 'male');
+    const n = (this.bodyN = (this.bodyN || 0) + 1), d = await loadBody(look.sex || 'male');
+    if (n !== this.bodyN) return; // you changed your mind while it was loading
     if (this.man && this.man.data === d) this.man.setLook(look);
     else {
       if (this.man) {
@@ -271,7 +272,7 @@ class Game {
     clearTimeout(this.pvT);
     this.pvTab = tab;
     if (this.man && this.man.data.sex !== (look.sex || 'male')) this.man.root.visible = false; // the other body is still on its way
-    this.pvT = setTimeout(() => this.setGolfer({ ...look }).then(() => (this.man.root.visible = true)), 60);
+    this.pvT = setTimeout(() => this.setGolfer({ ...look }).then(() => { if (this.man.data.sex === (look.sex || 'male')) this.man.root.visible = true; }), 60);
     this.state = 'create';
     this.pose = 'idle';
   }
@@ -357,7 +358,7 @@ class Game {
     this.clubMesh.visible = false;
     this.snap = true;
     this.round = null;
-    this.setGolfer(this.career.look);
+    if (this.career.g) this.setGolfer(this.career.look);
     this.kitOut();
   }
   // see it on before you pay for it
@@ -388,6 +389,7 @@ class Game {
   }
   hud(on) {
     $('#hud').hidden = !on;
+    $('#spin').classList.remove('on');
     this.hudIs(this.mode === 'range' ? 'range' : this.mode === 'green' ? 'shot drill' : '');
     this.reactBar();
     if (on) return;
@@ -1097,17 +1099,22 @@ class Game {
   // buttons pinned to things you can touch
   tags() {
     const st = this.state, on = st === 'walk' || (st === 'drive' && Math.abs(this.cart.v) < 0.8), p = st === 'drive' ? this.cart : this.me, B = $('#tagBag'), F = $('#tagFix');
-    const q = this.tq || (this.tq = V()), put = (e, y) => {
+    const w = innerWidth, k = innerHeight, q = this.tq || (this.tq = V());
+    const at = (e, y) => {
       q.project(this.cam);
-      const w = innerWidth, k = innerHeight;
       let x = (q.x * 0.5 + 0.5) * w, z = (0.5 - q.y * 0.5) * k;
       if (q.z > 1) [x, z] = [w - x, k * 0.6];
-      e.style.transform = `translate(${clamp(x, 62, w - 62)}px, ${clamp(z - y, this.upT > 0 ? 232 : 150, k - 250)}px) translate(-50%, -100%)`;
+      const half = e.offsetWidth / 2;
+      return { e, half, on: x, x: clamp(x, half + 8, w - half - 8), y: clamp(z - y, this.upT > 0 ? 232 : 150, k - 250) };
+    }, put = (t) => {
+      t.e.style.transform = `translate(${t.x}px, ${t.y}px) translate(-50%, -100%)`;
+      t.e.style.setProperty('--ax', `${clamp(t.on - t.x, 22 - t.half, t.half - 22)}px`);
     };
+    let bag = null, fix = null;
     B.hidden = !(on && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 8);
     if (!B.hidden) {
       this.bagAt(q);
-      put(B, 10);
+      bag = at(B, 10);
     }
     const s = st === 'walk' ? this.nearScar(this.me.x, this.me.z, 2.6) : null;
     F.hidden = !s;
@@ -1115,8 +1122,29 @@ class Game {
       const t = s.k === 'mark' ? 'Fix ball mark' : 'Fix divot';
       if (F.textContent !== t) F.textContent = t;
       q.set(s.x, this.course.heightAt(s.x, s.z), s.z);
-      put(F, 12);
+      fix = at(F, 12);
     }
+    // beside the golfer, never on top of them
+    if (st === 'walk' && (bag || fix)) {
+      const y = this.course.heightAt(p.x, p.z);
+      q.set(p.x, y + 1.8, p.z).project(this.cam);
+      const mx = (q.x * 0.5 + 0.5) * w, top = (0.5 - q.y * 0.5) * k;
+      q.set(p.x, y, p.z).project(this.cam);
+      const low = (0.5 - q.y * 0.5) * k;
+      for (const t of [bag, fix]) {
+        const r = t ? (low - top) * 0.2 + t.half : 0;
+        if (!t || t.y < top || t.y - 46 > low || Math.abs(t.x - mx) >= r) continue;
+        const s = t.on >= mx ? 1 : -1, fits = (d) => mx + d * r > t.half + 8 && mx + d * r < w - t.half - 8;
+        t.x = clamp(mx + (t === bag || fits(s) || !fits(-s) ? s : -s) * r, t.half + 8, w - t.half - 8);
+      }
+    }
+    // the divot is right by the cart: one tag above the other
+    if (bag && fix && Math.abs(bag.x - fix.x) < bag.half + fix.half + 6 && Math.abs(bag.y - fix.y) < 60) {
+      if (fix.y - 60 >= 150) bag.y = fix.y - 60;
+      else fix.y = bag.y + 60;
+    }
+    if (bag) put(bag);
+    if (fix) put(fix);
   }
 
   placeAddress() {
@@ -1863,7 +1891,6 @@ class Game {
       if (Math.random() < 0.45) this.talk('going');
     }
     this.world.ball.position.set(s.x, s.y, s.z);
-    if (s.mode !== 'air' && $('#spin').classList.contains('on')) $('#spin').classList.remove('on');
     // remember the flight, more closely near the start
     if (f.t - (f.pt || 0) > (f.t < 1 ? 0.03 : 0.09) && f.path.length < 500) {
       f.pt = f.t;
@@ -1871,6 +1898,7 @@ class Game {
     }
     this.world.ball.rotation.x -= dt * 30;
     const land = this.mode === 'range' && s.firstLand && !f.putt;
+    if ((s.mode !== 'air' || land) && $('#spin').classList.contains('on')) $('#spin').classList.remove('on');
     if ((s.mode !== 'air' && s.mode !== 'roll') || land) {
       this.fullSwing = this.sw.top > 0.9;
       this.state = 'done';

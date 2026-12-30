@@ -320,6 +320,9 @@ const HANDS = [['right', 'Right-handed'], ['left', 'Left-handed']];
 const NAMES = { male: ['Ray Castillo', 'Dez Whitlock', 'Hank Moreno', 'Benny Oyelaran', 'Cal Nakamura', 'Theo Marsh'], female: ['Rosa Quintero', 'Nia Brooks', 'June Takeda', 'Dani Voss', 'Maxine Boyd', 'Carla Reyes'] };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
+// whoever is standing there before you have made anybody
+export const firstLook = () => (Math.random() < 0.5 ? { ...DEFAULT_LOOK, sex: 'male' } : { ...DEFAULT_LOOK, sex: 'female', hair: 'tail', hat: 'visor', shirt: FABRIC[3], bottomColor: FABRIC[4], skin: SKINS[5], hairColor: HAIRCOL[0] });
+
 export class Menus {
   constructor(game) {
     this.g = game;
@@ -346,8 +349,8 @@ export class Menus {
 
   creator(keep) {
     const G = this.g;
-    const L = (this.look = { ...DEFAULT_LOOK, sex: Math.random() < 0.5 ? 'male' : 'female', ...(keep || {}) });
-    if (L.sex === 'female' && !keep) Object.assign(L, { hair: 'tail', hat: 'visor', shirt: FABRIC[3], bottomColor: FABRIC[4], skin: SKINS[5], hairColor: HAIRCOL[0] });
+    const L = (this.look = { ...DEFAULT_LOOK, ...(keep || G.starter || firstLook()) });
+    G.starter = null;
     let name = pick(NAMES[L.sex]), typed = false, tab = 'Body';
     const upd = (o) => { Object.assign(L, o); G.preview(L, tab); };
     const box = h('div', {}), inp = h('input', { type: 'text', maxlength: 18, 'aria-label': 'Name', value: name, oninput: (e) => { name = e.target.value; typed = true; } });
