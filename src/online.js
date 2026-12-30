@@ -1,7 +1,7 @@
 // The online side of the clubhouse: log in, friends, tournaments. Added on to Menus.
 import { h, $, Menus, toPar } from './ui.js';
 import { COURSES, courseInfo } from './course.js';
-import { Offline, SAY, HOME } from './net.js';
+import { Offline, Closed, SAY, HOME } from './net.js';
 import { MODES } from './live.js';
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -28,7 +28,7 @@ Object.assign(Menus.prototype, {
       return d;
     } catch (e) {
       console.error(e);
-      this.note(e instanceof Offline ? (location.href.startsWith(HOME) ? 'No connection. Check your signal and try again.' : `Online play works at ${HOME.replace(/^https?:\/\//, '').replace(/\/$/, '')}`) : SAY.bad);
+      this.note(e instanceof Closed ? 'Online play is not switched on yet. Check back soon.' : e instanceof Offline ? (location.href.startsWith(HOME) ? 'No connection. Check your signal and try again.' : `Online play works at ${HOME.replace(/^https?:\/\//, '').replace(/\/$/, '')}`) : SAY.bad);
       return null;
     } finally {
       if (btn && btn.isConnected) [btn.disabled, btn.textContent] = [false, t];
