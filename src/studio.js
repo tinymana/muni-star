@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { loadBody, Human, sunShade } from './human.js';
 import { clubGeo, dressed, paintBall, MERCH } from './merch.js';
 import { BALL_R } from './physics.js';
+import { FACES } from './faces.js';
 
 const cache = new Map();
 
@@ -122,12 +123,23 @@ export class Studio {
     }
     return { o: g, at: [0, R * 1.75, 0], from: [0.03, 0.075, 0.3], fov: 24 };
   }
+  // a watch face, telling you what it would tell you
+  face(id) {
+    const k = `face:${id}`;
+    if (cache.has(k)) return cache.get(k);
+    const c = document.createElement('canvas');
+    c.width = c.height = 340;
+    this.G.watch.draw(c, { wind: { mph: 9, r: 35 }, n: 7, par: 4, b: 158, m: 144, f: 131, plays: null, score: '-2', shot: 2, vs: '', pot: 0 }, FACES[id]);
+    const u = c.toDataURL('image/png');
+    cache.set(k, u);
+    return u;
+  }
   dial(tier) {
     const k = `dial${tier}`;
     if (cache.has(k)) return cache.get(k);
     const c = document.createElement('canvas'), W = this.G.watch;
     c.width = c.height = 260;
-    W.draw(c, { n: 7, par: 4, b: 158, m: 144, f: 131, plays: tier ? 149 : null, score: '-2', shot: 2, pot: 0 });
+    W.draw(c, { n: 7, par: 4, b: 158, m: 144, f: 131, plays: tier ? 149 : null, score: '-2', shot: 2, pot: 0 }, FACES.muni);
     if (tier === 2) {
       const x = c.getContext('2d');
       x.strokeStyle = '#dfff00';

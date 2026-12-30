@@ -2,6 +2,7 @@
 // Model space: +X = toward the target, +Y = up, +Z = toward the ball. Right-handed golfer.
 
 import * as THREE from 'three';
+import { faceOf } from './faces.js';
 import { clamp, lerp, smoothstep, fetchBin, loadImage } from './util.js';
 import { crest } from './merch.js';
 
@@ -414,10 +415,19 @@ export class Human {
     g.position.copy(R.hand_l.h).addScaledVector(ax, -0.022).sub(R.lowerarm_l.h);
     this.B.lowerarm_l.add(g);
     this.watch = g;
+    this.watchMats = { strap: dark, rim, lit };
+  }
+  // the one you bought shows on your wrist
+  wearWatch(id) {
+    const f = faceOf(id), m = this.watchMats;
+    m.strap.color.set(f.strap);
+    m.rim.color.set(f.rim);
+    m.lit.color.set(f.lit);
   }
 
   setLook(look) {
     this.look = { ...DEFAULT_LOOK, ...look };
+    this.wearWatch(this.look.watch);
     const L = this.look, d = this.data, P = d.parts;
     for (const n in this.meshes) {
       this.inner.remove(this.meshes[n]);

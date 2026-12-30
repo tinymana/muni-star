@@ -10,6 +10,8 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
 - **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.
 - **Divots and ball marks** stay on the course until you fix them. Each fix pays $2. A ball that rolls into an unfixed divot plays like rough.
+- **Watch faces.** Ten in the pro shop, from a pocket digital to a duck. They all tell you the same thing, and they are yours for good.
+- **The cart shop.** Paint, fifteen sets of wheels, motors, horns, and eighteen things to bolt on.
 - **Money.** Skins against two locals, or the City Open. Spend it in the pro shop.
 - **Records.** Low round, longest drive, longest putt and two closest-to-the-pins. One board for all time, and one that starts over on the 1st.
 - **Seasons.** Each month your best nine on every course scores points. Standings, a crew race, and prize money at the end.
@@ -48,6 +50,8 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/main.js` | Game flow, cameras, shots, cart and bag, divots |
 | `src/keys.js` | Keyboard shortcuts |
 | `src/garage.js` | Cart shop: parts, prices, paint shader |
+| `src/parts.js` | Modelled wheels and bolt-ons |
+| `src/faces.js` | Watch faces |
 | `src/brag.js` | Spots good shots and makes the share picture |
 | `src/radio.js` | Cart radio: six stations, mixed by `tools/radio.py` |
 | `src/ui.js` | Watch, swing pad, stick, menus |

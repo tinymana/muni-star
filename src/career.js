@@ -2,8 +2,9 @@
 import { makeRng } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
 import { Memory } from './history.js';
+import { FACES } from './faces.js';
 import { COURSES, courseInfo } from './course.js';
-import { STOCK, priceOf, idOf, lockOf } from './garage.js';
+import { STOCK, priceOf, idOf, lockOf, mount } from './garage.js';
 import { Levels } from './level.js';
 import { MERCH, dressed, merchPrice, HOME_PAY } from './merch.js';
 
@@ -70,7 +71,7 @@ const BOARD = (id) => {
   const [l, d, p, a, b] = HOLD[id], pin = ([n, who, v]) => ({ [`pin${n}`]: { label: `Closest to the pin, ${nth(n)}`, who, v } });
   return { low: { label: 'Low round', who: l[0], v: l[1] }, drive: { label: 'Longest drive', who: d[0], v: d[1] }, putt: { label: 'Longest putt holed', who: p[0], v: p[1] }, ...pin(a), ...pin(b) };
 };
-const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {}, thumb: null, cups: {}, merch: {}, world: null, top: {}, newsSeen: 0, season: null, stop: {}, crew: null, paid: '', nine: 0 });
+const fresh = () => ({ golfer: null, retired: [], course: 'mulligan', open: {}, boards: {}, hints: {}, muted: false, round: null, marks: {}, thumb: null, cups: {}, merch: {}, world: null, top: {}, newsSeen: 0, season: null, stop: {}, crew: null, paid: '', nine: 0, faces: {}, face: 'muni' });
 
 export class Career {
   constructor() {
@@ -184,7 +185,27 @@ export class Career {
     return (this.g && this.g.wear) || {};
   }
   get look() {
-    return this.g ? dressed(this.g.look, this.wear, this.d.crew) : {};
+    return this.g ? { ...dressed(this.g.look, this.wear, this.d.crew), watch: this.face } : {};
+  }
+  // ---------- watch faces, kept for good like everything else from the course shops ----------
+  get face() {
+    return this.hasFace(this.d.face) ? this.d.face : 'muni';
+  }
+  hasFace(k) {
+    return !!FACES[k] && (!FACES[k].price || !!this.d.faces[k]);
+  }
+  wearFace(k) {
+    if (!this.hasFace(k)) return false;
+    this.d.face = k;
+    this.save();
+    return true;
+  }
+  buyFace(k) {
+    const f = FACES[k], p = this.price(f.price);
+    if (this.hasFace(k) || this.g.money < p || (f.need && !this.isOpen(courseInfo(f.need)))) return false;
+    this.g.money -= p;
+    this.d.faces[k] = 1;
+    return this.wearFace(k);
   }
   hasMerch(id, kind) {
     return !!this.d.merch[`${id}:${kind}`];
@@ -286,7 +307,7 @@ export class Career {
   }
   fit(k, v) {
     if (!this.owns(k, v)) return false;
-    this.g.cart.on[k] = v;
+    this.g.cart.on = mount(this.g.cart.on, k, v);
     this.save();
     return true;
   }

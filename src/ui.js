@@ -4,11 +4,12 @@ import { COURSES, S, courseInfo } from './course.js';
 import { localsOf, stakeFor, CROWN } from './crew.js';
 import { MERCH, KINDS, merchPrice, perk } from './merch.js';
 import { STATS, SKILLS, GEAR, Career, LOCALS, poss } from './career.js';
-import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf, lockOf } from './garage.js';
+import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf, lockOf, PLACES, PAINTED, mount } from './garage.js';
 import { TOP, MOST, PERKS, GOLD, TRACERS, need, whereOf } from './level.js';
 import { crestUrl } from './merch.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
 import { shown as hcp } from './history.js';
+import { FACES, faceOf, drawFace, shell, glass, arrow, beat } from './faces.js';
 import { skySay } from './sky.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
@@ -157,6 +158,7 @@ export class Watch {
   constructor(course) {
     this.c = course;
     this.cv = $('#watch canvas');
+    this.face = FACES.muni;
     this.last = '';
   }
   // front, middle and back of the green from where you are standing
@@ -172,73 +174,19 @@ export class Watch {
     const up = c.heightAt(gx, gz) - c.heightAt(x, z);
     return { f: Math.round(toYards(f === null ? d : f)), m: Math.round(toYards(d)), b: Math.round(toYards(b === null ? d : b)), plays: Math.round(toYards(d + up * 1.1)) };
   }
-  shell(g, R) {
-    g.clearRect(0, 0, R * 2, R * 2);
-    const lg = g.createLinearGradient(0, 0, R * 2, R * 2);
-    lg.addColorStop(0, '#5d6266');
-    lg.addColorStop(0.45, '#1c1e20');
-    lg.addColorStop(1, '#3f4346');
-    g.fillStyle = '#17191b';
-    g.beginPath();
-    g.roundRect(R * 0.52, 0, R * 0.96, R * 2, R * 0.16);
-    g.fill();
-    g.fillStyle = lg;
-    g.beginPath();
-    g.arc(R, R, R * 0.93, 0, 7);
-    g.fill();
-    g.fillStyle = '#050807';
-    g.beginPath();
-    g.arc(R, R, R * 0.81, 0, 7);
-    g.fill();
-  }
-  // which way it blows: straight up is with you, straight down is in your face
-  arrow(g, x, y, l, a) {
-    g.save();
-    g.translate(x, y);
-    g.rotate(a);
-    g.fillStyle = '#dfff00';
-    g.beginPath();
-    [[0, -1], [0.72, -0.1], [0.24, -0.1], [0.24, 1], [-0.24, 1], [-0.24, -0.1], [-0.72, -0.1]].forEach(([u, v], i) => g[i ? 'lineTo' : 'moveTo'](u * l, v * l));
-    g.fill();
-    g.restore();
-  }
-  draw(cv, o) {
-    const g = cv.getContext('2d'), R = cv.width / 2, key = JSON.stringify(o);
+  // the face you bought, or any other one for a picture of it
+  draw(cv, o, face = this.face) {
+    const g = cv.getContext('2d'), now = Date.now(), key = `${face.name}${beat(face, now)}${JSON.stringify(o)}`;
     if (cv === this.cv && key === this.last) return;
     if (cv === this.cv) this.last = key;
-    this.shell(g, R);
-    const T = (s, x, y, px, col, w = 700, f = '"Barlow Condensed", Arial Narrow') => {
-      g.font = `${w} ${px * R}px ${f}`;
-      g.fillStyle = col;
-      g.textAlign = 'center';
-      g.fillText(s, R + x * R, R + y * R);
-    };
-    if (o.range) {
-      T('RANGE', 0, -0.3, 0.27, '#f8edd0');
-      T(o.last || '--', 0, 0.24, 0.62, '#dfff00', 'italic 800', 'Kanit, Arial Black');
-      T(o.last ? 'yards carry' : 'hit one', 0, 0.52, 0.2, 'rgba(248,237,208,.7)');
-      return;
-    }
-    T(`HOLE ${o.n}  PAR ${o.par}`, 0, -0.5, 0.165, 'rgba(248,237,208,.78)');
-    T(o.b, 0, -0.27, 0.23, '#f8edd0');
-    if (o.wind) {
-      this.arrow(g, R + R * -0.44, R - R * 0.35, R * 0.15, (o.wind.r * Math.PI) / 180);
-      T(`${o.wind.mph} MPH`, 0.45, -0.29, 0.165, '#dfff00');
-    }
-    T(o.m, 0, 0.21, 0.62, '#dfff00', 'italic 800', 'Kanit, Arial Black');
-    T(o.f, 0, 0.45, 0.23, '#f8edd0');
-    T(`${o.score}   SHOT ${o.shot}`, 0, o.vs ? 0.61 : 0.66, o.vs ? 0.16 : 0.18, '#f8edd0', 700);
-    if (o.vs) T(o.vs, 0, 0.745, o.vs.length > 22 ? 0.095 : 0.125, '#dfff00', 700);
-    const top = [o.plays != null ? `PLAYS ${o.plays}` : '', o.pot ? `$${o.pot}` : ''].filter(Boolean).join('  ');
-    if (top) T(top, 0, -0.655, 0.14, '#dfff00', 700);
+    drawFace(g, cv.width / 2, face, o, now);
   }
   // big face: the hole from above, with you on it. Never the ball.
   drawBig(cv, hole, me, o) {
     const g = cv.getContext('2d'), R = cv.width / 2, c = this.c, green = o.green;
-    this.shell(g, R);
+    shell(g, R, this.face);
     g.save();
-    g.beginPath();
-    g.arc(R, R, R * 0.8, 0, 7);
+    glass(g, R, this.face);
     g.clip();
     const [gx, gz] = hole.green, a = (hole.heading * Math.PI) / 180;
     let cx, cz, k;
@@ -307,13 +255,14 @@ export class Watch {
       g.beginPath();
       g.roundRect(x - R * 0.13, y - R * 0.15, R * 0.26, R * 0.44, R * 0.07);
       g.fill();
-      this.arrow(g, x, y, R * 0.105, o.wind.a - a);
+      arrow(g, x, y, R * 0.105, o.wind.a - a);
       g.fillStyle = '#f8edd0';
       g.textAlign = 'center';
       g.font = `700 ${R * 0.12}px "Barlow Condensed", Arial Narrow`;
       g.fillText(o.wind.mph, x, y + R * 0.24);
     }
     g.restore();
+    if (this.face.rim_) this.face.rim_(g, R, Date.now());
   }
 }
 
@@ -473,7 +422,7 @@ export class Menus {
     const G = this.g, C = G.career;
     let tab = 'Paint', trial = null;
     const box = h('div', {}), cash = h('b', {}), go = h('button', { class: 'btn go wide pin', style: 'margin-top:18px' });
-    const on = () => ({ ...C.cart, ...(trial ? { [trial.k]: trial.v } : {}) });
+    const on = () => (trial ? mount(C.cart, trial.k, trial.v) : { ...C.cart });
     const pick = (k, v) => {
       G.sfx.tick();
       trial = null;
@@ -487,16 +436,18 @@ export class Menus {
     const row = (k) => h('div', { class: 'opt' }, h('span', {}, SHOP[k][0]), h('div', { class: 'sw' }, SHOP[k][1].map(([v, t]) => h('button', { class: 't', disabled: (lockOf(k, v) && !C.opened(lockOf(k, v))) || null, 'aria-pressed': String(on()[k] === v), onclick: () => pick(k, v) }, t, price(k, v)))));
     const colors = (k, label, list = COLORS) => h('div', { class: 'opt' }, h('span', {}, label, k in PACKS && !C.owns(k, '-') ? `, $${C.price(PACKS[k][1])} for every color` : ''), h('div', { class: 'sw' }, list.map((v, i) => h('button', { style: `background:${v}`, 'aria-label': `${label} ${i + 1}`, 'aria-pressed': String(on()[k] === v), onclick: () => (v === STOCK[k] && k in PACKS ? stock(k) : pick(k, v)) }))));
     const stock = (k) => { trial = null; delete C.g.cart.on[k]; C.save(); G.sfx.tick(); draw(); };
+    const glow = () => colors('glow', 'Glow color', ['#37e0ff', '#ff3fa4', '#c9f000', '#8a5bff', '#ff7a1f', '#ff2a2a', '#ffffff']);
     const pages = {
       Paint: () => [colors('body', 'Body'), row('pat'), colors('body2', 'Second color'), row('fin'), colors('roof', 'Roof'), colors('seat', 'Seats', ['#cdbb98', ...COLORS]), colors('bag', 'Golf bag')],
-      Wheels: () => [row('rim'), row('tire'), row('motor')],
-      Extras: () => [h('div', { class: 'opt' }, h('span', {}, 'Bolt it on'), h('div', { class: 'sw' }, Object.keys(EXTRAS).map((k) => h('button', { class: 't', 'aria-pressed': String(!!on()[k]), onclick: () => pick(k, on()[k] ? 0 : 1) }, EXTRAS[k][0], price(k, 1))))), on().under ? colors('glow', 'Glow color', ['#37e0ff', '#ff3fa4', '#c9f000', '#8a5bff', '#ff7a1f', '#ff2a2a', '#ffffff']) : null, row('horn'),
+      Wheels: () => [row('rim'), PAINTED.includes(on().rim) ? colors('rimc', 'Rim paint', ['#d9dbde', '#17181b', '#ffc24a', ...COLORS.slice(2)]) : on().rim === 'halo' ? glow() : null, row('tire'), row('motor')],
+      Extras: () => [...PLACES.map(([t, L]) => h('div', { class: 'opt' }, h('span', {}, t), h('div', { class: 'sw' }, L.map((k) => h('button', { class: 't', 'aria-pressed': String(!!on()[k]), onclick: () => pick(k, on()[k] ? 0 : 1) }, EXTRAS[k][0], price(k, 1)))))), on().under ? glow() : null, row('horn'),
         h('div', { class: 'opt' }, h('span', {}, 'License plate', C.owns('plate', 'X') ? '' : `, $${C.price(PACKS.plate[1])}`), h('input', { type: 'text', maxlength: 8, value: on().plate, placeholder: 'MULLIGAN', 'aria-label': 'License plate', style: 'margin-top:6px;text-transform:uppercase', onchange: (e) => { const v = e.target.value.toUpperCase().trim().slice(0, 8); if (v) pick('plate', v); else stock('plate'); } }))],
     };
     const tabs = h('div', { class: 'tabs' }, Object.keys(pages).map((t) => h('button', { onclick: () => { tab = t; draw(true); } }, t)));
     const draw = (top) => {
       const el = this.el.querySelector('.sheet'), y = el ? el.scrollTop : 0, m = C.g.money;
       G.dress(on());
+      G.shopAt = tab;
       cash.textContent = `$${m.toLocaleString('en-US')}`;
       [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === tab)));
       box.replaceChildren(...pages[tab]().filter(Boolean));
@@ -521,7 +472,7 @@ export class Menus {
     const G = this.g, C = G.career, g = C.g, id = G.course.id, info = courseInfo(id), T = MERCH[id];
     let at = tab || 'Clubs', sel = null;
     const box = h('div', { class: 'shelf' }), blurb = h('p', { class: 'blurb' }), cash = h('b', {}), act = h('button', { class: 'btn go wide pin' });
-    const tabs = h('div', { class: 'tabs' }, ['Clubs', T.town, 'Closet'].map((t) => h('button', { onclick: () => { at = t; sel = null; G.sfx.tick(); G.tryOn(); draw(true); } }, t)));
+    const tabs = h('div', { class: 'tabs' }, ['Clubs', T.town, 'Watches', 'Closet'].map((t) => h('button', { onclick: () => { at = t; sel = null; G.sfx.tick(); G.tryOn(); draw(true); } }, t)));
     // one thing on the shelf
     const card = (key, src, name, tag, o = {}) => {
       const im = h('img', { alt: '' });
@@ -569,6 +520,28 @@ export class Menus {
         act.onclick = () => this.locals();
       } else offer('Buy it', C.price(merchPrice(k, info.k)), () => C.buyMerch(id, k));
     };
+    const watches = () => {
+      box.replaceChildren(...Object.keys(FACES).map((k) => {
+        const f = FACES[k], own = C.hasFace(k), shut = !own && f.need && !C.isOpen(courseInfo(f.need));
+        return card(k, G.studio.face(k), f.name, C.face === k ? 'On your wrist' : own ? 'Yours' : shut ? 'Locked' : `$${C.price(f.price).toLocaleString('en-US')}`, { own, shut });
+      }));
+      const k = sel, f = k && FACES[k];
+      if (!k) {
+        blurb.textContent = 'Same numbers, better company. Yours to keep, even after you retire.';
+        return done();
+      }
+      blurb.textContent = f.text;
+      if (C.hasFace(k)) {
+        if (C.face === k) return done();
+        act.disabled = false;
+        act.textContent = 'Wear it';
+        act.onclick = () => { C.wearFace(k); sel = null; G.sfx.tick(); G.tryOn(); draw(); };
+      } else if (f.need && !C.isOpen(courseInfo(f.need))) {
+        blurb.textContent = `${f.text} On sale once you have opened the last course.`;
+        act.textContent = 'Opens with the last course';
+        act.disabled = true;
+      } else offer('Buy it', C.price(f.price), () => C.buyFace(k));
+    };
     const closet = () => {
       const L = Object.keys(C.d.merch).map((q) => q.split(':')).filter(([m, k]) => MERCH[m] && MERCH[m][k]);
       box.replaceChildren(...L.map(([m, k]) => card(`${m}:${k}`, G.studio.merch(m, k), MERCH[m][k].name, C.wearing(m, k) ? (k === 'ball' ? 'In play' : 'Wearing it') : MERCH[m].town, { own: true, pick: () => { C.putOn(m, k); sel = null; G.tryOn(); } })));
@@ -579,7 +552,7 @@ export class Menus {
       const el = this.el.querySelector('.sheet'), y = el ? el.scrollTop : 0;
       cash.textContent = `$${g.money.toLocaleString('en-US')}`;
       [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === at)));
-      (at === 'Clubs' ? clubs : at === 'Closet' ? closet : merch)();
+      (at === 'Clubs' ? clubs : at === 'Watches' ? watches : at === 'Closet' ? closet : merch)();
       if (el) el.scrollTop = top ? 0 : y;
     };
     this.put(h('div', { class: 'sheet mk shop' }, h('div', { class: 'wallet' }, h('h2', {}, 'Pro shop'), cash), tabs, blurb, box, act, h('button', { class: 'btn wide quiet', style: 'margin-top:4px', 'data-back': true, onclick: () => this.home() }, 'Back to the clubhouse')));

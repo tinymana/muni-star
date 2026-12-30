@@ -10,6 +10,7 @@ import { Match, localsOf, stakeFor, short, CROWN, GIMME } from './crew.js';
 import { notes, drawPin, tipOf } from './notes.js';
 import { shown } from './history.js';
 import './memory.js';
+import { faceOf } from './faces.js';
 import { Ahead } from './ahead.js';
 import { $, h, Pad, Stick, Watch, Menus, firstLook } from './ui.js';
 import { Sfx, LINES } from './audio.js';
@@ -273,6 +274,7 @@ class Game {
     this.lefty = this.career.thumb === 'left';
     document.body.classList.toggle('lefty', this.lefty);
     if (this.club) this.gripClub(this.club);
+    this.watch.face = faceOf(this.career.face);
   }
 
   preview(look, tab) {
@@ -2005,9 +2007,10 @@ class Game {
       k = kl = 7;
     } else if (st === 'garage') {
       this.turn += (this.turnV || 0) * dt;
-      const K = this.cart, y = c.heightAt(K.x, K.z), a = K.yaw + this.turn, wide = innerWidth >= 720 && innerWidth >= innerHeight, r = wide ? 5.3 : lerp(6.4, 7.6, T), sx = Math.cos(a), sz = -Math.sin(a), sh = wide ? -1.15 : 0;
-      pos.set(K.x + Math.sin(a) * r, y + 1.75, K.z + Math.cos(a) * r);
-      look.set(K.x + sx * sh, y + (wide ? 0.95 : lerp(0.1, -0.72, T)), K.z + sz * sh);
+      // down by the wheels when you are choosing wheels
+      const K = this.cart, y = c.heightAt(K.x, K.z), a = K.yaw + this.turn, wide = innerWidth >= 720 && innerWidth >= innerHeight, low = (this.low = damp(this.low || 0, this.shopAt === 'Wheels' ? 1 : 0, 5, dt || 0.016)), r = (wide ? 5.3 : lerp(6.4, 7.6, T)) * lerp(1, 0.76, low), sx = Math.cos(a), sz = -Math.sin(a), sh = wide ? -1.15 : 0;
+      pos.set(K.x + Math.sin(a) * r, y + lerp(1.75, 0.95, low), K.z + Math.cos(a) * r);
+      look.set(K.x + sx * sh, y + lerp(wide ? 0.95 : lerp(0.1, -0.72, T), wide ? 0.6 : lerp(0, -0.72, T), low), K.z + sz * sh);
       fov = wide ? 40 : 46;
       k = kl = 9;
     } else if (st === 'bag') {

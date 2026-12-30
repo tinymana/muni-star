@@ -129,7 +129,9 @@ body:has(#shout.on) #hud #say:not(#x) { top: calc(24% + 124px); }
 #radio b { display: block; font: italic 800 19px/1.05 var(--display); color: var(--lime); }
 #radio span { display: block; font-size: 17px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
 #radio em { display: none; font-style: normal; font-size: 15px; color: var(--dim); padding-top: 3px; }
-#radio.big { top: calc(var(--t) + 78px); max-width: 94vw; padding: 12px 22px 13px; }
+@media (max-width: 700px) { .up #hud #radio, .up #radio { top: calc(var(--t) + 182px); } .up:has(#radio:not([hidden])) #say { top: calc(var(--t) + 288px); } }
+#radio.big { max-width: 94vw; padding: 12px 22px 13px; }
+#hud:not(.up) #radio.big { top: calc(var(--t) + 78px); }
 #radio.big b { font-size: 30px; }
 #radio.big span { font-size: 22px; }
 #radio.big em { display: block; }
@@ -318,6 +320,7 @@ tr.me td, tr.me th { color: var(--lime); }
 .sheet.shop { max-height: 64vh; }
 .shop .tabs button { font-size: 18px; line-height: 1.05; }
 .blurb { margin: 8px 2px 12px; min-height: 45px; }
+.shop .blurb { position: sticky; top: -18px; z-index: 1; margin: 0 -18px 4px; padding: 10px 20px; background: rgba(4, 22, 12, 0.96); }
 .shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .prod { text-align: left; border-radius: 16px; border: 2px solid var(--line); background: linear-gradient(180deg, rgba(248, 237, 208, 0.13), rgba(248, 237, 208, 0.04)); padding: 0 0 11px; overflow: hidden; }
 .prod[aria-pressed='true'] { border-color: var(--lime); }
