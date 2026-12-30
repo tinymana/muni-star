@@ -70,12 +70,12 @@ export const Board = {
       if (what === 'Course record') this.sfx.voice('record');
       this.sfx.applause(what === 'Course record' ? 1 : 0.6);
     };
+    if (r.redo) return;
     if (!C.d.world) {
       const o = C.record(k, v, lower);
       if (o) setTimeout(() => cheer(o.label, o.who), 2300);
       return;
     }
-    if (r.redo) return;
     if (!this.net.me) {
       if (!all) return;
       r.news.push(`${b.label}: ${text}. That beats ${b.who}. Log in before you play and it goes on the board.`);
@@ -125,7 +125,7 @@ export const Board = {
   // what the card did to the board: { who, v } of the record you broke, or null
   brokeIt(tot, lines) {
     const C = this.career, r = this.round, low = C.board.low;
-    if (!C.d.world) return r.gimme ? null : C.record('low', tot, true);
+    if (!C.d.world) return r.gimme || r.redo ? null : C.record('low', tot, true);
     const s = this.signed && this.signed.r === r ? this.signed : null, z = s && s.season;
     if (z && z.rank) {
       if (z.took && !s.took) lines.unshift(`Low round of the season. ${z.from ? `${z.from} had` : 'You had'} ${z.was}.`);

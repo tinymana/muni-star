@@ -994,6 +994,32 @@ export class World {
   }
 
   // divots and ball marks: little patches laid over the turf
+  // the splash you left, the ridge around it, and where you stood
+  sandTex() {
+    const N = 256, e = document.createElement('canvas'), H = new Float32Array(N * N), put = (cx, cy, rx, ry, a, deep, lip) => {
+      const C = Math.cos(a), Z = Math.sin(a);
+      for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+        const u = x - cx, v = y - cy, r = Math.hypot((u * C + v * Z) / rx, (v * C - u * Z) / ry);
+        H[y * N + x] += -deep * Math.exp(-((r / 0.8) ** 4)) + lip * Math.exp(-(((r - 1.15) / 0.2) ** 2));
+      }
+    };
+    e.width = e.height = N;
+    put(128, 128, 30, 44, 0, 1, 0.5);
+    for (const [x, y, a] of [[52, 104, 0.2], [54, 162, 0.35], [26, 60, 0.1], [82, 214, 0.6], [30, 224, 0.3]]) {
+      put(x, y, 10, 15, a, 0.75, 0.35);
+      put(x + 3, y + 23, 8, 8, a, 0.65, 0.3);
+    }
+    const g = e.getContext('2d'), im = g.createImageData(N, N), h = (x, y) => H[Math.min(N - 1, Math.max(0, y)) * N + Math.min(N - 1, Math.max(0, x))];
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      const s = (h(x + 1, y + 1) - h(x - 1, y - 1)) * 3.4 + h(x, y) * 0.35 + (Math.random() - 0.5) * 0.06 * Math.min(1, Math.abs(h(x, y)) * 6), lit = s > 0, q = (y * N + x) * 4;
+      im.data.set(lit ? [255, 246, 224, 190 * Math.min(1, s)] : [64, 46, 26, 175 * Math.min(1, -s)], q);
+    }
+    g.putImageData(im, 0, 0);
+    const t = new THREE.CanvasTexture(e);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 4;
+    return t;
+  }
   scars(list) {
     const c = this.course;
     if (!this.scarTex) {
@@ -1015,6 +1041,7 @@ export class World {
       this.scarTex = {
         divot: mk((r, n) => [70 + n * 30, 56 + n * 24, 36 + n * 16, al(r, n)]),
         ok: mk((r, n) => (r > 0.78 ? [64 + n * 20, 62 + n * 22, 34 + n * 10, al(r, n) * 0.75] : [62 + n * 26, 88 + n * 30, 34 + n * 14, al(r, n) * 0.55])), // turf back in its hole, only the seam showing
+        sand: this.sandTex(),
         mark: mk((r, n) => { const d = r < 0.5 ? 1 : 0.55; return [60 * d + n * 22, 74 * d + n * 22, 34 * d + n * 12, al(r, n) * (r < 0.5 ? 0.95 : 0.6)]; }),
       };
       this.scarG = new THREE.Group();
@@ -1026,13 +1053,13 @@ export class World {
       this.scarG.remove(m);
     });
     for (const s of list) {
-      const mark = s.k === 'mark', w = mark ? 0.075 : 0.075, l = mark ? 0.075 : 0.17, g = new THREE.PlaneGeometry(2, 2, 3, 3), P = g.attributes.position, C = Math.cos(s.a), Z = Math.sin(s.a);
+      const mark = s.k === 'mark', sand = s.k === 'sand', w = sand ? 0.6 : 0.075, l = sand ? 0.75 : mark ? 0.075 : 0.17, g = new THREE.PlaneGeometry(2, 2, sand ? 8 : 3, sand ? 8 : 3), P = g.attributes.position, C = Math.cos(s.a), Z = Math.sin(s.a);
       for (let i = 0; i < P.count; i++) {
         const u = P.getX(i) * w, v = P.getY(i) * l, x = s.x + u * C + v * Z, z = s.z + u * Z - v * C;
-        P.setXYZ(i, x, c.heightAt(x, z) + 0.006, z);
+        P.setXYZ(i, x, c.heightAt(x, z) + (sand ? 0.04 : 0.006), z);
       }
       g.computeVertexNormals();
-      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: this.scarTex[s.ok ? 'ok' : s.k], transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, side: THREE.DoubleSide }));
+      const m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ map: this.scarTex[s.ok ? 'ok' : s.k], opacity: s.f ?? 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, side: THREE.DoubleSide }));
       m.material.color.setScalar(0.42 + 0.58 * c.sunAt(s.x, c.heightAt(s.x, s.z) + 0.1, s.z, this.sun));
       m.receiveShadow = true;
       this.scarG.add(m);
@@ -1105,10 +1132,10 @@ export class World {
     this.dir.position.copy(focus).addScaledVector(this.sun, 30);
     sunView.value.copy(this.sun).transformDirection(cam.matrixWorldInverse);
     // cloth
-    const w = this.windMph || 5, A = this.flagGeo.attributes.position.array, b = this.flagBase, sp = 4 + w * 0.45;
+    const w = this.windMph || 5, A = this.flagGeo.attributes.position.array, b = this.flagBase, sp = (this.flagT = (this.flagT || 0) + dt * (4 + w * 0.45));
     for (let i = 0; i < A.length; i += 3) {
       const x = b[i], k = x / 0.62;
-      A[i + 2] = (Math.sin(x * 9 - this.time * sp) * 0.06 + Math.sin(x * 4 - this.time * sp * 0.6 + b[i + 1] * 3) * 0.035) * k;
+      A[i + 2] = (Math.sin(x * 9 - sp) * 0.06 + Math.sin(x * 4 - sp * 0.6 + b[i + 1] * 3) * 0.035) * k;
       A[i + 1] = b[i + 1] - x * lerp(0.75, 0.06, clamp(w / 10, 0, 1));
       A[i] = x * lerp(0.72, 1, clamp(w / 10, 0, 1));
     }

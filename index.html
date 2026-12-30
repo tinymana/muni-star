@@ -39,6 +39,7 @@
       <div id="say" role="status"></div>
       <div id="shout"></div>
       <button id="club" data-k="E"><b></b><span></span><em>Change</em></button>
+      <button id="shape" data-k="X" hidden></button>
       <button id="prev" aria-label="Longer club">&lsaquo;</button>
       <button id="next" aria-label="Shorter club">&rsaquo;</button>
       <button id="tagBag" class="tag">Clubs</button>
@@ -67,7 +68,7 @@
           if (sessionStorage.getItem('muni.fresh')) return;
           sessionStorage.setItem('muni.fresh', '1');
         } catch (x) { return; }
-        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch board practice react sky level season history memory notes ahead faces parts lines call penny stats grip'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
+        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch board practice react sky level season history memory notes ahead faces parts lines call penny stats grip day shots trouble nerve bets'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
           .then(function () { location.reload(); });
       });
     </script>

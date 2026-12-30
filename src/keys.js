@@ -63,7 +63,7 @@ export function bindKeys(G) {
     }
     if (e.repeat) return;
     if (hud && !$('#emos').hidden && /^[1-6]$/.test(k)) return G.react(+k - 1);
-    const f = { t: hud ? () => G.toggleFaces() : null, e: press, q: other, escape: hud && $('#face').hidden && !shot() ? null : other, b: () => vis($('#brag')) && !shot() && $('#brag').click(), c: hud ? () => ((vis($('#tagBag')) || (G.state === 'aim' && G.mode === 'range')) && $('#face').hidden ? G.openBag() : G.swapPutter()) : null, f: hud ? () => G.fix() : null, h: hud ? () => G.honk() : null, r: hud ? () => G.state === 'drive' && G.radio.next(e.shiftKey ? -1 : 1) : null }[k];
+    const f = { t: hud ? () => G.toggleFaces() : null, e: press, q: other, escape: hud && $('#face').hidden && !shot() ? null : other, b: () => vis($('#brag')) && !shot() && $('#brag').click(), x: hud ? () => G.nextShape() : null, c: hud ? () => ((vis($('#tagBag')) || (G.state === 'aim' && G.mode === 'range')) && $('#face').hidden ? G.openBag() : G.swapPutter()) : null, f: hud ? () => G.fix() : null, h: hud ? () => G.honk() : null, r: hud ? () => G.state === 'drive' && G.radio.next(e.shiftKey ? -1 : 1) : null }[k];
     if (!f) return;
     pc();
     e.preventDefault();

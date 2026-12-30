@@ -4,6 +4,8 @@ import { courseInfo } from './course.js';
 const KEEP = 60, SLOPE = { moon: 165 };
 export const sum = (a) => a.reduce((x, y) => x + y, 0);
 export const PARS = { mulligan: '435443454', coyote: '443543544', harbor: '445344354', quarry: '434543454', lagoon: '434534454', moon: '435434544' };
+// which holes a stroke lands on, hardest first. From a few hundred played rounds
+export const INDEX = { mulligan: '749561823', coyote: '631572984', harbor: '723548961', quarry: '372946518', lagoon: '685197324', moon: '928317654' };
 export const parsOf = (id) => [...PARS[id]].map(Number);
 export const miles = (m, bare) => {
   const v = (m || 0) / 1609.344, t = v < 10 ? v.toFixed(1) : String(Math.round(v));
@@ -32,6 +34,7 @@ const slope = (id) => SLOPE[id] || courseInfo(id).slope;
 export const USE = (n) => (n < 1 ? null : n === 1 ? [1, 2] : n === 2 ? [1, 1.5] : n === 3 ? [1, 1] : n === 4 ? [1, 0.5] : n === 5 ? [1, 0] : n === 6 ? [2, 0.5] : n < 9 ? [2, 0] : n < 12 ? [3, 0] : n < 15 ? [4, 0] : n < 17 ? [5, 0] : n < 19 ? [6, 0] : n === 19 ? [7, 0] : [8, 0]);
 export const shown = (v) => (v === null ? '--' : v < 0 ? `+${Math.abs(v).toFixed(1)}` : v.toFixed(1));
 
+export const hcpAt = (H, id) => (typeof H === 'number' ? (H * slope(id)) / 113 : null);
 const diff = (q) => ((q.t - q.p) * 113) / slope(q.c);
 const work = (d) => {
   const D = [...d].sort((a, b) => a - b), u = USE(D.length);
@@ -75,6 +78,10 @@ export const Memory = {
   // for nine holes, worked out the way a real one is: your best few of the last twenty, evened out for how hard the course was
   get handicap() {
     return work(this.log.filter((q) => !q.x).slice(0, 20).map(diff));
+  },
+  // the same thing in strokes over nine holes at one course
+  courseHcp(id) {
+    return hcpAt(this.handicap, id);
   },
   // running totals. A golfer from before these were kept gets whatever the last sixty cards can tell us
   get tot() {

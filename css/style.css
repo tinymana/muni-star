@@ -57,8 +57,11 @@ button:focus-visible, input:focus-visible { outline: 3px solid var(--lime); outl
 #card em { font-style: normal; color: var(--lime); }
 #say { left: 0; right: 0; top: calc(var(--t) + 190px); text-align: center; font-size: 21px; padding: 0 28px; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9), 0 0 14px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.35s; }
 #say.on { opacity: 1; }
-body:has(#hud.shot #act:not([hidden])) #say { top: calc(var(--t) + 218px); }
+body:has(#hud.shot #act:not([hidden])) #say { top: calc(var(--t) + 222px); }
 body:has(#shout.on) #hud #say:not(#x) { top: calc(24% + 124px); }
+/* a short screen puts the big lettering right behind the buttons, so it steps down and the caption goes with it */
+body:has(#hud.shot #act:not([hidden])) #shout { top: max(24%, calc(var(--t) + 220px)); }
+body:has(#shout.on):has(#hud.shot #act:not([hidden])) #hud #say:not(#x) { top: max(calc(24% + 124px), calc(var(--t) + 346px)); }
 #shout { left: 0; right: 0; top: 24%; text-align: center; font: italic 800 clamp(40px, 13vw, 84px)/0.95 var(--display); color: var(--lime); -webkit-text-stroke: 3px var(--ink); paint-order: stroke fill; text-shadow: 3px 5px 0 var(--ink); opacity: 0; transform: scale(0.92); transition: opacity 0.25s, transform 0.25s; }
 #shout.on { opacity: 1; transform: none; }
 #shout small { display: block; font: 700 22px/1.3 var(--ui); color: var(--cream); -webkit-text-stroke: 0; text-shadow: 0 1px 6px #000; margin-top: 8px; }
@@ -67,6 +70,11 @@ body:has(#shout.on) #hud #say:not(#x) { top: calc(24% + 124px); }
 #club span { color: var(--dim); font-size: 17px; }
 #club small { display: block; font-size: 16px; color: var(--cream); padding-top: 3px; white-space: pre; }
 #club em { display: none; font-style: normal; font-size: 18px; color: var(--lime); padding-top: 6px; }
+#club u { display: block; text-decoration: none; font-size: 16px; line-height: 1.1; color: var(--lime); padding-top: 4px; }
+#shape { left: calc(var(--l) + 12px); bottom: calc(var(--b) + 206px); width: 126px; min-height: 48px; padding: 4px; border-radius: 14px; background: var(--glass); border: 1px solid var(--line); display: grid; gap: 2px; }
+#shape i { display: block; font: 700 17px/1 var(--ui); font-style: normal; color: var(--dim); padding: 6px 4px 7px; border-radius: 10px; text-align: center; }
+#shape i.on { background: rgba(223, 255, 0, 0.16); color: var(--lime); }
+.lefty #shape { left: auto; right: calc(var(--r) + 12px); }
 #hud.range #club em, #club.two em { display: block; }
 #hud.range #club small + em { display: none; }
 #club.two { width: 146px; border-color: var(--lime); }
@@ -488,6 +496,19 @@ body:has(#hud.drill) #hud #say:not(#x) { top: calc(var(--t) + 262px) !important;
 #call.penny button.yes { background: var(--lime); color: var(--ink); }
 #call.ring button.no { background: #b83226; border-color: transparent; color: #fff; }
 #call.penny button.no { grid-column: 1 / -1; background: none; }
+#call.trouble { bottom: calc(var(--b) + 24px); }
+#call.bet { bottom: calc(var(--b) + 196px); }
+.cast { margin: 0 0 12px; color: var(--cream); }
+.btn.keep { border-color: var(--lime); color: var(--lime); }
+.bets { display: grid; gap: 2px; margin-bottom: 8px; }
+.bets p { display: flex; justify-content: space-between; gap: 14px; margin: 0; }
+.score td.dot { position: relative; }
+.score td.dot::after { content: ''; position: absolute; right: 2px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
+.score td.dot.two::before { content: ''; position: absolute; right: 2px; top: 11px; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
+body:has(#call.trouble:not([hidden])) :is(#club, #shape, #act, #act2) { visibility: hidden; }
+#call.trouble button { display: block; }
+#call.trouble button small { display: block; font: 600 16px/1.2 var(--ui); opacity: 0.8; margin-top: 2px; }
+#pad { box-shadow: inset 0 0 calc(var(--beat, 0) * 60px) rgba(255, 84, 40, calc(var(--beat, 0) * 0.95)); }
 #call button:active { transform: translateY(1px); }
 .pc #hud #call [data-k]::before { min-width: 21px; height: 21px; font-size: 14px; margin-right: 8px; }
 #watch.ringing { animation: ringing 0.5s linear infinite; }
@@ -495,3 +516,4 @@ body:has(#hud.drill) #hud #say:not(#x) { top: calc(var(--t) + 262px) !important;
 @keyframes ringing { 0%, 100% { rotate: 0deg; } 20% { rotate: 4deg; } 40% { rotate: -4deg; } 60% { rotate: 3deg; } 80% { rotate: -2deg; } }
 @media (prefers-reduced-motion: reduce) { #call, #watch.ringing { animation: none; } }
 @media (max-height: 480px) { #call { bottom: calc(var(--b) + 10px); } #call .ans:not(.two) { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 480px) { #hud.shot #act, .lefty #hud.shot #act { top: calc(var(--t) + 96px); right: calc(var(--r) + 180px); } }

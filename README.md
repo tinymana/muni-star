@@ -9,14 +9,22 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The range** fills in your yardage book. Until you hit a club there, it says "not dialed in". Wedges have marks on the pad for a half and a three-quarter swing; hit one three times and it goes in the book too.
 - **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
 - **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.
-- **Divots and ball marks** stay on the course until you fix them. Each fix pays $2. A ball that rolls into an unfixed divot plays like rough.
+- **Punch and flop.** One button by the swing pad. A punch works with every club: low, running, and mostly under the wind. A flop is wedges only: straight up, soft landing, easy to miss.
+- **Slopes.** The ground tilts your lie. Uphill comes out high and short, downhill low and running, and a ball above or below your feet curves down the slope, more with a lofted club. The regulars play by the same rules.
+- **The wind** drifts from hole to hole and gusts while you stand there. The ball gets whatever is blowing when you hit it. It is lighter near the ground.
+- **Trouble.** In the water, out of bounds, in the sand or up against a tree, you choose: drop, hit it again, go back on the line, or play it. The panel shows what each one costs.
+- **Nerves.** With a record or real money on the stroke, your heart starts going and the pad jumps on every beat. Swing between beats. Ice Veins never feels it.
+- **Divots, ball marks and bunkers** stay the way you leave them until you fix them. Each job pays $2. A ball that rolls into an unfixed divot plays like rough, and one that finds an unraked bunker comes out heavy.
 - **Steps.** The watch counts every footfall. A golfer strolls, and breaks into a jog if you hold the stick over with a way to go.
 - **The phone.** Once a round, on the middle holes, somebody at home calls your watch and asks where you are. Answer, or let it ring and hear about it on the next hole. Pick who calls on your golfer's page: wife, girlfriend, husband, boyfriend, Mom or nobody.
 - **Penny.** The drink cart is parked beside the path on two holes a round. Buy something, ask for news, or tip her $10: the first tip lifts one random stat by five points until you sign your card.
 - **Watch faces.** Ten in the pro shop, from a pocket digital to a duck. They all tell you the same thing, and they are yours for good.
 - **The cart shop.** Paint, fifteen sets of wheels, motors, horns, and eighteen things to bolt on.
-- **Money.** Skins against two locals, or the City Open. Spend it in the pro shop.
-- **Records.** Low round, longest drive, longest putt and two closest-to-the-pins. One board for all time, and one that starts over on the 1st.
+- **Today.** Pins, wind and forecast are the same for everybody until midnight in Mulligan (Pacific time). Night is up to you, and you can change the rain.
+- **The regulars.** Three at every course. Play them at match play, a Nassau (first four, last five, all nine) or low score. Two down, you can press, and so can they. On the tee they will offer you closest to the pin and long drive.
+- **Strokes.** Handicaps count against the regulars and with friends. The strokes go on the hardest holes and show as dots on the card. Turn them off to play straight up, which is the only way to win the champion polo.
+- **Money.** Matches, skins against two locals, or the City Open. Beating your handicap pays too. Spend it in the pro shop.
+- **Records.** Low round, longest drive, longest putt and two closest-to-the-pins, held by the people who play that course until you take them. One board for all time, and one that starts over on the 1st.
 - **Seasons.** Each month your best nine on every course scores points. Standings, a crew race, and prize money at the end.
 - **Crews.** Up to eight players, one name, two colors, a free polo. The four best players score.
 - **Night and rain.** Pick either or both before you tee off. Floodlights, glowing balls, soft ground, and better pay. Hosts pick for friends and tournaments.
@@ -28,7 +36,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
 - **The wall.** Every golfer you retire hangs there for good, with their final level and the courses they finished.
 
-Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and drive, mouse to aim and swing, and E for the obvious next thing (get a club, tee up, play it, drive, brake and get out). Q is the other button, C the clubs, F fixes a divot, Tab the watch.
+Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and drive, mouse to aim and swing, and E for the obvious next thing (get a club, tee up, play it, drive, brake and get out). Q is the other button, C the clubs, X the kind of shot, F fixes a divot, Tab the watch.
 
 ## Courses
 
@@ -64,6 +72,11 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/grip.js` | Works out how each hand holds a club or a putter |
 | `src/call.js`, `src/penny.js`, `src/lines.js` | The call from home, the drink cart, and everything they say |
 | `src/physics.js` | Ball flight, bounce, roll, clubs |
+| `src/shots.js` | What a slope does to a lie, and the punch and the flop |
+| `src/day.js` | The day everybody shares: pins, wind, gusts, forecast |
+| `src/trouble.js` | Drops, re-hits and unplayable lies |
+| `src/nerve.js` | How much is riding on a stroke, and what it does to the pad |
+| `src/bets.js` | Handicap strokes, match play, Nassau, presses, side bets |
 | `src/course.js` | Loads a baked course and answers what is underfoot |
 | `src/career.js` | Golfer DNA, money, gear, yardage book, records |
 | `src/cart.js` | Cart physics |
@@ -81,7 +94,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/practice.js` | Practice green |
 | `src/react.js` | Emoji reactions |
 | `src/merch.js`, `src/studio.js` | Pro shop goods and their product pictures |
-| `db/muni.sql`, `db/records.sql`, `db/seasons.sql` | The database, run in that order in the Supabase SQL editor |
+| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql` | The database, run in that order in the Supabase SQL editor |
 | `src/audio.js` | Effects, the starter's voice, ambience and music. `LINES` holds what he says |
 
 `dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.
@@ -96,6 +109,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/course/pano.py assets/courses/<course> @<course>` paints its sky and horizon.
 - `tools/audio.py all.wav tools/audio_index.txt assets/audio` cuts a joined recording into the effects and voice sprites and the loops. It rewrites `index.json`, so run the next one after it.
 - `tools/voices.py locals.wav index.txt more.wav more.txt assets/audio` cuts the regulars' lines into one file a course.
+- `tools/bets.py folder assets/audio` cuts what the regulars say when there is a bet on. Run it after the voices.
 - `tools/calls.py folder assets/audio` cuts the phone calls and Penny. The words come from `src/lines.js`.
 - `tools/weather.py folder assets/audio` adds the rain, the crickets and the thunder. Run it after the voices.
 - `tools/horns.py folder assets/audio` trims the four cart horns you can earn.

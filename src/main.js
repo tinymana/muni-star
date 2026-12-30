@@ -5,7 +5,8 @@ import { World, isIOS } from './world.js';
 import { loadBody, Human, gait, sunShade } from './human.js';
 import { BallSim, setPlace, simulate, makeLaunch, CLUBS, BALL_R } from './physics.js';
 import { Cart } from './cart.js';
-import { Career, LOCALS, localScore } from './career.js';
+import { Career, fieldOf, localScore } from './career.js';
+import { Bets, strokes } from './bets.js';
 import { Match, localsOf, stakeFor, short, CROWN, GIMME } from './crew.js';
 import { notes, drawPin, tipOf } from './notes.js';
 import './memory.js';
@@ -29,6 +30,10 @@ import { Board } from './board.js';
 import { Practice } from './practice.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
+import { today, drift, windAt } from './day.js';
+import { Trouble } from './trouble.js';
+import { Nerve } from './nerve.js';
+import { slopeAt, lieWords, shapesFor, SHAPES } from './shots.js';
 import { Tracer } from './level.js';
 import './season.js';
 import { clamp, lerp, damp, smoothstep, easeOutCubic, easeInOut, toYards, toFeet, toPar, scoreName, LITE, LoadError, reloadLite, started, wait } from './util.js';
@@ -40,11 +45,13 @@ const MODEL = (c) => (c.id === 'DR' ? 'driver' : c.head === 'wood' ? 'wood' : c.
 const LEN = { driver: 1.02, wood: 0.97, iron: 0.85, wedge: 0.82, putter: 0.736 };
 // shorter swings with a wedge: where they sit on the pad, and how far back counts
 const WEDGES = ['PW', 'GW', 'SW', 'LW'], PARTS = [{ k: 'q', t: '\u00be', n: 'Three-quarter', at: 0.75, from: 0.63 }, { k: 'h', t: '\u00bd', n: 'Half', at: 0.5, from: 0.38 }];
+const BOOK = { normal: '', punch: 'p', flop: 'f' }; // where each kind of shot is kept in the yardage book
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // mending the ground: when each move lands, its sound, and where around the mark
 const MEND = [[0.62, 'mend', -0.045, 0], [0.88, 'mend', 0.03, 0.04], [1.14, 'mend', 0.03, -0.04], [1.62, 'tamp', 0, 0], [1.86, 'tamp', 0, 0]];
+const RAKE = [[0.75, 'rake'], [1.55, 'rake'], [2.35, 'rake']];
 const PRESS = [[0.62, 'turf', 0, 0.02], [1.02, 'turf', 0.02, -0.02], [1.32, 'tamp', 0, 0]];
 class Game {
   async boot() {
@@ -112,7 +119,7 @@ class Game {
     this.career.save();
     const w = (this.world = new World(this.r)), c = (this.course = await loadCourse(id));
     this.loading(0.3);
-    this.sky = this.sky || { n: 0, r: 0 };
+    this.today(id);
     this.moon = (c.data.phys && c.data.phys.g < 1 && c.data.phys.g) || 0;
     this.bodies = loadBody(look.sex || 'male');
     await Promise.all([w.load(c, (p) => this.loading(0.3 + p * 0.6)), this.bodies]);
@@ -142,6 +149,7 @@ class Game {
     this.round = null;
     this.mode = null;
     this.posed = null;
+    this.shape = 'normal';
     await this.setGolfer(look);
     this.pose = 'idle';
     this.lobby();
@@ -187,38 +195,52 @@ class Game {
     if (this.sky.r) w.mph = Math.round(w.mph * 1.2 + 2);
     if (this.sky.n) w.mph = Math.round(w.mph * 0.6);
     this.world.windMph = w.mph;
+    this.world.steady = { mph: w.mph, yaw: Math.PI / 2 - w.a }; // the rain leans with the day, not with every gust
+  }
+  // flags, and a rush of air in your ears when it gusts
+  airs() {
+    if (!this.round || this.moon || $('#hud').hidden) return this.sfx.wind(0);
+    const w = this.blow();
+    this.world.windMph = w.mph;
+    this.world.flagYaw = Math.PI / 2 - w.a;
+    this.sfx.wind(w.mph);
   }
   repaint() {
     paintBall(this.world.ballMat, this.career.g ? this.career.wear.ball || (this.career.g.goldBall ? 'gold' : null) : null, this.sky.n);
   }
+  // what the day is doing at a course. Night is always up to you; rain is up to the day until you say otherwise
+  today(id) {
+    const u = today(id), mine = this.skyMine || {}, dry = id === 'moon' || !this.career.seasoned; // nobody's first look at the place should be a wet one
+    if (dry) u.sky[1] = 0;
+    this.sky = { n: mine.n ?? 0, r: mine.r ?? u.sky[1] };
+    return u;
+  }
+  // the pins and the wind everybody has today
   newDay() {
-    const c = this.course, w = c.data.wind;
-    this.wind = { mph: Math.round(lerp(w.mph[0], w.mph[1], Math.random())), a: ((w.dir + (Math.random() - 0.5) * 70) * Math.PI) / 180 };
-    this.pins = c.holes.map((q) => pick(q.pins));
-    this.world.placePins(this.pins);
-    this.world.windMph = this.wind.mph;
-    this.world.flagYaw = Math.PI / 2 - this.wind.a;
-    c.setPin(this.pins[0]);
-    this.breeze();
+    this.setDay({ ...today(this.course.id), sky: [this.sky.n, this.sky.r] });
   }
   // a day everybody shares: the same flags and the same wind on every phone. u is a handful of numbers from 0 to 1
   setDay(u) {
     const c = this.course, w = c.data.wind, k = u.sky || [0, 0];
     this.weather(k[0], k[1]);
-    this.wind = { mph: Math.round(lerp(w.mph[0], w.mph[1], u.wind[0])), a: ((w.dir + (u.wind[1] - 0.5) * 70) * Math.PI) / 180 };
+    this.wind = { mph: Math.round(lerp(w.mph[0], w.mph[1], u.wind[0])), a: ((w.dir + (u.wind[1] - 0.5) * 70) * Math.PI) / 180, h: drift(u) };
     this.pins = c.holes.map((q, i) => q.pins[Math.min(q.pins.length - 1, Math.floor((u.pins[i] ?? 0.5) * q.pins.length))]);
     this.world.placePins(this.pins);
     this.world.windMph = this.wind.mph;
     this.world.flagYaw = Math.PI / 2 - this.wind.a;
     c.setPin(this.pins[0]);
     this.breeze();
+    this.air = null;
   }
-  static day(sky = { n: 0, r: 0 }) {
-    const r = () => Math.round(Math.random() * 999) / 1000;
-    return { pins: Array.from({ length: 9 }, r), wind: [r(), r()], sky: [sky.n, sky.r] };
+  // for a game or a tournament you are setting up: today's day at that course, with the weather you picked
+  day(sky = { n: 0, r: 0 }, id = this.course.id) {
+    return { ...today(id), sky: [sky.n, sky.r] };
   }
-  day(sky) {
-    return Game.day(sky);
+  // what is blowing this second. It drifts from hole to hole and never holds still
+  blow() {
+    const t = this.t || 0, i = this.round ? this.round.i : 0;
+    if (!this.air || this.airT !== t || this.airI !== i) [this.air, this.airT, this.airI] = [windAt(this.wind, this.course.id, i, t), t, i];
+    return this.air;
   }
   // load a course without stopping at its menu
   async ride(id) {
@@ -257,7 +279,8 @@ class Game {
     }
   }
   windVec(k = 1) {
-    return { x: Math.sin(this.wind.a) * this.wind.mph * MPH * k, z: -Math.cos(this.wind.a) * this.wind.mph * MPH * k };
+    const w = this.blow();
+    return { x: Math.sin(w.a) * w.mph * MPH * k, z: -Math.cos(w.a) * w.mph * MPH * k };
   }
 
   async setGolfer(look) {
@@ -346,6 +369,9 @@ class Game {
   }
 
   dropCrew() {
+    this.betOpen = null;
+    this.asking = false;
+    this.nerve = 0;
     if (this.crew) this.crew.dispose();
     if (this.ahead) this.ahead.dispose();
     if (this.penny) this.penny.dispose();
@@ -412,7 +438,7 @@ class Game {
     this.pad.show(false);
     this.stick.show(false);
     this.action();
-    $('#tagBag').hidden = $('#tagFix').hidden = true;
+    $('#tagBag').hidden = $('#tagFix').hidden = $('#shape').hidden = true;
   }
   // a line the starter actually says, with its caption
   talk(k, ms) {
@@ -439,10 +465,19 @@ class Game {
     if (this.career.d.hints[k] || this.hints.some((q) => q.k === k)) return;
     this.hints.push({ k, t, ms, ok });
   }
+  // something worth saying once nobody else is talking. Only the latest one waits
+  tell(t, ms, ok) {
+    this.aside = { t, ms, ok };
+  }
   // hints wait their turn behind whatever is being said, and only count as seen once they have been shown
   nextHint() {
-    const q = this.hints[0];
-    if (!q || (this.t || 0) < (this.sayEnd || 0) + 0.35 || $('#hud').hidden || !$('#call').hidden) return;
+    const q = this.hints[0], a = this.aside;
+    if ((!q && !a) || (this.t || 0) < (this.sayEnd || 0) + 0.35 || $('#hud').hidden || !$('#call').hidden) return;
+    if (a) {
+      this.aside = null;
+      if (!a.ok || a.ok()) return this.say(a.t, a.ms);
+      if (!q) return;
+    }
     if (q.ok && !q.ok()) {
       this.hints.shift(); // the moment has passed; it will come round again
       return;
@@ -550,6 +585,7 @@ class Game {
       this.sfx.notch();
       if (navigator.vibrate) navigator.vibrate(8);
     };
+    $('#shape').addEventListener('click', (e) => this.nextShape([...$('#shape').children].indexOf(e.target)));
     $('#prev').addEventListener('click', () => this.stepClub(-1));
     $('#next').addEventListener('click', () => this.stepClub(1));
     this.pad.cancel = () => { if (this.state === 'back') this.state = 'aim'; };
@@ -573,13 +609,15 @@ class Game {
     this.mode = null;
     this.menus.clear();
     this.dropCrew();
-    this.newDay();
     if (o.setup) this.setDay(o.setup);
+    else this.newDay();
     C.bonus = skyPay(this.sky);
     this.round = { mode, i: 0, me: [], opp: [], stake: 20 * k, pot: 20 * k, skins: 0, net: 0, news: [], ...(o.round || {}) };
     const who = o.who || (mode === 'skins' ? localsOf(this.course.id).sort(() => Math.random() - 0.5).slice(0, 2) : null);
     if (who) this.crew = new Match(this, who);
     if (o.live) this.crew = new Live(this, o.live);
+    this.handOut();
+    if (mode === 'match') this.round.bet = this.makeBet(o.game || 'low', this.round.wager);
     if (mode === 'open') C.g.money -= 100 * k;
     C.g.rounds++;
     C.save();
@@ -595,8 +633,27 @@ class Game {
     else if (mode !== 'live') this.talk(`hello_${this.course.id}`, 5200);
     else this.say(`Hole ${this.hole.n}, ${this.hole.name}. Par ${this.hole.par}.`, 3600);
     // then the number to beat
-    const low = C.board.low, nx = C.next(this.course.id), until = this.t + (mode === 'casual' || mode === 'match' ? 5.6 : 3.6);
-    this.board = mode === 'live' ? null : { at: until, t: `The record here is ${low.v}, ${low.who}.${nx && nx.v !== low.v ? ` Next for you: ${nx.name}, ${nx.v}.` : ''}` };
+    const low = C.board.low, nx = C.next(this.course.id), until = this.t + (mode === 'casual' || mode === 'match' ? 5.6 : 3.6), T = this.round.target;
+    this.board = mode === 'live' ? null : { at: until, t: `The record here is ${low.v}, ${low.who}.${nx && nx.v !== low.v ? ` Next for you: ${nx.name}, ${nx.v}.` : T && T > low.v ? ` Break ${T} and you beat your handicap.` : ''}` };
+  }
+  // strokes for the people who need them, and the score your handicap says you should shoot
+  handOut() {
+    const r = this.round, C = this.career, id = this.course.id, H = C.courseHcp(id), W = this.crew;
+    r.target = H === null || r.kind === 'scramble' ? null : this.course.holes.reduce((a, q) => a + q.par, 0) + Math.round(H);
+    r.dots = null;
+    if (!W) return;
+    let d = null;
+    if (W.P && C.d.strokes !== 0) d = strokes([H, ...W.P.map((p) => (H === null ? null : p.w.hcp))], id);
+    else if (!W.P && W.dotted) d = strokes([H, ...W.F.map((p) => p.hcp)], id);
+    if (d) r.dots = Object.fromEntries(d.map((v, i) => [i ? W.opp[i - 1].seat : 'me', v]));
+  }
+  // said on the tee when a hole gives you or them a shot
+  dotSay(i) {
+    const d = this.round && this.round.dots;
+    if (!d) return '';
+    if (d.me[i]) return d.me[i] > 1 ? ' You get two strokes here.' : ' You get a stroke here.';
+    const L = this.crew.opp.filter((p) => d[p.seat] && d[p.seat][i]).map((p) => p.short || short(p.name));
+    return L.length ? ` ${L.join(' and ')} ${L.length > 1 ? 'get' : 'gets'} a stroke here.` : '';
   }
 
   // on your own out there, you are not the only ones out there
@@ -642,6 +699,7 @@ class Game {
       const all = localsOf(this.course.id), who = d.r.crew.who.map((id) => all.find((q) => q.id === id));
       if (who.every(Boolean)) this.crew = new Match(this, who, null);
     }
+    if (d.r.mode === 'match' && !d.r.bet && this.crew) d.r.bet = this.makeBet('low', d.r.wager || 40);
     this.lookAhead();
     this.hud(true);
     const { strokes, ball } = d;
@@ -676,8 +734,9 @@ class Game {
       this.cart.place(q.cart[0], q.cart[1], Math.atan2(q.tee[0] - q.cart[0], q.tee[1] - q.cart[1]));
       this.getOut();
       this.snap = true;
-      this.say(`Hole ${q.n}, ${q.name}. Par ${q.par}.`, 3600);
+      this.say(`Hole ${q.n}, ${q.name}. Par ${q.par}.${this.dotSay(i)}`, 3600);
     }
+    this.betNew(i);
     if (this.crew) this.crew.hole(i, walkOn);
     if (this.ahead) this.ahead.hole(i);
     if (this.penny) this.penny.hole(i);
@@ -697,7 +756,7 @@ class Game {
     this.putBall(true);
     this.address();
     const b = this.career.board, k = `pin${q.n}`;
-    this.say(b[k] ? `${q.name}. Closest to the pin is ${b[k].v} feet, ${b[k].who}.` : `Hole ${q.n}, ${q.name}. Par ${q.par}.`, 3600);
+    this.say(`${b[k] ? `${q.name}. Closest to the pin is ${b[k].v} feet, ${b[k].who}.` : `Hole ${q.n}, ${q.name}. Par ${q.par}.`}${this.dotSay(this.round.i)}`, 3600);
     this.teach();
   }
 
@@ -916,6 +975,9 @@ class Game {
       this.lie = S.ROUGH;
       this.talk('divot', 4500);
     }
+    // somebody did not rake. It was you
+    this.buried = this.lie === S.SAND && !!this.round && this.career.scars.some((s) => s.k === 'sand' && Math.hypot(s.x - b.x, s.z - b.z) < 0.6);
+    if (this.buried) this.tell('Down in a footprint nobody raked. It comes out heavy.', 4000, () => this.state === 'aim');
     if (!pin) this.aim = 0;
     else {
       const k = CLUBS[ci], t = k.head === 'putter' || k.carry * 1.05 > d ? pin : c.target(this.hole, b.x, b.z, k.carry * 0.95);
@@ -943,6 +1005,15 @@ class Game {
     this.crouch = 0;
     badge(false);
     this.aimButtons();
+    this.readLie();
+    this.shapeBar();
+    this.steel();
+    if (this.round && this.club.head !== 'putter') {
+      const aim = () => this.state === 'aim' && this.club.head !== 'putter', mph = this.blow().mph;
+      if (this.strokes && this.room(b.x, b.z).under) this.hint('punch', 'Branches overhead. Punch keeps it down under them.', 4800, aim);
+      if (mph > 11) this.hint('gust', 'The wind comes and goes. Look at your watch, wait for a lull, then swing.', 5200, aim);
+      if (mph > 14 && d > 90) this.hint('under', 'Punch flies low, where there is less wind.', 4200, aim);
+    }
     if (this.leather()) this.hint('leather', 'Inside three feet. Pick it up, or putt it out to keep this round on the record board.', 5600, () => this.state === 'aim');
     this.card();
     this.keep();
@@ -954,6 +1025,7 @@ class Game {
     if (this.ahead && this.ahead.blocked) return this.action('Play through', () => this.ahead.through(), 'Step away', () => this.stepAway());
     if (this.mode === 'green') return this.action(read ? ['Read it', 'Other side', 'Stand up'][this.crouch] : null, () => this.stoop(), 'Done', () => this.leaveGreen());
     if (this.leather()) return this.action('Pick it up', () => this.gimme(), 'Step away', () => this.stepAway());
+    if (this.stuck()) return this.action('Take a drop', () => this.unplayable(), 'Step away', () => this.stepAway());
     this.action(read ? ['Read it', 'Other side', 'Stand up'][this.crouch] : null, () => this.stoop(), 'Step away', () => this.stepAway());
   }
   // inside the leather, and playing against people rather than the record
@@ -1000,6 +1072,7 @@ class Game {
 
   stepAway() {
     if (this.state !== 'aim') return;
+    $('#shape').hidden = true;
     this.crouch = 0;
     this.man.root.visible = true;
     if (this.strokes === 0) {
@@ -1021,14 +1094,15 @@ class Game {
     this.ci = i;
     this.club = CLUBS[i];
     this.gripClub(this.club);
-    const y = this.career.g && this.career.yardage(this.club.id), e = $('#club');
+    if (!shapesFor(this.club).includes(this.shape)) this.shape = 'normal';
+    const y = this.career.g && this.career.yardage(this.club.id + BOOK[this.shape]), e = $('#club');
     $('b', e).textContent = this.club.name[0] + this.club.name.slice(1).toLowerCase();
     $('span', e).textContent = this.club.head === 'putter' ? '' : y ? `about ${y}` : 'not dialed in';
     // wedges: the shorter swings you have learned, and where they sit on the pad
-    const wedge = WEDGES.includes(this.club.id), got = wedge && this.career.g ? PARTS.filter((q) => this.career.part(this.club.id, q.k)) : [], old = $('small', e);
+    const wedge = WEDGES.includes(this.club.id), got = wedge && this.career.g && this.shape === 'normal' ? PARTS.filter((q) => this.career.part(this.club.id, q.k)) : [], old = $('small', e);
     if (old) old.remove();
     if (got.length) $('span', e).after(h('small', {}, got.map((q) => `${q.t} ${this.career.part(this.club.id, q.k)}`).join('  ')));
-    this.pad.ticks((this.mode === 'range' && wedge ? PARTS : got).map((q) => [q.at, q.t]));
+    this.pad.ticks((this.mode === 'range' && wedge && this.shape === 'normal' ? PARTS : got).map((q) => [q.at, q.t]));
     this.lineDirty = true;
   }
   // ---------- the bag on the back of the cart ----------
@@ -1101,12 +1175,24 @@ class Game {
   fix() {
     const s = this.state === 'walk' && this.nearScar(this.me.x, this.me.z, 2.6);
     if (!s) return;
-    const dx = s.x - this.me.x, dz = s.z - this.me.z, d = Math.hypot(dx, dz) || 1;
-    // step up to it
+    let dx = s.x - this.me.x, dz = s.z - this.me.z;
+    // step up to it. A bunker gets raked from an arm's length and a rake away
     this.fixing = { s, t: 0, done: false, yaw: this.me.yaw };
-    this.me.x = s.x - (dx / d) * 0.4;
-    this.me.z = s.z - (dz / d) * 0.4;
-    this.me.yaw = Math.atan2(dx, dz);
+    let a = Math.atan2(dx, dz);
+    if (s.k === 'sand') {
+      // whichever side is nearest to level with the mark, and near to where you already are
+      const y = this.course.heightAt(s.x, s.z), at = (q) => Math.abs(this.course.heightAt(s.x - Math.sin(q) * 1.5, s.z - Math.cos(q) * 1.5) - y);
+      let low = 1e9;
+      for (let k = -8; k < 8; k++) {
+        const q = a + (k / 8) * Math.PI, v = at(q) * 4 + Math.abs(k) * 0.12 + (this.course.dist(s.x - Math.sin(q) * 1.5, s.z - Math.cos(q) * 1.5, 3) < 0.6 ? 9 : 0);
+        if (v < low) [low, dx, dz] = [v, Math.sin(q), Math.cos(q)];
+      }
+      a = Math.atan2(dx, dz);
+    }
+    const reach = s.k === 'sand' ? 1.5 : 0.4;
+    this.me.x = s.x - Math.sin(a) * reach;
+    this.me.z = s.z - Math.cos(a) * reach;
+    this.me.yaw = a;
     this.stand();
     this.state = 'fix';
     this.pose = 'fix';
@@ -1135,9 +1221,71 @@ class Game {
     g.position.set(p.x + Math.sin(a) * 0.035, p.y - 0.105, p.z + Math.cos(a) * 0.035);
     g.rotation.set(0.28, a, 0, 'YXZ');
   }
+  // a long handle and a wide head, held wherever the hands are
+  holdRake(on) {
+    let g = this.rakeMesh;
+    if (!g || g.parent !== this.world.scene) {
+      if (!on) return;
+      g = this.rakeMesh = new THREE.Group();
+      const wood = new THREE.MeshStandardMaterial({ color: 0xc9a062, roughness: 0.7 }), head = new THREE.MeshStandardMaterial({ color: 0x1d5b33, roughness: 0.6 }), add = (geo, m, x, y, z) => { const e = new THREE.Mesh(geo, m); e.position.set(x, y, z); e.castShadow = true; g.add(e); return e; };
+      add(new THREE.CylinderGeometry(0.0125, 0.0125, 1, 10), wood, 0, 0.5, 0).name = 'pole';
+      add(new THREE.BoxGeometry(0.58, 0.035, 0.03), head, 0, 0.02, 0);
+      for (let i = 0; i < 13; i++) add(new THREE.BoxGeometry(0.012, 0.055, 0.012), head, -0.27 + i * 0.045, -0.018, 0);
+      this.world.scene.add(g);
+    }
+    g.visible = on;
+    if (!on) return;
+    const m = this.man, c = this.course;
+    m.root.updateMatrixWorld(true);
+    const p = V().addVectors(m.B.middle_01_l.getWorldPosition(V()), m.B.index_01_l.getWorldPosition(V())).multiplyScalar(0.5), q = V().addVectors(m.B.middle_01_r.getWorldPosition(V()), m.B.index_01_r.getWorldPosition(V())).multiplyScalar(0.5), d = q.clone().sub(p).normalize();
+    let t = 0;
+    while (t < 1.75 && q.y + d.y * t > c.heightAt(q.x + d.x * t, q.z + d.z * t) + 0.03) t += 0.02;
+    const foot = q.clone().addScaledVector(d, t), top = p.clone().addScaledVector(d, -0.16), up = top.clone().sub(foot), L = up.length();
+    up.normalize();
+    const x = V(Math.cos(this.me.yaw), 0, -Math.sin(this.me.yaw));
+    x.addScaledVector(up, -x.dot(up)).normalize();
+    g.position.copy(foot);
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, V().crossVectors(x, up)));
+    const pole = g.getObjectByName('pole');
+    pole.scale.y = L;
+    pole.position.y = L / 2;
+  }
+  rakeStep(dt) {
+    const f = this.fixing, end = 2.95, k = smoothstep(0, 0.45, f.t) * (1 - smoothstep(end, end + 0.45, f.t)), w = ((f.t - 0.35) % 0.8) / 0.8, u = f.t < 0.35 ? 0 : w < 0.4 ? easeInOut(w / 0.4) : 1 - easeInOut((w - 0.4) / 0.6);
+    this.man.rake(k, f.t < end ? u : 0);
+    this.holdRake(k > 0.3);
+    RAKE.forEach(([t], i) => {
+      if (f.t >= t && (f.n || 0) === i) {
+        f.n = i + 1;
+        this.sfx.rake();
+        // it fades with every pull
+        f.s.f = 1 - (i + 1) / 3;
+        this.world.scars(this.career.scars);
+      }
+    });
+    if (f.t > end && !f.done) this.fixed(f);
+    if (f.t < end + 0.5) return;
+    this.holdRake(false);
+    this.me.yaw = f.yaw;
+    this.toWalk();
+  }
+  // paid by the superintendent
+  fixed(f) {
+    f.done = true;
+    const L = this.career.scars, g = this.career.g, k = f.s.k;
+    if (k === 'divot') f.s.ok = 1;
+    else L.splice(L.indexOf(f.s), 1);
+    g.fixed = (g.fixed || 0) + 1;
+    g.money += 2;
+    this.career.save();
+    this.world.scars(L);
+    this.sfx.voice('fixed');
+    this.say(g.fixed === 1 ? 'Good as new. The superintendent slips you $2.' : `${k === 'sand' ? 'Smooth as you found it' : 'Good as new'}. $2 from the superintendent, ${g.fixed} jobs done.`);
+  }
   fixStep(dt) {
     const f = this.fixing;
     f.t += dt;
+    if (f.s.k === 'sand') return this.rakeStep(dt);
     // a green gets worked in from the edges with a divot tool, then tapped flat. Fairway turf is just pressed back
     const mark = f.s.k === 'mark', J = mark ? MEND : PRESS, end = J[J.length - 1][0];
     let dip = 0, ax = 0, az = 0;
@@ -1154,18 +1302,7 @@ class Game {
     const down = smoothstep(0, 0.45, f.t) * (1 - smoothstep(end + 0.3, end + 0.75, f.t));
     this.man.kneel(down, dip, ax, az);
     this.holdTool(mark && down > 0.35 && f.t < end + 0.45);
-    if (f.t > end + 0.05 && !f.done) {
-      f.done = true;
-      const L = this.career.scars, g = this.career.g;
-      if (f.s.k === 'mark') L.splice(L.indexOf(f.s), 1);
-      else f.s.ok = 1;
-      g.fixed = (g.fixed || 0) + 1;
-      g.money += 2;
-      this.career.save();
-      this.world.scars(L);
-      this.sfx.voice('fixed');
-      this.say(g.fixed === 1 ? 'Good as new. The superintendent slips you $2.' : `Good as new. $2 from the superintendent, ${g.fixed} fixed.`);
-    }
+    if (f.t > end + 0.05 && !f.done) this.fixed(f);
     if (f.t > end + 0.8) {
       this.holdTool(false);
       this.me.yaw = f.yaw;
@@ -1196,7 +1333,7 @@ class Game {
     const s = st === 'walk' ? this.nearScar(this.me.x, this.me.z, 2.6) : null;
     F.hidden = !s;
     if (s) {
-      const t = s.k === 'mark' ? 'Fix ball mark' : 'Fix divot';
+      const t = s.k === 'mark' ? 'Fix ball mark' : s.k === 'sand' ? 'Rake it' : 'Fix divot';
       if (F.textContent !== t) F.textContent = t;
       q.set(s.x, this.course.heightAt(s.x, s.z), s.z);
       fix = at(F, 12);
@@ -1228,9 +1365,14 @@ class Game {
     const m = this.man, a = (Math.PI / 2) * m.side - this.aim, s = m.root.scale.x, bx = m.ball.x * s * m.side, bz = m.ball.z * s, C = Math.cos(a), Sn = Math.sin(a);
     const x = this.ball.x - (bx * C + bz * Sn), z = this.ball.z - (-bx * Sn + bz * C);
     this.me = { x, z, yaw: a };
-    const y0 = this.course.heightAt(x, z), yb = this.course.heightAt(this.ball.x, this.ball.z);
+    const c = this.course, y0 = c.heightAt(x, z), yb = c.heightAt(this.ball.x, this.ball.z), q = this.club.head === 'putter' ? null : slopeAt(c, x, z, this.aim);
     m.root.position.set(x, lerp(y0, yb, 0.35), z);
     m.root.rotation.set(0, a, 0);
+    if (!q || Math.abs(q.up) < 0.015) return;
+    // shoulders set to the slope, pivoting about the ball so the club still finds it
+    const up = clamp(q.up, -0.22, 0.22) * 0.9, ax = V(Math.cos(this.aim), 0, Math.sin(this.aim)), t = new THREE.Quaternion().setFromAxisAngle(ax, Math.atan(up)), p = V(this.ball.x, m.root.position.y, this.ball.z);
+    m.root.quaternion.premultiply(t);
+    m.root.position.sub(p).applyQuaternion(t).add(p);
   }
 
   placeClub() {
@@ -1247,6 +1389,7 @@ class Game {
   }
 
   down(top) {
+    this.sw.kick = this.auto ? 0 : this.kick();
     this.state = 'down';
     this.sw.top = top;
     this.sw.t = 0;
@@ -1255,13 +1398,52 @@ class Game {
 
   launch(power, dev, rand) {
     const putt = this.club.head === 'putter', m = this.mods(), lie = this.lie === S.TEE || this.lie === S.PATH ? S.FAIRWAY : this.lie;
-    return makeLaunch({ club: this.club, power: putt ? Math.pow(power, 1.6) : power, dev: dev * (putt ? 1 : m.dev), heading: this.aim, lie, puttRange: this.puttMax(), rand, mods: putt ? { noise: 1.6 - this.career.form.putting * 0.011 } : m });
+    if (this.buried && !putt) [m.sand, m.noise] = [m.sand * 1.7 + 0.25, m.noise * 1.4];
+    const slope = putt || this.mode === 'range' || !this.ball ? null : slopeAt(this.course, this.ball.x, this.ball.z, this.aim);
+    return makeLaunch({ club: this.club, power: putt ? Math.pow(power, 1.6) : power, dev: dev * (putt ? 1 : m.dev), heading: this.aim, lie, puttRange: this.puttMax(), rand, mods: putt ? { noise: 1.6 - this.career.form.putting * 0.011 } : m, slope, shape: this.shape });
+  }
+  // normal, punch or flop: one button by the club card
+  shapeBar() {
+    const e = $('#shape'), L = this.club ? shapesFor(this.club) : [], on = this.state === 'aim' && L.length > 1;
+    if (!L.includes(this.shape)) this.shape = 'normal';
+    e.hidden = !on;
+    if (!on) return;
+    e.replaceChildren(...L.map((k) => h('i', { class: k === this.shape ? 'on' : '' }, SHAPES[k].n)));
+    e.setAttribute('aria-label', `${SHAPES[this.shape].t}. Tap to change`);
+    e.style.bottom = this.mode ? '' : `calc(var(--b) + ${32 + $('#club').offsetHeight}px)`;
+  }
+  // tap the one you want, or tap again to go round
+  nextShape(to) {
+    if (this.state !== 'aim' || $('#shape').hidden) return;
+    const L = shapesFor(this.club), k = L.indexOf(this.shape);
+    this.shape = to >= 0 && to !== k ? L[to] : L[(k + 1) % L.length];
+    this.sfx.tick();
+    this.setClub(this.ci);
+    this.shapeBar();
+    if (this.mode === 'green' && this.drill.line) this.dial();
+    if (SHAPES[this.shape].say) this.say(SHAPES[this.shape].say, 2400);
+    else this.say('');
+  }
+  // what the ground is doing to you, in as few words as it takes
+  readLie() {
+    const b = this.ball, e = $('#club'), old = $('u', e), L = this.club.head === 'putter' || this.mode === 'range' ? [] : lieWords(slopeAt(this.course, b.x, b.z, this.aim), this.man.side);
+    if (old) old.remove();
+    if (!L.length) return;
+    $('span', e).after(h('u', {}, L[0].s));
+    const H = this.career.d.hints, k = `lie_${L[0].k}`, n = H[k] || 0;
+    if (this.lieAt === `${b.x},${b.z}`) return;
+    const at = (this.lieAt = `${b.x},${b.z}`);
+    this.tell(n < 3 ? `${L[0].t}. ${L[0].why}` : `${L[0].t}.`, n < 3 ? 4200 : 2200, () => {
+      if (this.state !== 'aim' || this.lieAt !== at || this.club.head === 'putter') return false;
+      H[k] = n + 1;
+      return true;
+    });
   }
 
   impact() {
     const putt = this.club.head === 'putter', auto = this.auto, dev = auto ? auto.dev : this.pad.dev * (this.pad.prog < 0.35 ? 0.5 : 1), tempo = putt || auto ? 1 : lerp(1, 0.86, smoothstep(0.24, 0.44, this.sw.t));
     this.auto = null;
-    const power = clamp(this.sw.top, 0.03, 1.12) * tempo, l = this.launch(power, dev, Math.random), c = this.course, b = this.ball;
+    const jump = this.sw.kick || 0, power = clamp(this.sw.top, 0.03, 1.12) * tempo * (1 + Math.abs(jump) * 0.06), l = this.launch(power, dev + jump * (putt ? 0.26 : 0.2), Math.random), c = this.course, b = this.ball;
     this.prev = { ...b };
     this.prevN = this.strokes;
     this.flat = undefined;
@@ -1275,14 +1457,19 @@ class Game {
     this.sim.launch(l, this.shot);
     if (this.crew) this.crew.shot({ ci: this.ci, aim: this.aim, top: this.sw.top, l, id: this.shot, w, tee: this.lie === S.TEE, cup: this.career.cup(this.toPin), from: { ...b } });
     const p = simulate(c, b, l, w, { trees: true, shotId: this.shot, every: 30, cup: false });
-    this.fly = { t: 0, putt, fromTee: this.lie === S.TEE, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex, path: [[b.x, c.heightAt(b.x, b.z) + 0.03, b.z]] };
+    this.fly = { t: 0, putt, fromTee: this.lie === S.TEE, first: this.strokes === 1, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex, path: [[b.x, c.heightAt(b.x, b.z) + 0.03, b.z]] };
     this.brag.clear();
     this.state = 'fly';
     this.sw.thru = 0;
-    this.sw.F = putt ? clamp(this.sw.top, 0.12, 1) : clamp(power * 1.12, 0.2, 1);
+    this.sw.F = putt ? clamp(this.sw.top, 0.12, 1) : clamp(power * 1.12, 0.2, 1) * (this.shape === 'punch' ? 0.5 : 1);
+    if (this.round) this.shape = 'normal';
+    $('#shape').hidden = true;
     this.sfx.impact(this.club.head, Math.min(putt ? power * 1.4 : power, 1), this.club.id, this.lie === S.SAND);
     const y = c.heightAt(b.x, b.z);
-    if (this.lie === S.SAND) this.world.burst(b.x, y, b.z, this.fly.dir, 'sand');
+    if (this.lie === S.SAND) {
+      this.world.burst(b.x, y, b.z, this.fly.dir, 'sand');
+      if (this.round) this.scar(b.x, b.z, this.aim, 'sand');
+    }
     else if (!putt && !this.fly.fromTee && power > 0.35) this.world.burst(b.x, y, b.z, this.fly.dir, 'turf');
     if (!putt && this.club.head !== 'wood' && power > 0.45 && this.round && [S.FAIRWAY, S.ROUGH, S.TEE, S.FRINGE].includes(this.lie)) this.scar(b.x + this.fly.dir.x * 0.09, b.z + this.fly.dir.z * 0.09, this.aim, 'divot');
     this.world.tee.visible = false;
@@ -1371,23 +1558,31 @@ class Game {
       const float = this.career.wear.ball === 'lagoon' && !this.round.bob;
       if (float) this.round.bob = 1;
       else this.strokes++;
+      this.round.lost = (this.round.lost || 0) + 1;
       let x = s.lastDry.x, z = s.lastDry.z;
       const l = Math.hypot(b.x - x, b.z - z) || 1;
       const ux = (b.x - x) / l, uz = (b.z - z) / l, bad = () => c.dist(x, z, 3) < 2.2 || !c.inBounds(x, z, 4);
       for (let k = 0; k < l / 1.5 && bad(); k++) [x, z] = [x + ux * 1.5, z + uz * 1.5];
       if (bad()) [x, z] = [b.x, b.z];
       this.ball = { x, z };
-      this.shout(float ? 'It floats' : 'Wet', float ? 'The Bobber saves you a stroke. That was the one.' : 'One stroke. Drop where it crossed.');
+      this.shout(float ? 'It floats' : 'Wet', float ? 'The Bobber saves you a stroke. That was the one.' : 'One stroke');
       this.sfx.groan();
       this.sfx.voice('wet');
+      this.teeShot(null);
+      if (this.tooMany()) return;
+      this.keep();
+      return this.wet(this.ball, float);
     } else if (c.surfaceAt(s.x, s.z) === S.OB) {
       this.strokes++;
+      this.round.lost = (this.round.lost || 0) + 1;
       this.ball = { ...b };
-      this.shout('Out of bounds', 'One stroke. Hit it again.');
+      this.shout('Out of bounds', 'One stroke');
       this.sfx.voice(this.moon ? 'houston' : 'ob') || this.sfx.groan();
       this.putBall(f.fromTee);
+      this.teeShot(null);
       if (this.tooMany()) return;
-      return this.address();
+      this.keep();
+      return this.gone({ ...s.lastDry });
     } else {
       this.ball = { x: s.x, z: s.z };
       const surf = c.surfaceAt(s.x, s.z), yds = Math.round(toYards(Math.hypot(s.x - b.x, s.z - b.z))), d = Math.hypot(s.x - c.pin.x, s.z - c.pin.z);
@@ -1400,11 +1595,12 @@ class Game {
       this.lipped = false;
       if (f.fromTee && this.hole.par > 3) this.hs.f = [S.FAIRWAY, S.GREEN, S.FRINGE].includes(surf) ? 1 : 0;
       if (surf === S.GREEN && !f.putt && this.strokes <= this.hole.par - 2) this.hs.g = 1;
-      if (f.fromTee && this.hole.par > 3 && surf === S.FAIRWAY) this.career.longest('far', yds);
-      if (f.fromTee && this.hole.par > 3 && surf === S.FAIRWAY) this.tryRecord('drive', yds, false, `${yds} yards`);
-      if (f.fromTee && this.hole.par === 3 && surf === S.GREEN) this.career.longest('near', -Math.max(1, Math.round(toFeet(d))));
-      if (f.fromTee && this.hole.par === 3 && surf === S.GREEN) this.tryRecord(`pin${this.hole.n}`, Math.max(1, Math.round(toFeet(d))), true, `${Math.max(1, Math.round(toFeet(d)))} feet`);
+      if (f.first && this.hole.par > 3 && surf === S.FAIRWAY) this.career.longest('far', yds);
+      if (f.first && this.hole.par > 3 && surf === S.FAIRWAY) this.tryRecord('drive', yds, false, `${yds} yards`);
+      if (f.first && this.hole.par === 3 && surf === S.GREEN) this.career.longest('near', -Math.max(1, Math.round(toFeet(d))));
+      if (f.first && this.hole.par === 3 && surf === S.GREEN) this.tryRecord(`pin${this.hole.n}`, Math.max(1, Math.round(toFeet(d))), true, `${Math.max(1, Math.round(toFeet(d)))} feet`);
       if (surf === S.GREEN && d < 3 && !f.putt) this.sfx.applause(0.5);
+      this.teeShot({ d, yds, surf });
       f.path.push([s.x, s.y, s.z]);
       this.brag.rest(d, surf, yds);
     }
@@ -1459,6 +1655,7 @@ class Game {
         this.tryRecord('putt', ft, false, `${ft} feet`);
       }
     }
+    if (!up) this.teeShot({ d: 0, surf: S.GREEN, yds: Math.round(toYards(f.d0)) });
     this.state = 'holed';
     this.holdT = this.doneFor = 0;
     if (r.me.length === 9) this.signCard();
@@ -1494,15 +1691,16 @@ class Game {
 
   // everyone is in: settle the hole
   tally() {
-    const r = this.round, s = r.me.at(-1), opp = this.crew ? this.crew.opp : r.opp;
+    const r = this.round, s = this.netOf(r.me, 'me').at(-1), opp = this.crew ? this.crew.opp : r.opp, on = (o) => this.netOf(o.scores, o.seat).at(-1), net = r.dots ? ' net' : '';
     this.doneFor = 0;
+    if (r.bet) this.betHole();
     if (r.cup) this.net.mine('cup', { p_code: r.cup, p_do: 'card', p_arg: r.me }, { tries: 5 }).catch(() => {});
     if (r.mode === 'skins' || r.kind === 'skins') {
-      const best = Math.min(s, ...opp.map((o) => o.scores.at(-1))), who = [s, ...opp.map((o) => o.scores.at(-1))].filter((x) => x === best).length;
+      const best = Math.min(s, ...opp.map(on)), who = [s, ...opp.map(on)].filter((x) => x === best).length;
       let t;
       if (who > 1) {
         r.pot += r.stake;
-        t = `Tied at ${best}. The skin carries, $${r.pot} next.`;
+        t = `Tied at ${best}${net}. The skin carries, $${r.pot} next.`;
       } else if (s === best) {
         const v = this.career.earn(r.pot);
         r.net += v;
@@ -1511,10 +1709,10 @@ class Game {
         this.sfx.cash();
         r.pot = r.stake;
       } else {
-        const o = opp.find((x) => x.scores.at(-1) === best), v = Math.min(this.career.g.money, Math.round(r.pot / 2));
+        const o = opp.find((x) => on(x) === best), v = Math.min(this.career.g.money, Math.round(r.pot / 2));
         this.career.earn(-v);
         r.net -= v;
-        t = `${o.name} makes ${best} and takes $${v} off you.`;
+        t = `${o.name} makes ${best}${net} and takes $${v} off you.`;
         r.pot = r.stake;
       }
       setTimeout(() => this.say(t, 4500), this.crew ? 200 : 1300);
@@ -1532,7 +1730,7 @@ class Game {
     let best = 1e9, at = null;
     for (let a = 0; a < 6.28; a += 0.2) for (const r of [9, 12, 15, 18]) {
       const x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, sf = c.surfaceAt(x, z);
-      if ([S.GREEN, S.FRINGE, S.SAND, S.WATER, S.OB, S.TEE].includes(sf) || c.dist(x, z, 1) < 2.5 || c.dist(x, z, 3) < 3 || c.treesNear(x, z).some((q) => Math.hypot(q.x - x, q.z - z) < 2.4)) continue;
+      if ([S.GREEN, S.FRINGE, S.SAND, S.WATER, S.OB, S.TEE].includes(sf) || c.dist(x, z, 1) < 2.5 || c.dist(x, z, 2) < 3.2 || c.dist(x, z, 3) < 3 || c.treesNear(x, z).some((q) => Math.hypot(q.x - x, q.z - z) < 2.4)) continue;
       const s = r + Math.hypot(x - t[0], z - t[1]) * 0.12 - (sf === S.PATH ? 6 : 0);
       if (s < best) [best, at] = [s, [x, z]];
     }
@@ -1550,7 +1748,7 @@ class Game {
       this.snap = true;
       this.keep();
       if (far) this.sfx.voice('cartup');
-      this.say(`${far ? `${LINES.cartup} ` : ''}Hole ${this.hole.n} is next, ${this.hole.name}, par ${this.hole.par}.`, 4800);
+      this.say(`${far ? `${LINES.cartup} ` : ''}Hole ${this.hole.n} is next, ${this.hole.name}, par ${this.hole.par}.${this.dotSay(r.i)}`, 4800);
       return;
     }
     if (r.kind === 'scramble') return this.teamOver();
@@ -1558,17 +1756,18 @@ class Game {
     const lines = [...r.news], old = this.brokeIt(tot, lines);
     if (old) lines.unshift(old.who === 'You' ? `Course record. You had it at ${old.v} yourself.` : `Course record. ${old.who} had it at ${old.v}.`);
     const first = !C.seasoned;
-    if (!r.gimme && (!C.g.best || tot < C.g.best)) C.g.best = tot;
-    const info = courseInfo(this.course.id), post = C.post(info.id, tot, r.gimme), opened = C.unlock(info.id, tot - par);
+    const clean = !r.gimme && !r.redo;
+    if (clean && (!C.g.best || tot < C.g.best)) C.g.best = tot;
+    const info = courseInfo(this.course.id), post = C.post(info.id, tot, !clean, r.target), opened = C.unlock(info.id, tot - par);
     opened.forEach((c) => lines.push(`New course open: ${c.name}.`));
     C.d.nine = (C.d.nine || 0) + 1;
     const hc = C.sign({ c: info.id, par, me: r.me, st: r.st || [], mode: r.cup ? 'cup' : r.mode, sky: this.sky, redo: r.redo });
     if (first) lines.unshift(`The rest of the clubhouse is open: seasons, crews${this.net.me ? '' : ', tournaments'} and the cart shop.`);
-    if (r.gimme) lines.push('You picked one up, so this round stays off the record board.');
+    if (r.gimme || r.redo) lines.push(`You ${r.gimme ? 'picked one up' : 'used your mulligan'}, so this round stays off the record board.`);
     let text = `${tot === par ? 'Even par' : toPar(tot - par)} at ${info.name}.`, head = `You shot ${tot}`;
     if (r.mode === 'skins') text = `${r.skins} skin${r.skins === 1 ? '' : 's'}. You ${r.net >= 0 ? 'won' : 'lost'} $${Math.abs(r.net)}.`;
     if (r.mode === 'open') {
-      r.opp = LOCALS.map((p) => ({ name: p.name, scores: pars.map((x) => localScore(x, p.skill + 0.12 - this.tough())) }));
+      r.opp = fieldOf(info.id).map((p) => ({ name: p.name, scores: pars.map((x) => localScore(x, p.skill + 0.12 - this.tough())) }));
       const s = r.opp.map((o) => o.scores.reduce((a, b) => a + b, 0)), pos = 1 + s.filter((x) => x < tot).length, prize = ([600, 300, 150][pos - 1] || 0) * info.k;
       const v = prize ? C.earn(prize) : 0;
       if (pos === 1) C.g.titles = (C.g.titles || 0) + 1;
@@ -1594,28 +1793,22 @@ class Game {
       C.save();
     }
     if (r.mode === 'match') {
-      const p = this.crew.P[0], w = p.w, them = p.scores.reduce((a, b) => a + b, 0), stake = r.wager, L = C.g.locals || (C.g.locals = {}), rec = L[w.id] || (L[w.id] = { w: 0, l: 0 });
-      if (tot < them) {
-        const v = C.earn(stake * C.homePay('shirt', info.id));
+      const w = this.crew.P[0].w, L = C.g.locals || (C.g.locals = {}), rec = L[w.id] || (L[w.id] = { w: 0, l: 0 }), B = this.settleBets(tot), given = !!r.dots && r.dots.me.some(Boolean);
+      [head, text] = [B.head, B.text];
+      lines.push(...B.lines);
+      // wins from before there were strokes were all straight up
+      if (rec.s === undefined) rec.s = rec.w;
+      if (B.win > 0) {
         rec.w++;
-        head = `You beat ${short(w.name)}`;
-        text = `${tot} to ${them}. ${short(w.name)} hands over $${v}.`;
-        if (localsOf(info.id).every((q) => L[q.id] && L[q.id].w) && !L[`crown_${info.id}`]) {
+        if (!given) rec.s++;
+        if (localsOf(info.id).every((q) => L[q.id] && (L[q.id].s ?? L[q.id].w)) && !L[`crown_${info.id}`]) {
           L[`crown_${info.id}`] = 1;
           C.award(info.id);
-          lines.unshift(`You have beaten everybody at ${info.name}. The regulars pass the hat, $${C.earn(CROWN * info.k)}, and hand you the champion polo.`);
+          lines.unshift(`You have beaten everybody at ${info.name} straight up. The regulars pass the hat, $${C.earn(CROWN * info.k)}, and hand you the champion polo.`);
         }
         this.sfx.win();
-      } else if (tot > them) {
-        const v = Math.min(C.g.money, stake);
-        C.earn(-v);
-        rec.l++;
-        head = `${short(w.name)} beat you`;
-        text = `${tot} to ${them}. ${v ? `That is $${v}.` : 'You had nothing to pay with, so you owe a rematch.'}`;
-      } else {
-        head = 'All square';
-        text = `${tot} apiece. Nobody pays.`;
-      }
+      } else if (B.win < 0) rec.l++;
+      this.betWon = B.win;
       C.save();
     }
     if (r.mode === 'open' && head === 'City champion') {
@@ -1626,8 +1819,8 @@ class Game {
     const up = C.gain(this.earned(r, tot, pars, post, head), this.course.id);
     if (up.open.some((q) => q[0] === 'gold')) this.repaint();
     this.brag.clear();
-    this.menus.results({ steps: r.steps, walk: r.walk, hc, up, head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores] })), pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
-    const beat = r.mode === 'match' && tot !== this.crew.P[0].scores.reduce((a, b) => a + b, 0) ? this.crew.P[0] : null, lag = beat ? this.sfx.local(beat.w.id, tot > beat.scores.reduce((a, b) => a + b, 0) ? 'win' : 'lose', 1, 0.7) * 1000 + 900 : 0;
+    this.menus.results({ steps: r.steps, walk: r.walk, hc, up, head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores], dots: r.dots && r.dots[q.seat] })), dots: r.dots && r.dots.me, pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
+    const beat = r.mode === 'match' && this.betWon ? this.crew.P[0] : null, lag = beat ? this.sfx.local(beat.w.id, this.betWon < 0 ? 'win' : 'lose', 1, 0.7) * 1000 + 900 : 0;
     if (!old && post.passed.length) {
       this.sfx.applause(0.7);
       setTimeout(() => this.sfx.voice('climb'), lag);
@@ -1691,10 +1884,10 @@ class Game {
     this.lastCarry = Math.round(y);
     if (this.fullSwing) {
       // a short or long pull is scaled back to what a clean full swing would have carried
-      const b = this.career.logRange(this.club.id, y / clamp(this.sw.top, 0.9, 1.12));
-      this.say(b.length < 3 ? `${this.club.name[0] + this.club.name.slice(1).toLowerCase()}, ${Math.round(y)}. Hit ${3 - b.length} more to trust it.` : `Book says ${this.career.yardage(this.club.id)}.`);
+      const id = this.club.id + BOOK[this.shape], b = this.career.logRange(id, y / clamp(this.sw.top, 0.9, 1.12)), k = this.shape === 'normal' ? '' : `${SHAPES[this.shape].t}, `;
+      this.say(b.length < 3 ? `${k}${k ? this.club.name.toLowerCase() : this.clubName(this.ci)}, ${Math.round(y)}. Hit ${3 - b.length} more to trust it.` : `Book says ${this.career.yardage(id)}${k ? ` for a ${this.shape}` : ''}.`);
     } else {
-      const q = WEDGES.includes(this.club.id) && PARTS.find((p) => this.sw.top >= p.from && this.sw.top <= 0.9);
+      const q = this.shape === 'normal' && WEDGES.includes(this.club.id) && PARTS.find((p) => this.sw.top >= p.from && this.sw.top <= 0.9);
       if (q) {
         // you never stop exactly on the mark, so work out what that swing would have been if you had
         const go = (top) => { const e = simulate(this.course, this.prev, this.launch(top, 0, null), { x: 0, z: 0 }, { cup: false, every: 90 }).land; return Math.hypot(e.x - this.prev.x, e.z - this.prev.z) || 1; }, k = this.club.name.toLowerCase();
@@ -1735,12 +1928,13 @@ class Game {
     if (this.ring) return this.pickUp();
     if (this.mode === 'range' || !this.round || !['aim', 'walk', 'drive'].includes(this.state)) return;
     const f = $('#face'), p = this.spot(), g = this.career.g, cv = h('canvas', { width: 640, height: 640 }), near = Math.hypot(p.x - this.hole.green[0], p.z - this.hole.green[1]) < 45, green = near && g.gear.watch === 2;
-    this.watch.drawBig(cv, this.hole, p, { green, wind: this.moon ? null : this.wind });
+    this.watch.drawBig(cv, this.hole, p, { green, wind: this.moon ? null : { mph: Math.round(this.blow().mph), a: this.blow().a } });
     const close = () => this.lowerWatch(), b = (t, fn) => h('button', { class: 'btn', onclick: () => { close(); fn && fn(); } }, t), look = this.teed && this.state !== 'aim';
     const row = h('div', { class: 'row' });
     if (look && this.known()) row.append(b('Ride to the ball', () => this.jump(this.ball)));
-    else if (look) row.append(h('button', { class: 'btn', disabled: g.money < 5, onclick: () => { close(); g.money -= 5; this.found = true; this.career.save(); this.showBall(9); this.talk('tip', 3000); this.sfx.cash(); } }, 'Tip the marshal $5 to spot it'), b('Lost ball, take a stroke', () => { this.strokes++; this.card(); if (!this.tooMany()) this.jump(this.ball); }));
+    else if (look) row.append(h('button', { class: 'btn', disabled: g.money < 5, onclick: () => { close(); g.money -= 5; this.found = true; this.career.save(); this.showBall(9); this.talk('tip', 3000); this.sfx.cash(); } }, 'Tip the marshal $5 to spot it'), b('Lost ball, take a stroke', () => { this.strokes++; this.round.lost = (this.round.lost || 0) + 1; this.card(); if (!this.tooMany()) this.jump(this.ball); }));
     if (this.redo()) row.append(b('Use your mulligan', () => this.mulligan()));
+    if (this.state === 'aim' && this.strokes > 0 && this.club.head !== 'putter' && !(this.crew && this.crew.scr)) row.append(b('Take a drop', () => this.unplayable()));
     if (!this.teed) row.append(b('Ride to the next tee', () => this.jump({ x: this.hole.cart[0], z: this.hole.cart[1] }, true)));
     let sure = false;
     row.append(h('button', { class: 'btn', onclick: (e) => { if (!sure) { sure = true; e.currentTarget.textContent = 'Quit for real?'; return; } close(); this.mode = null; if (this.round.mode !== 'live') this.dropRound(); this.menus.home(); } }, 'Quit round'), b('Lower the watch'));
@@ -1760,6 +1954,8 @@ class Game {
     if (C.opened(`notes_${id}`)) out.push(h('p', {}, notes(c, i).join(' ')));
     const t = C.opened(`tips_${id}`) && tipOf(id, i), w = t && localsOf(id).find((q) => q.id === t[0]);
     if (w) out.push(h('p', { class: 'tip' }, h('b', {}, `${short(w.name)}: `), t[1]));
+    const B = this.betSheet();
+    if (B.length) out.unshift(h('div', { class: 'bets' }, B.map(([t, v]) => h('p', {}, h('b', {}, t), v))));
     return h('div', { class: 'hear' }, out);
   }
   // the ball from Mulligan comes with one of these a round
@@ -1769,11 +1965,10 @@ class Game {
   }
   mulligan() {
     this.round.redo = 1;
-    const why = this.career.d.world ? ' This round is off the record board.' : '';
     this.strokes = this.prevN;
     this.ball = { ...this.prev };
     this.brag.clear();
-    this.say(`That one never happened.${why}`, 3400);
+    this.say('That one never happened. This round is off the record board.', 3400);
     this.sfx.applause(0.3);
     this.putBall(!this.strokes);
     this.jump(this.ball);
@@ -1793,7 +1988,7 @@ class Game {
       // nearest open spot beside the ball for the cart
       for (let a = 0; a < 6.28; a += 0.4) for (const r of [6, 9, 13]) {
         const u = p.x + Math.cos(a) * r, v = p.z + Math.sin(a) * r, sf = c.surfaceAt(u, v);
-        if ([S.GREEN, S.SAND, S.WATER, S.OB, S.TEE, S.FRINGE].includes(sf) || c.dist(u, v, 3) < 3 || c.treesNear(u, v).some((t) => Math.hypot(t.x - u, t.z - v) < 2.2)) continue;
+        if ([S.GREEN, S.SAND, S.WATER, S.OB, S.TEE, S.FRINGE].includes(sf) || c.dist(u, v, 2) < 3.2 || c.dist(u, v, 3) < 3 || c.treesNear(u, v).some((t) => Math.hypot(t.x - u, t.z - v) < 2.2)) continue;
         const s = r + Math.hypot(u - h0.tee[0], v - h0.tee[1]) * 0.05;
         if (s < best) [best, x, z] = [s, u, v];
       }
@@ -1814,8 +2009,8 @@ class Game {
     if (!this.round) return;
     const p = this.spot(), n = this.watch.numbers(this.hole, p.x, p.z), r = this.round, g = this.career.g, t = r.me.reduce((a, s, i) => a + s - this.course.holes[i].par, 0);
     // wind against the way you are playing: your aim over the ball, otherwise straight at the green
-    const to = ['aim', 'back', 'down', 'fly', 'done'].includes(this.state) ? this.aim : Math.atan2(this.hole.green[0] - p.x, -(this.hole.green[1] - p.z)), wd = this.moon ? null : { mph: this.wind.mph, r: Math.round((wrap(this.wind.a - to) * 57.2958) / 5) * 5 };
-    this.watch.draw(this.watch.cv, { wind: wd, n: this.hole.n, par: this.hole.par, f: n.f, m: n.m, b: n.b, plays: g.gear.watch > 0 ? n.plays : null, score: r.me.length ? toPar(t) : 'E', shot: this.state === 'holed' ? this.strokes : this.strokes + 1, vs: this.crew ? this.crew.line() : `${(r.steps || 0).toLocaleString('en-US')} ${r.steps === 1 ? 'STEP' : 'STEPS'}`, pot: r.mode === 'skins' || r.kind === 'skins' ? r.pot : 0 });
+    const to = ['aim', 'back', 'down', 'fly', 'done'].includes(this.state) ? this.aim : Math.atan2(this.hole.green[0] - p.x, -(this.hole.green[1] - p.z)), air = this.blow(), wd = this.moon ? null : { mph: Math.round(air.mph), r: Math.round((wrap(air.a - to) * 57.2958) / 5) * 5 };
+    this.watch.draw(this.watch.cv, { wind: wd, n: this.hole.n, par: this.hole.par, f: n.f, m: n.m, b: n.b, plays: g.gear.watch > 0 ? n.plays : null, score: r.me.length ? toPar(t) : 'E', shot: this.state === 'holed' ? this.strokes : this.strokes + 1, vs: r.bet ? this.betLine() : this.crew ? this.crew.line() : `${(r.steps || 0).toLocaleString('en-US')} ${r.steps === 1 ? 'STEP' : 'STEPS'}`, pot: r.mode === 'skins' || r.kind === 'skins' ? r.pot : 0 });
   }
 
   // the line a putt will take at a good pace, for Green Readers only
@@ -1934,8 +2129,8 @@ class Game {
     if (this.radio.on) this.radio.frame(st === 'drive', Math.hypot(this.me.x - this.cart.x, this.me.z - this.cart.z), this.cart.skin.on.sub);
     if (st === 'fly') this.flight(dt);
     else if (st === 'done') {
-      this.doneT += dt;
-      if (this.doneT > (this.sim.mode === 'holed' ? 0.5 : this.mode === 'range' ? 0.7 : 1.1)) this.settle();
+      if (!this.asking) this.doneT += dt;
+      if (!this.asking && this.doneT > (this.sim.mode === 'holed' ? 0.5 : this.mode === 'range' ? 0.7 : 1.1)) this.settle();
     } else if (st === 'holed') {
       this.holdT += dt;
       const W = this.crew, ok = !W || W.ready();
@@ -1968,6 +2163,9 @@ class Game {
       if (this.beaconT < 0) this.beacon.visible = false;
     }
     this.camera(dt);
+    this.airs();
+    this.betStep(dt);
+    this.nerveStep(dt);
     if (!$('#hud').hidden) this.tags();
     // the ball is its true size; past a few dozen paces you will not see it
     const B = this.world.ball, bd = B.position.distanceTo(this.cam.position), flying = st === 'fly' || st === 'done';
@@ -2054,9 +2252,9 @@ class Game {
       look.set(b.x, b.y - lerp(0.1, 0.78, T), b.z);
       fov = lerp(44, 56, T);
     } else if (st === 'fix') {
-      const a = this.me.yaw + (this.fixing.s.k === 'mark' ? 0.8 : 1.1) * -this.man.side, y = c.heightAt(this.me.x, this.me.z), r = lerp(2.1, 2.7, T);
-      pos.set(this.me.x + Math.sin(a) * r, y + 1.05, this.me.z + Math.cos(a) * r);
-      look.set((this.me.x + this.fixing.s.x) / 2, y + lerp(0.34, 0.2, T), (this.me.z + this.fixing.s.z) / 2);
+      const sand = this.fixing.s.k === 'sand', a = this.me.yaw + (this.fixing.s.k === 'mark' ? 0.8 : 1.1) * -this.man.side, y = c.heightAt(this.me.x, this.me.z), r = lerp(2.1, 2.7, T) + (sand ? 1.9 : 0), mid = sand ? 0.32 : 0.5;
+      pos.set(this.me.x + Math.sin(a) * r, y + (sand ? 1.6 : 1.05), this.me.z + Math.cos(a) * r);
+      look.set(lerp(this.me.x, this.fixing.s.x, mid), y + lerp(0.34, 0.2, T) + (sand ? 0.35 : 0), lerp(this.me.z, this.fixing.s.z, mid));
       k = kl = 4;
     } else if (st === 'walk' || st === 'drive') {
       this.orbitT += dt;
@@ -2205,7 +2403,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Board, Practice, React);
+Object.assign(Game.prototype, Board, Practice, React, Trouble, Nerve, Bets);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

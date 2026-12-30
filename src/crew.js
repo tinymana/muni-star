@@ -2,7 +2,7 @@
 import { Mate, BALLS } from './mates.js';
 import { think, after, localsOf, STAKE, CROWN, TALK } from './locals.js';
 import { S, courseInfo } from './course.js';
-import { clamp, toPar } from './util.js';
+import { clamp, toPar, toYards } from './util.js';
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -23,7 +23,7 @@ export class Match {
     return this.P;
   }
   save() {
-    return { who: this.P.map((p) => p.w.id), at: this.P.map(({ n, done, ball, scores }) => ({ n, done, ball, scores })) };
+    return { who: this.P.map((p) => p.w.id), at: this.P.map(({ n, done, ball, scores, lost }) => ({ n, done, ball, scores, lost })) };
   }
   restore(at) {
     this.P.forEach((p, i) => {
@@ -135,7 +135,7 @@ export class Match {
       }
       return;
     }
-    if (this.cool > 0 || st === 'drive') return;
+    if (this.cool > 0 || st === 'drive' || G.betWaits()) return;
     const pin = G.course.pin, me = st === 'holed' ? -1 : G.teed && G.strokes ? dist(G.ball, pin) : null, tee = { x: G.hole.tee[0], z: G.hole.tee[1] };
     // the one farthest out plays; on the tee, whoever won the last hole
     const up = this.P.filter((p) => !p.done).filter((p) => (p.n ? me !== null && dist(p.ball, pin) >= me - 0.5 : me !== null || (p.honor && dist(G.me, tee) < 26 && !G.teed))).sort((a, b) => (a.n ? dist(a.ball, pin) : 1e4 + (a.honor ? 1 : 0)) - (b.n ? dist(b.ball, pin) : 1e4 + (b.honor ? 1 : 0))).pop();
@@ -150,7 +150,8 @@ export class Match {
     else m.ball = { ...b };
     const swing = (p.go = () => {
       p.go = null;
-      const q = think(G, p.w, b, first), rushed = this.quick || G.state === 'holed';
+      // it gets to them too
+      const w = G.legsAt(G.round.i) ? { ...p.w, skill: Math.max(0.05, p.w.skill - 0.08) } : p.w, q = think(G, w, b, first), rushed = this.quick || G.state === 'holed';
       this.id = (this.id || 0) + 1;
       m.hit({ ...q, id: 500 + this.id, look: rushed ? 0.5 : q.top < 0.4 ? 1.5 : 1.1 }, (s) => this.landed(p, b, s));
     });
@@ -173,6 +174,8 @@ export class Match {
     const G = this.G, m = p.mate, par = G.hole.par, [how, x, z, pen] = after(G, from, s);
     p.busy = false;
     if (p.done) return;
+    if (how === 'water' || how === 'ob') p.lost = (p.lost || 0) + 1;
+    if (!p.n && G.round.bet) G.sideShot('them', pen ? null : { d: how === 'holed' ? 0 : Math.hypot(x - G.course.pin.x, z - G.course.pin.z), surf: how === 'holed' ? S.GREEN : G.course.surfaceAt(x, z), yds: Math.round(toYards(Math.hypot(x - from.x, z - from.z))) });
     p.n += 1 + pen;
     const max = par * 2 + 2, good = how === 'rest' && Math.hypot(x - G.course.pin.x, z - G.course.pin.z) <= GIMME;
     if (good) p.n++; // nobody makes a friend putt that
@@ -243,7 +246,7 @@ export class Match {
   // ---------- the score ----------
   line() {
     const G = this.G, H = G.course.holes;
-    return this.P.map((p) => `${short(p.name).toUpperCase()} ${toPar(sum(p.scores) - sum(H.slice(0, p.scores.length).map((q) => q.par)))}`).join('  ');
+    return this.P.map((p) => `${short(p.name).toUpperCase()} ${toPar(sum(G.netOf(p.scores, p.seat)) - sum(H.slice(0, p.scores.length).map((q) => q.par)))}`).join('  ');
   }
   spin() {}
   shot() {}

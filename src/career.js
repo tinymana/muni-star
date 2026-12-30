@@ -24,7 +24,7 @@ export const SKILLS = [
   { id: 'reader', name: 'Green Reader', text: 'You can see the line on every putt.' },
   { id: 'spin', name: 'Spin Doctor', text: 'Six mid-air spins a shot instead of three.' },
   { id: 'grinder', name: 'Weed Whacker', text: 'Rough costs you nothing.' },
-  { id: 'ice', name: 'Ice Veins', text: 'Inside eight feet, the hole gets bigger.' },
+  { id: 'ice', name: 'Ice Veins', text: 'Your heart never races, and inside eight feet the hole gets bigger.' },
   { id: 'iron', name: 'Laser Irons', text: 'Irons forgive half of a crooked flick.' },
   { id: 'eagle', name: 'Eagle Eye', text: 'You always see where your ball finished.' },
   { id: 'hustle', name: 'Hustler', text: 'Skins and prize money pay 50% more.' },
@@ -37,32 +37,26 @@ export const GEAR = {
   ball: { name: 'Ball', tiers: [['Pond balls', 0, ''], ['Two-piece', 90, 'Holds its line better in wind'], ['Tour urethane', 420, 'Wind cut by a third, more bite']] },
   watch: { name: 'Watch', tiers: [['Front, middle, back', 0, ''], ['Slope watch', 200, 'Adds the plays-like yardage'], ['Green Vision', 700, 'Shows which way the green falls']] },
 };
-export const LOCALS = [
-  { name: 'Duck Delgado', skill: 0.35 },
-  { name: 'Lupe Ortega', skill: 0.6 },
-  { name: 'Coach Renfro', skill: 0.45 },
-  { name: 'Mrs. Pak', skill: 0.75 },
-  { name: 'Tiny Morales', skill: 0.25 },
-  { name: 'Walt the Starter', skill: 0.55 },
-];
 // who holds what, and where. low round, longest drive, longest putt, then closest to the pin on two par threes
 const HOLD = {
   mulligan: [['Mrs. Pak', 29], ['Tiny Morales', 305], ['Walt the Starter', 44], [2, 'Lupe Ortega', 5], [6, 'Coach Renfro', 6]],
-  coyote: [['Lupe Ortega', 30], ['Tiny Morales', 318], ['Duck Delgado', 47], [3, 'Mrs. Pak', 6], [6, 'Walt the Starter', 7]],
-  harbor: [['Mrs. Pak', 32], ['Tiny Morales', 334], ['Coach Renfro', 52], [4, 'Lupe Ortega', 7], [7, 'Walt the Starter', 4]],
-  quarry: [['Coach Renfro', 33], ['Tiny Morales', 326], ['Lupe Ortega', 49], [2, 'Mrs. Pak', 7], [6, 'Duck Delgado', 8]],
-  lagoon: [['Mrs. Pak', 34], ['Tiny Morales', 312], ['Walt the Starter', 46], [2, 'Coach Renfro', 7], [5, 'Lupe Ortega', 5]],
-  moon: [['Duck Delgado', 33], ['Tiny Morales', 545], ['Mrs. Pak', 61], [2, 'Walt the Starter', 11], [5, 'Lupe Ortega', 14]],
+  coyote: [['Lupe Ortega', 30], ['Rattler Quinn', 318], ['Dusty Alvarado', 47], [3, 'Sheriff Boyd', 6], [6, 'Cactus Jean', 7]],
+  harbor: [['Old Nell Tierney', 32], ['Gull McCready', 334], ['Skip Halloran', 52], [4, 'Father Doyle', 7], [7, 'Coach Renfro', 4]],
+  quarry: [['Gravel Gwen Sato', 33], ['Boomer Voss', 326], ['Dynamite Dee', 49], [2, 'Foreman Ruiz', 7], [6, 'Walt the Starter', 8]],
+  lagoon: [['Professor Finch', 34], ['Gator Boudreaux', 312], ['Maxie Fontaine', 46], [2, 'Swamp Annie', 7], [5, 'Professor Finch', 5]],
+  moon: [['Major Kessler', 33], ['Zip Okafor', 545], ['Captain Reyes', 61], [2, 'Dr. Luna Park', 11], [5, 'Major Kessler', 14]],
 };
-// what each local has posted, course by course: six rungs between a first round and the record
+// what the people who play there have posted: six rungs between a first round and the record. Three of them you can play for money
 export const POSTED = {
   mulligan: { 'Mrs. Pak': 29, 'Lupe Ortega': 32, 'Walt the Starter': 34, 'Coach Renfro': 36, 'Duck Delgado': 39, 'Tiny Morales': 42 },
-  coyote: { 'Lupe Ortega': 30, 'Mrs. Pak': 32, 'Walt the Starter': 35, 'Coach Renfro': 37, 'Duck Delgado': 40, 'Tiny Morales': 44 },
-  harbor: { 'Mrs. Pak': 32, 'Lupe Ortega': 34, 'Walt the Starter': 37, 'Coach Renfro': 39, 'Duck Delgado': 42, 'Tiny Morales': 46 },
-  quarry: { 'Coach Renfro': 33, 'Mrs. Pak': 35, 'Lupe Ortega': 37, 'Walt the Starter': 40, 'Duck Delgado': 43, 'Tiny Morales': 47 },
-  lagoon: { 'Mrs. Pak': 34, 'Lupe Ortega': 37, 'Walt the Starter': 40, 'Coach Renfro': 43, 'Duck Delgado': 47, 'Tiny Morales': 51 },
-  moon: { 'Duck Delgado': 33, 'Mrs. Pak': 36, 'Lupe Ortega': 39, 'Walt the Starter': 42, 'Coach Renfro': 45, 'Tiny Morales': 49 },
+  coyote: { 'Lupe Ortega': 30, 'Sheriff Boyd': 32, 'Rattler Quinn': 35, 'Cactus Jean': 37, 'Dusty Alvarado': 40, 'The Cart Kid': 44 },
+  harbor: { 'Old Nell Tierney': 32, 'Father Doyle': 34, 'Coach Renfro': 37, 'Gull McCready': 39, 'Skip Halloran': 42, 'Chowder Dan': 46 },
+  quarry: { 'Gravel Gwen Sato': 33, 'Dynamite Dee': 35, 'Walt the Starter': 37, 'Foreman Ruiz': 40, 'Boomer Voss': 43, 'Big Earl': 47 },
+  lagoon: { 'Professor Finch': 34, 'Maxie Fontaine': 37, 'Swamp Annie': 40, 'Gator Boudreaux': 43, 'Airboat Al': 47, 'The Duck Guy': 51 },
+  moon: { 'Major Kessler': 33, 'Captain Reyes': 36, 'Dr. Luna Park': 39, 'Zip Okafor': 42, 'Cosmo Webb': 45, 'Comet Carl': 49 },
 };
+// who turns up for the city open at a course, best first
+export const fieldOf = (id) => Object.entries(POSTED[id]).sort((a, b) => a[1] - b[1]).map(([name], i) => ({ name, skill: [0.75, 0.6, 0.55, 0.45, 0.35, 0.25][i] }));
 // what passing each rung pays, top of the board first; harder courses multiply it
 const PURSE = [250, 120, 80, 60, 40, 25];
 export const poss = (n) => (n.endsWith('s') ? `${n}'` : `${n}'s`);
@@ -83,6 +77,11 @@ export class Career {
     }
     this.d = { ...fresh(), ...(d || {}) };
     if (!HOLD[this.d.course]) this.d.course = 'mulligan';
+    // every course used to list the same six names. A record nobody has taken now belongs to somebody who plays there
+    for (const id in this.d.boards) {
+      const b = BOARD(id), o = this.d.boards[id];
+      for (const k in b) if (o[k] && !o[k].mine && o[k].v === b[k].v) o[k].who = b[k].who;
+    }
   }
   // a copy from another phone
   adopt(d) {
@@ -262,6 +261,7 @@ export class Career {
       rough: this.has('grinder') ? 0 : (1.45 - 0.009 * d.recovery) * (wedge ? [1, 0.8, 0.6][q.wedges] : 1) * (orb === 'coyote' ? 0.67 : 1),
       sand: this.has('sand') ? 0 : (1.45 - 0.009 * d.recovery) * [1, 0.8, 0.6][q.wedges],
       spin: (wedge ? 0.8 + 0.35 * t : 1) * [1, 1.02, 1.1][q.ball] * (wedge ? [1, 1.1, 1.22][q.wedges] : 1),
+      stance: 1.45 - 0.009 * d.recovery,
       wind: (this.has('wind') ? 0.5 : 1) * [1, 0.88, 0.67][q.ball] * (orb === 'harbor' ? 0.75 : 1), wood,
     };
   }
@@ -349,12 +349,17 @@ export class Career {
     return this.ladder(id).filter((q) => !q.beat).at(-1) || null;
   }
   // a finished round: who you passed and what it paid
-  // a round with a gimme in it pays, and that is all
-  post(id, tot, gimme) {
+  // a round with a gimme or a mulligan in it pays, and that is all. target is what your handicap says you should shoot
+  post(id, tot, gimme, target) {
     const g = this.g, was = this.best(id), k = courseInfo(id).k, L = gimme ? [] : this.ladder(id).filter((q) => !q.beat && tot < q.v), out = { was, passed: L.map((q) => q.name), pay: 0, lines: [] };
     const show = this.earn(10 * k * this.homePay('hat', id));
     out.pay += show;
     out.lines.push([`Finished nine`, show]);
+    if (!gimme && target && tot < target) {
+      const n = target - tot, v = this.earn((10 + 10 * Math.min(n, 5)) * k * this.homePay('hat', id));
+      out.pay += v;
+      out.lines.push([`Beat your handicap by ${n}`, v]);
+    }
     if (!gimme && was !== null && tot < was) {
       const v = this.earn(20 * k * this.homePay('hat', id));
       out.pay += v;

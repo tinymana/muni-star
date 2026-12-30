@@ -3,6 +3,7 @@ import { Mate, BALLS } from './mates.js';
 import { Line } from './net.js';
 import { after } from './locals.js';
 import { S } from './course.js';
+import { hcpAt } from './history.js';
 import { h, $ } from './ui.js';
 import { toPar, toYards } from './util.js';
 
@@ -25,7 +26,9 @@ export class Live {
     this.card = [...v.players.find((p) => p.seat === v.me).card];
     this.team = v.players.find((p) => p.seat === v.me).team;
     this.i = this.card.length;
-    this.F = v.players.filter((p) => p.seat !== v.me).map((p) => ({ seat: p.seat, name: p.name, short: p.name, team: p.team, scores: [...p.card], gone: p.gone, heard: performance.now(), mate: new Mate(G, { name: p.name, look: (p.kit || {}).look, cart: (p.kit || {}).cart || {}, orb: (p.kit || {}).ball, seat: p.seat, color: BALLS[p.seat] }) }));
+    const host = v.players.find((p) => p.seat === v.host);
+    this.dotted = !this.scr && !!(host && host.kit && host.kit.net);
+    this.F = v.players.filter((p) => p.seat !== v.me).map((p) => ({ hcp: hcpAt((p.kit || {}).hcp, G.course.id), seat: p.seat, name: p.name, short: p.name, team: p.team, scores: [...p.card], gone: p.gone, heard: performance.now(), mate: new Mate(G, { name: p.name, look: (p.kit || {}).look, cart: (p.kit || {}).cart || {}, orb: (p.kit || {}).ball, seat: p.seat, color: BALLS[p.seat] }) }));
     this.F.forEach((p) => p.mate.load().then((m) => { if (m.live && G.hole) this.park(p); }));
     this.ver = v.ver;
     this.S = v.live && v.live.i === this.i ? v.live : null;
@@ -385,7 +388,7 @@ export class Live {
   }
   // better ball for each side, hole by hole
   sides() {
-    const all = [{ team: this.team, c: this.G.round.me }, ...this.F.map((p) => ({ team: p.team, c: p.scores }))], n = Math.min(...all.map((q) => q.c.length));
+    const all = [{ team: this.team, c: this.G.netOf(this.G.round.me, 'me') }, ...this.F.map((p) => ({ team: p.team, c: this.G.netOf(p.scores, p.seat) }))], n = Math.min(...all.map((q) => q.c.length));
     return [0, 1].map((t) => Array.from({ length: n }, (_, i) => Math.min(...all.filter((q) => q.team === t).map((q) => q.c[i]))));
   }
   line() {
@@ -394,22 +397,22 @@ export class Live {
       const s = this.sides(), n = s[0].length, v = (t) => toPar(sum(s[t]) - this.par(n));
       return `US ${v(this.team)}  THEM ${v(1 - this.team)}`;
     }
-    return this.F.filter((p) => !p.gone).map((p) => `${p.name.slice(0, 8).toUpperCase()} ${toPar(sum(p.scores) - this.par(p.scores.length))}`).join('  ');
+    return this.F.filter((p) => !p.gone).map((p) => `${p.name.slice(0, 8).toUpperCase()} ${toPar(sum(this.G.netOf(p.scores, p.seat)) - this.par(p.scores.length))}`).join('  ');
   }
   // the last putt has dropped
   finish(r, k, earn) {
     this.over = true;
-    const G = this.G, me = sum(r.me), all = [{ name: 'You', v: me }, ...this.F.map((p) => ({ name: p.name, v: sum(p.scores) }))].sort((a, b) => a.v - b.v), low = all[0].v, tie = all.filter((q) => q.v === low);
+    const G = this.G, me = sum(G.netOf(r.me, 'me')), net = r.dots ? ' net' : '', all = [{ name: 'You', v: me }, ...this.F.map((p) => ({ name: p.name, v: sum(G.netOf(p.scores, p.seat)) }))].sort((a, b) => a.v - b.v), low = all[0].v, tie = all.filter((q) => q.v === low);
     if (this.scr) {
       const u = this.par(9) - me, pay = earn(Math.max(0, u) * 15 * k + 10 * k);
       return { head: `The team shot ${me}`, text: `${toPar(me - this.par(9))} for the scramble. Everyone gets $${pay}.`, win: u > 0 };
     }
     if (this.mode === 'teams') {
       const s = this.sides().map(sum), a = s[this.team], b = s[1 - this.team], pal = this.F.find((p) => p.team === this.team), pay = a < b ? earn(60 * k) : 0;
-      return { head: a < b ? 'Your side wins' : a > b ? 'Their side wins' : 'All square', text: `Better ball, ${a} to ${b}${pal ? `, with ${pal.name}` : ''}.${pay ? ` You each get $${pay}.` : ''}`, win: a < b };
+      return { head: a < b ? 'Your side wins' : a > b ? 'Their side wins' : 'All square', text: `Better ball${net}, ${a} to ${b}${pal ? `, with ${pal.name}` : ''}.${pay ? ` You each get $${pay}.` : ''}`, win: a < b };
     }
     if (this.mode === 'skins') return { head: r.net > 0 ? `You won $${r.net}` : r.net < 0 ? `You lost $${-r.net}` : 'You broke even', text: `${r.skins} skin${r.skins === 1 ? '' : 's'}. ${all.map((q) => `${q.name} ${q.v}`).join(', ')}.`, win: r.net > 0 };
     const won = me === low, pay = won && tie.length === 1 ? earn(20 * k * this.F.length) : 0;
-    return { head: won ? (tie.length > 1 ? 'Tied for the win' : 'You win') : `${tie.map((q) => q.name).join(' and ')} win${tie.length > 1 ? '' : 's'}`, text: `${all.map((q) => `${q.name} ${q.v}`).join(', ')}.${pay ? ` You collect $${pay}.` : ''}`, win: won };
+    return { head: won ? (tie.length > 1 ? 'Tied for the win' : 'You win') : `${tie.map((q) => q.name).join(' and ')} win${tie.length > 1 ? '' : 's'}`, text: `${all.map((q) => `${q.name} ${q.v}${net}`).join(', ')}.${pay ? ` You collect $${pay}.` : ''}`, win: won };
   }
 }

@@ -121,9 +121,10 @@ export function puttSpeed(power, rangeM) {
 // Turn a swing (power, thumb deviation) into a launch.
 // heading: 0 = straight down -Z, positive turns right.
 // mods come from the golfer's DNA and bag: { power, noise, rough, sand, spin }
-export function makeLaunch({ club, power, dev = 0, heading, lie = S.FAIRWAY, puttRange = 6, rand = null, mods = {} }) {
+// slope: how the ground tilts under the ball, from shots.js. shape: 'punch' or 'flop'
+export function makeLaunch({ club, power, dev = 0, heading, lie = S.FAIRWAY, puttRange = 6, rand = null, mods = {}, slope = null, shape = null }) {
   const r = rand || (() => 0.5);
-  const m = { power: 1, noise: 1, rough: 1, sand: 1, spin: 1, ...mods };
+  const m = { power: 1, noise: 1, rough: 1, sand: 1, spin: 1, stance: 1, ...mods };
   let p = power * (club.head === 'putter' ? 1 : m.power);
   let noise = 0.007 * m.noise;
   let spinMul = m.spin;
@@ -138,6 +139,31 @@ export function makeLaunch({ club, power, dev = 0, heading, lie = S.FAIRWAY, put
       spinMul *= 1 - 0.3 * m.sand;
     }
     if (power > 1) noise += (power - 1) * 0.45;
+  }
+  // a punch keeps it low and straight, a flop throws it up and is easy to catch thin
+  let loft = club.launch;
+  if (club.head !== 'putter') {
+    if (shape === 'punch') {
+      loft = Math.max(6, loft * 0.5);
+      p *= 0.9;
+      spinMul *= 0.5;
+      noise *= 0.75;
+      dev *= 0.75;
+    } else if (shape === 'flop') {
+      loft += 17;
+      spinMul *= 1.12;
+      noise = noise * 1.35 + 0.008;
+      p *= 1 + (r() - 0.5) * 0.12 * m.noise;
+    }
+  }
+  // the hill has a say: uphill sends it higher, downhill lower, and a sidehill lie pulls it down the slope, more so with a lofted club
+  let pull = 0;
+  if (slope && club.head !== 'putter') {
+    const soft = (v) => Math.sign(v) * clamp(Math.abs(v) - 0.02, 0, 0.22), up = soft(slope.up), side = soft(slope.side), tilt = Math.hypot(up, side);
+    pull = clamp(-side * Math.tan((Math.min(club.launch * 1.45, 58) * Math.PI) / 180) * 0.8, -0.13, 0.13);
+    loft = clamp(loft + Math.atan(up) * (180 / Math.PI) * 0.8, 3, 78);
+    p *= 1 - Math.min(0.1, tilt * 0.3);
+    noise += tilt * 0.035 * m.stance;
   }
   let d = Math.abs(dev) < 0.035 ? 0 : dev - Math.sign(dev) * 0.035;
   d = clamp(d, -0.7, 0.7);
@@ -155,11 +181,11 @@ export function makeLaunch({ club, power, dev = 0, heading, lie = S.FAIRWAY, put
       curve: 0,
     };
   }
-  const start = d * 0.22 + jitter;
+  const start = d * 0.22 + jitter + pull * 0.75;
   const a = heading + start;
-  const tilt = clamp(d * 1.25 + jitter * 2, -0.6, 0.6);
+  const tilt = clamp(d * 1.25 + jitter * 2 + pull * 1.1, -0.6, 0.6);
   const speed = clubSpeed(club, p);
-  const la = (club.launch * Math.PI) / 180;
+  const la = (loft * Math.PI) / 180;
   const dx = Math.sin(a);
   const dz = -Math.cos(a);
   const spinRad = rpm(club.spin) * (speed / club.vFull) * spinMul;
@@ -306,8 +332,10 @@ export class BallSim {
 
   stepAir() {
     const hole = this.hole;
-    const rvx = this.vx - this.wind.x;
-    const rvz = this.vz - this.wind.z;
+    // the wind is lighter down low, which is what a punch is for
+    const low = lerp(0.35, 1, Math.min(1, Math.max(0, this.y - this.startY) / 16));
+    const rvx = this.vx - this.wind.x * low;
+    const rvz = this.vz - this.wind.z * low;
     const rvy = this.vy;
     const sp = Math.hypot(rvx, rvy, rvz);
     const wm = Math.hypot(this.wx, this.wy, this.wz);

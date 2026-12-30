@@ -1098,6 +1098,17 @@ export class Human {
     });
   }
 
+  // standing at the edge of a bunker with a rake. k is how far into the pose, u how far out the rake is, 0 to 1
+  rake(k, u) {
+    const L = V(0.05, lerp(1.08, 1.0, u), lerp(0.2, 0.34, u)), R = V(-0.1, lerp(0.88, 0.78, u), lerp(0.36, 0.58, u)), d = V().subVectors(R, L).normalize();
+    this.relaxed({
+      px: 0, py: lerp(0.985, 0.95, k), pz: lerp(0, -0.05 + 0.06 * u, k), pyaw: 0, pbend: lerp(3, 12 + 8 * u, k), cyaw: -8 * k, cbend: lerp(4, 22 + 9 * u, k), cside: 0,
+      footL: { x: 0.14, z: 0.2 * k, y: 0, yaw: 10, pitch: 0 }, footR: { x: -0.14, z: -0.14 * k, y: 0, yaw: -14, pitch: 0 },
+      hands: { l: [lerp(0.27, L.x, k), lerp(0.86, L.y, k), lerp(0.06, L.z, k)], r: [lerp(-0.27, R.x, k), lerp(0.86, R.y, k), lerp(0.06, R.z, k)] },
+      look: V(0, lerp(1.45, 0, k), lerp(14, 1.4, k)), curl: lerp(0.3, 0.92, k), thumbs: k > 0.5 ? [0, d.y, d.z] : null, pole: [0.6, -0.5, -0.6],
+    });
+  }
+
   // seated at the wheel. seat height and wheel position in model space (facing +Z)
   drive(steer) {
     const w = (a) => [Math.sin(a) * 0.165, 0.745 + Math.cos(a) * 0.125, 0.41 - Math.cos(a) * 0.09];

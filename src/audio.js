@@ -117,15 +117,19 @@ export class Sfx {
 
   // the regulars talk too. Their lines come in one small file a course, fetched when one of them turns up
   people(course) {
-    const n = `locals_${course}`;
-    if (this.crowd && this.crowd !== n) delete this.buf[this.crowd];
+    const n = `locals_${course}`, b = `bets_${course}`;
+    if (this.crowd && this.crowd !== n) {
+      delete this.buf[this.crowd];
+      delete this.buf[this.crowd.replace('locals', 'bets')];
+    }
     this.crowd = n;
+    if (this.ctx && this.map && this.map[b] && this.buf[b] === undefined) this.file(b).catch(() => delete this.buf[b]);
     if (this.ctx && this.map && this.map[n]) return this.file(n).catch(() => null);
     return Promise.resolve(null);
   }
   // how long the line runs, or 0 when there is nothing to play. Waits for the starter to finish
   local(id, k, gain = 1, when = 0) {
-    const n = this.crowd, b = n && this.buf[n], m = this.map && this.map[n] && this.map[n][`${id}_${k}`];
+    const key = `${id}_${k}`, o = this.crowd, n = o && this.map && !(this.map[o] || {})[key] ? o.replace('locals', 'bets') : o, b = n && this.buf[n], m = this.map && this.map[n] && this.map[n][key];
     if (!b || !b.getChannelData || !m) return 0;
     const now = this.ctx.currentTime, at = Math.max(when, (this.voxEnd || 0) - now + 0.15, 0);
     this.vox = this.play(`${id}_${k}`, 0.95 * gain, { sheet: n, when: at });
@@ -192,6 +196,41 @@ export class Sfx {
   hush() {
     if (this.bell) this.bell.gain.setTargetAtTime(0, this.ctx.currentTime, 0.02);
     this.bell = null;
+  }
+  // two low thumps
+  heart(n = 1) {
+    // a phone speaker cannot make the low part, so there is a dull knock on top of it
+    const beat = (f, g) => {
+      this.tone(f, 0.12, { gain: g, f1: f * 0.6 });
+      this.tone(f * 3, 0.07, { gain: g * 0.4, type: 'triangle', f1: f * 1.7 });
+      this.noise(0.06, { type: 'lowpass', f0: 330, f1: 140, q: 0.7, gain: g * 0.7 });
+    };
+    beat(64, 0.16 + 0.3 * n);
+    setTimeout(() => beat(55, 0.1 + 0.2 * n), 150);
+  }
+  // air moving past your ears. Quiet in a breeze, and you can hear a gust coming
+  wind(mph) {
+    if (!this.ctx) return;
+    const now = this.ctx.currentTime;
+    if (!this.gale) {
+      if (mph < 3) return;
+      const s = this.ctx.createBufferSource(), lp = this.ctx.createBiquadFilter(), hp = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
+      s.buffer = this.noiseBuf;
+      s.loop = true;
+      s.playbackRate.value = 0.7;
+      lp.type = 'lowpass';
+      lp.Q.value = 0.8;
+      hp.type = 'highpass';
+      hp.frequency.value = 90;
+      g.gain.value = 0;
+      s.connect(lp).connect(hp).connect(g).connect(this.bed);
+      s.start();
+      this.gale = { lp, g, at: 0 };
+    }
+    if (now - this.gale.at < 0.15) return;
+    this.gale.at = now;
+    this.gale.g.gain.setTargetAtTime(clamp((mph - 4) / 26, 0, 1) ** 1.6 * 0.2, now, 0.5);
+    this.gale.lp.frequency.setTargetAtTime(240 + mph * 34, now, 0.5);
   }
   // they put the phone down
   click2() {
@@ -355,6 +394,10 @@ export class Sfx {
   // fixing the ground: 'mend' is a divot tool going into the green, 'tamp' taps it flat, 'turf' is sod pressed back down
   mend(kind) {
     this.play(kind, kind === 'mend' ? 0.5 : 0.6, { rate: 0.94 + Math.random() * 0.12 }) || this.tone(150, 0.08, { gain: 0.2, f1: 70 });
+  }
+  rake() {
+    this.noise(0.5, { f0: 2600, f1: 1500, q: 0.5, gain: 0.16, attack: 0.09 });
+    this.play('stepsand', 0.35, { rate: 0.75 });
   }
   cash() {
     this.play('cash', 0.5) || this.tone(1175, 0.2, { type: 'triangle', gain: 0.1 });

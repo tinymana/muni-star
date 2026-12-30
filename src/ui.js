@@ -1,9 +1,11 @@
 // Everything drawn in HTML: the watch, the swing pad, the stick and the menus.
 import { clamp, toYards, toPar } from './util.js';
 import { COURSES, S, courseInfo } from './course.js';
-import { localsOf, stakeFor, CROWN } from './crew.js';
+import { localsOf, stakeFor, CROWN, short } from './crew.js';
 import { MERCH, KINDS, merchPrice, perk } from './merch.js';
-import { STATS, SKILLS, GEAR, Career, LOCALS, poss } from './career.js';
+import { STATS, SKILLS, GEAR, Career, poss } from './career.js';
+import { GAMES, nassau, strokes, holesOf } from './bets.js';
+import { forecast } from './day.js';
 import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf, lockOf, PLACES, PAINTED, mount } from './garage.js';
 import { TOP, MOST, PERKS, GOLD, TRACERS, need, whereOf } from './level.js';
 import { crestUrl } from './merch.js';
@@ -348,7 +350,7 @@ export class Menus {
     this.put(el = h('div', { class: 'sheet' }, h('div', { class: 'who' }, h('div', {}, h('h1', {}, g.name), h('span', {}, `Level ${G.career.level}, ${SKILLS.find((s) => s.id === g.skill).name}`, g.best ? `, best ${g.best}` : '')), h('b', {}, `$${g.money}`)), h('div', { class: 'badges' }, this.badge(), h('button', { class: 'btn', onclick: () => this.career() }, 'Stats')),
       h('div', { class: 'stack' }, G.career.d.round ? h('button', { class: 'btn go', onclick: () => G.resume() }, `Back to hole ${G.career.d.round.r.i + 1}`) : null, h('button', { class: G.career.d.round ? 'btn' : 'btn go', onclick: () => this.play() }, G.career.d.round ? 'Start a new round' : 'Play nine'),
         h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, known ? 'Range' : 'Range: start here'), h('button', { class: 'btn', onclick: () => G.toGreen() }, 'Practice green'), h('button', { class: 'btn', onclick: () => this.records() }, 'Records'), h('button', { class: 'btn', onclick: () => this.golfer() }, G.career.lv.pts ? `Golfer: ${G.career.lv.pts} ${G.career.lv.pts === 1 ? 'point' : 'points'}` : 'Your golfer'), all && h('button', { class: 'btn', onclick: () => this.season() }, 'Season'), all && h('button', { class: 'btn', onclick: () => this.clan() }, G.career.d.crew ? G.career.d.crew.name : 'Your crew'), h('button', { class: 'btn', onclick: () => this.friends() }, 'Friends'), (all || G.net.me) && h('button', { class: 'btn', onclick: () => this.cups() }, 'Tournaments'), h('button', { class: 'btn', onclick: () => this.shop() }, 'Pro shop'), all && h('button', { class: 'btn', onclick: () => G.garage() }, 'Cart shop')), all ? null : h('p', { class: 'later' }, `Finish nine and the rest of the clubhouse opens: seasons, crews${G.net.me ? '' : ', tournaments'} and the cart shop.`),
-        h('button', { class: 'btn quiet', onclick: () => (G.net.me ? this.me() : this.login(() => this.home())) }, G.net.me ? `Logged in as ${G.net.me.name}` : 'Log in to save your golfer'),
+        h('button', { class: all && !G.net.me && G.career.d.world ? 'btn keep' : 'btn quiet', onclick: () => (G.net.me ? this.me() : this.login(() => this.home())) }, G.net.me ? `Logged in as ${G.net.me.name}` : 'Log in to save your golfer'),
         h('button', { class: 'btn quiet', onclick: (e) => { const m = (G.career.d.muted = !G.career.d.muted); G.sfx.setMuted(m); G.career.save(); e.currentTarget.textContent = m ? 'Sound is off' : 'Sound is on'; } }, G.career.d.muted ? 'Sound is off' : 'Sound is on'))));
     G.pull().then(() => { if (el.isConnected) { G.fetchNews(el); this.payday(el); } });
   }
@@ -396,8 +398,9 @@ export class Menus {
 
   // which game to play, once you are standing on the course
   games() {
-    const G = this.g, m = G.career.g.money, c = courseInfo(G.course.id), go = (mode) => G.startRound(mode), skin = 20 * c.k, fee = 100 * c.k;
-    this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about), c.id === 'moon' ? null : this.skyPick({ ...G.sky }, (k) => G.weather(k.n, k.r)),
+    const G = this.g, m = G.career.g.money, c = courseInfo(G.course.id), go = (mode) => G.startRound(mode), skin = 20 * c.k, fee = 100 * c.k, u = G.today(c.id);
+    G.weather(); // back to today, whatever the last round was played in
+    this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about), h('p', { class: 'cast' }, `${forecast(c.id, u, G.course.data.wind)} Everyone gets the same pins and wind until midnight.`), c.id === 'moon' ? null : this.skyPick({ ...G.sky }, (k) => { G.skyMine = { n: k.n, r: k.r }; G.weather(k.n, k.r); }),
       h('div', { class: 'stack' },
         h('button', { class: 'btn go', onclick: () => go('casual') }, 'Play for the record'),
         h('button', { class: 'btn', onclick: () => this.locals() }, 'Play a local'),
@@ -409,13 +412,30 @@ export class Menus {
 
   // the regulars at this course, easiest first
   locals() {
-    const G = this.g, C = G.career, L = C.g.locals || {}, id = G.course.id, all = localsOf(id), won = all.filter((q) => L[q.id] && L[q.id].w).length;
-    this.page('The regulars', h('p', {}, won === 3 ? `You have beaten everyone at ${courseInfo(id).name}. They want their money back.` : `Nine holes, low score takes the money. Beat all three and they pass the hat for $${CROWN * courseInfo(id).k} more.`),
+    const G = this.g, C = G.career, L = C.g.locals || {}, id = G.course.id, all = localsOf(id), won = all.filter((q) => L[q.id] && (L[q.id].s ?? L[q.id].w)).length;
+    this.page('The regulars', h('p', {}, won === 3 ? `You have beaten everyone at ${courseInfo(id).name}. They want their money back.` : `Beat all three straight up, no strokes, and they pass the hat for $${CROWN * courseInfo(id).k} more.`),
       all.map((q) => {
         const s = stakeFor(G, q.rung), r = L[q.id];
-        return h('button', { class: 'item local', onclick: () => { G.sfx.tick(); G.startRound('match', { who: [q], round: { wager: s } }); } }, h('i', { class: 'face', style: `background:${q.look.shirt}` }, h('img', { alt: '', 'data-face': q.id })), h('div', {}, h('b', {}, q.name), h('small', {}, `${q.tag}.`), r ? h('small', { class: r.w ? 'next' : '' }, `You have won ${r.w}, lost ${r.l}`) : null), h('div', { class: 'v' }, `$${s}`));
+        return h('button', { class: 'item local', onclick: () => { G.sfx.tick(); this.wager(q); } }, h('i', { class: 'face', style: `background:${q.look.shirt}` }, h('img', { alt: '', 'data-face': q.id })), h('div', {}, h('b', {}, q.name), h('small', {}, `${q.tag}.`), r ? h('small', { class: r.w ? 'next' : '' }, `You have won ${r.w}, lost ${r.l}`) : null), h('div', { class: 'v' }, `$${s}`));
       }), h('button', { class: 'btn wide', style: 'margin-top:14px', onclick: () => this.games() }, 'Other games'));
     G.faces(all, this.el);
+  }
+
+  // what you are playing one of them for
+  wager(q) {
+    const G = this.g, C = G.career, id = G.course.id, s = stakeFor(G, q.rung), H = C.courseHcp(id), d = strokes([H, H === null ? null : q.hcp], id), r = (C.g.locals || {})[q.id], who = short(q.name);
+    let kind = GAMES[C.d.game] ? C.d.game : 'match';
+    const box = h('div', {}), seg = (L, now, fn) => h('div', { class: `tabs${L.length === 2 ? ' two' : ''}` }, L.map(([k, t]) => h('button', { type: 'button', 'aria-pressed': String(k === now), onclick: () => { G.sfx.tick(); fn(k); C.save(); draw(); } }, t)));
+    const draw = () => {
+      const on = C.d.strokes !== 0, n = d ? d.map((v) => v.reduce((a, b) => a + b, 0)) : [0, 0];
+      box.replaceChildren(seg(Object.entries(GAMES).map(([k, [t]]) => [k, t]), kind, (k) => { kind = C.d.game = k; }), h('p', {}, GAMES[kind][1]),
+        h('h2', { style: 'margin-top:20px' }, 'Strokes'), seg([[1, 'Use handicaps'], [0, 'Straight up']], on ? 1 : 0, (k) => { C.d.strokes = k; }),
+        h('p', {}, !on ? `Nobody gets anything. Beat ${who} this way and it counts toward the champion polo.` : H === null ? 'Finish nine first and you have a handicap. Until then it is straight up.' : !d ? `You and ${who} play to the same number. No strokes.` : n[0] ? `${who} gives you ${n[0]}, ${holesOf(d[0])}.` : `You give ${who} ${n[1]}, ${holesOf(d[1])}.`),
+        h('button', { class: 'btn go wide', style: 'margin-top:14px', onclick: () => G.startRound('match', { who: [q], game: kind, round: { wager: s } }) }, kind === 'nassau' ? `Tee off, three bets of $${nassau(s)}` : `Tee off for $${s}`),
+        h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.locals() }, 'Somebody else'));
+    };
+    this.page(q.name, h('p', {}, `${q.tag}.${r ? ` You have won ${r.w} and lost ${r.l}.` : ''}`), box);
+    draw();
   }
 
   // ---------- the cart shop. Tap to try it on, pay to keep it ----------
@@ -659,12 +679,12 @@ export class Menus {
   results(o) {
     const pars = o.pars, tot = (a) => a.reduce((x, y) => x + y, 0), G = this.g, C = G.career;
     // circles under par, squares over, doubled for two or more
-    const cell = (v, p) => h('td', {}, h('i', { class: v < p ? (v < p - 1 ? 'm u2' : 'm u1') : v > p ? (v > p + 1 ? 'm o2' : 'm o1') : 'm' }, String(v)));
-    const row = (n, a, cls) => h('tr', { class: cls || '' }, h('th', {}, n), a.map((v, i) => (cls === 'head' || cls === 'par' ? h('td', {}, String(v)) : cell(v, pars[i]))), h('td', { class: 'tot' }, cls === 'head' ? 'Tot' : String(tot(a))));
+    const cell = (v, p, n) => h('td', n ? { class: n > 1 ? 'dot two' : 'dot' } : {}, h('i', { class: v < p ? (v < p - 1 ? 'm u2' : 'm u1') : v > p ? (v > p + 1 ? 'm o2' : 'm o1') : 'm' }, String(v)));
+    const row = (n, a, cls, dots) => h('tr', { class: cls || '' }, h('th', {}, n), a.map((v, i) => (cls === 'head' || cls === 'par' ? h('td', {}, String(v)) : cell(v, pars[i], dots && dots[i]))), h('td', { class: 'tot' }, cls === 'head' ? 'Tot' : String(tot(a))));
     const st = o.st, fw = st.filter((q) => q.f !== null), gap = o.tot - o.rec.v, nx = C.next(o.id), full = st.length === 9;
     const stat = (v, t) => h('div', {}, h('b', {}, v), h('span', {}, t));
     this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, o.head), h('p', {}, o.text),
-      h('table', { class: 'score' }, row('Hole', pars.map((_, i) => i + 1), 'head'), row('Par', pars, 'par'), row(C.g.name, o.me, 'me'), o.opp.map((p) => row(p.name, p.scores))),
+      h('table', { class: 'score' }, row('Hole', pars.map((_, i) => i + 1), 'head'), row('Par', pars, 'par'), row(C.g.name, o.me, 'me', o.dots), o.opp.map((p) => row(p.name, p.scores, '', p.dots))), o.dots ? h('p', { class: 'tip' }, 'A dot is a stroke given on that hole.') : null,
       full ? h('div', { class: 'trio' }, stat(`${fw.filter((q) => q.f).length}/${fw.length}`, 'Fairways'), stat(`${st.filter((q) => q.g).length}/9`, 'Greens in reg'), stat(String(tot(st.map((q) => q.p))), 'Putts')) : null,
       o.hc && o.hc.now !== null ? h('div', { class: 'badge flat' }, h('b', {}, hcp(o.hc.now)), h('span', {}, 'Handicap', h('small', {}, o.hc.was === null ? 'Your first. It settles after three rounds' : o.hc.low ? 'The lowest it has ever been' : o.hc.now === o.hc.was ? 'Same as before' : `${Math.abs(o.hc.now - o.hc.was).toFixed(1)} ${o.hc.now < o.hc.was ? 'better' : 'worse'} than before`))) : null,
       o.lines.map((l) => h('p', { class: 'news' }, l)),
@@ -672,8 +692,8 @@ export class Menus {
       o.steps > 0 && h('p', {}, `You walked ${o.steps.toLocaleString('en-US')} ${o.steps === 1 ? 'step' : 'steps'}, ${miles(o.walk)}.`),
       this.climbed(o.up),
       h('p', {}, !o.took && gap > 0 ? `${gap} off the course record${nx ? `. Next up: ${poss(nx.name)} ${nx.v}, worth $${nx.pay}` : ''}.` : o.took ? 'The course record is yours.' : gap === 0 ? 'That ties the course record. One better takes it.' : 'Lower than the course record.'),
-      h('button', { class: 'btn go wide', onclick: () => { G.lobby(); if (o.cup) this.cupBoard(o.cup); else if (o.live) this.friends(); else this.games(); } }, o.cup ? 'Leaderboard' : o.live ? 'Play with friends again' : 'Play it again'),
-      h('div', { class: 'cols', style: 'margin-top:10px' }, h('button', { class: 'btn', onclick: () => G.brag.round(o) }, 'Share your card'), h('button', { class: 'btn', 'data-back': true, onclick: () => this.home() }, 'Clubhouse')))));
+      h('button', { class: 'btn go wide', onclick: () => this.leave(() => { G.lobby(); if (o.cup) this.cupBoard(o.cup); else if (o.live) this.friends(); else this.games(); }) }, o.cup ? 'Leaderboard' : o.live ? 'Play with friends again' : 'Play it again'),
+      h('div', { class: 'cols', style: 'margin-top:10px' }, h('button', { class: 'btn', onclick: () => G.brag.round(o) }, 'Share your card'), h('button', { class: 'btn', 'data-back': true, onclick: () => this.leave(() => this.home()) }, 'Clubhouse')))));
   }
 }
-export { LOCALS, toPar, S };
+export { toPar, S };

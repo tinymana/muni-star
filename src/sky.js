@@ -279,7 +279,7 @@ export const Weather = {
   // called each frame by render
   sky_(cam, px) {
     if (this.wet && this.rain) {
-      const a = Math.PI / 2 - (this.flagYaw || 0), k = clamp((this.windMph || 5) * 0.16, 0.3, 3.2);
+      const w = this.steady || { mph: 5, yaw: 0 }, a = Math.PI / 2 - w.yaw, k = clamp(w.mph * 0.16, 0.3, 3.2);
       this.rainU.uDrift.value.set(Math.sin(a) * k, -Math.cos(a) * k);
       this.rainU.uPx.value = px;
     }

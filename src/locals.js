@@ -2,6 +2,7 @@
 import { S } from './course.js';
 import { CLUBS, makeLaunch, simulate, BallSim } from './physics.js';
 import { SKINS, HAIRCOL, EYES, FABRIC } from './human.js';
+import { slopeAt } from './shots.js';
 import { clamp, lerp, toYards } from './util.js';
 
 const W = FABRIC;
@@ -61,8 +62,32 @@ export const TALK = {
   kess: { hi: 'There\u2019s no home advantage here. Except mine.', good: 'Target acquired.', bad: 'That did not happen. That\u2019s an order.', you: 'Impressive. Do not get used to it.', win: 'Undefeated. Dismissed.', lose: 'At ease, champion. You\u2019ve earned it.', gim: 'Conceded. Carry on.', wave: 'Permission to pass. Granted.', fore: 'Hold your fire!' },
 };
 // what a match costs: easy, middle, hard
+// what they say when there is money to be made on the tee. Recorded separately, in bets_<course>.mp3
+const WAGER = {
+  duck: ['Closest to the pin. I feel lucky.', 'Long drive. Mine might even land on this hole.', 'Press! No idea what it means. Press!'],
+  tiny: ['Closest to the pin. I can do small, too.', 'Long drive. Come on. You know you want to.', 'Press, man. I\u2019m just warming up.'],
+  pak: ['Closest to the pin. Bring your wallet.', 'Long drive. In the fairway. I insist.', 'I would like to press. Thank you.'],
+  dusty: ['Closest to the pin, kid. Rattlesnakes don\u2019t count.', 'Long drive. The ground\u2019s hard out here.', 'I\u2019ve been down worse than this. Press.'],
+  rattler: ['Closest to the pin. Don\u2019t look at me. Look at the pin.', 'Long drive. I\u2019ll try not to cough.', 'I press. Hear that rattle?'],
+  lupe: ['Closest to the pin. Easy money.', 'Long drive. I had a big breakfast.', 'Press. Now we play.'],
+  skip: ['Closest to the pin. Mind the breeze.', 'Long drive, sailor. Wind\u2019s behind you. Probably.', 'I press. The tide always comes back.'],
+  renfro: ['Closest to the pin. Pick a spot and commit.', 'Long drive. Hips first, then hands.', 'We\u2019re behind, so we press. Let\u2019s go!'],
+  nell: ['Nearest the pin, dear?', 'Long drive. Don\u2019t you laugh.', 'I believe I\u2019ll press, dear.'],
+  boomer: ['Closest to the pin! Small charge!', 'Long drive! Big charge!', 'Press! Light the fuse!'],
+  walt: ['Closest to the pin. I\u2019ve seen them all. Show me one.', 'Long drive. Ladies and gentlemen, on the tee.', 'The starter would like to press.'],
+  gwen: ['Closest to the pin. Long is dead, by the way.', 'Long drive. Miss it and wave goodbye.', 'Press. I like it out on the edge.'],
+  gator: ['Closest to the hole. Not the water hole.', 'Long drive. Keep it dry and it counts.', 'I press. Never turn your back on a gator.'],
+  maxie: ['Closest to the pin, darling. Make it pretty.', 'Long drive. Give them a show.', 'I\u2019m pressing. And I look good doing it.'],
+  finch: ['Closest to the pin. I have done the geometry.', 'Long drive. Launch angle is everything.', 'The odds have shifted. I press.'],
+  zip: ['Closest to the pin! Allow for floating.', 'Long drive! See you in orbit!', 'Press! What goes up, man.'],
+  reyes: ['Closest to the pin. Soft landing wins.', 'Long drive. You are cleared for launch.', 'Changing course. I\u2019m pressing.'],
+  kess: ['Closest to the pin. I want a direct hit.', 'Long drive. Fire at will.', 'Reinforcements. I press.'],
+};
+for (const k in WAGER) [TALK[k].pin, TALK[k].long, TALK[k].press] = WAGER[k];
+// what each of them plays to over nine at home. From a few hundred rounds with nobody watching
+const HCP = { duck: 5, tiny: 1, pak: -6, dusty: 5, rattler: 0, lupe: -6, skip: 6, renfro: 2, nell: -2, boomer: 7, walt: 3, gwen: -1, gator: 17, maxie: 8, finch: 4, zip: 1, reyes: -1, kess: -3 };
 export const STAKE = [40, 90, 200];
-export const localsOf = (id) => LOCALS_BY[id].map((q, i) => ({ ...q, line: TALK[q.id].hi, rung: i, eyes: EYES[i] }));
+export const localsOf = (id) => LOCALS_BY[id].map((q, i) => ({ ...q, line: TALK[q.id].hi, rung: i, hcp: HCP[q.id], eyes: EYES[i] }));
 export const CROWN = 300; // for beating all three
 
 const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.2832 * r());
@@ -92,7 +117,7 @@ export function think(G, who, ball, first, r = Math.random) {
   if (lie === S.SAND && ci < 11 && d < 90) ci = 11;
   const club = CLUBS[ci], go = reach(club) * rough * 1.04 >= d, t = go ? pin : c.target(hole, ball.x, ball.z, reach(club) * 0.95), tx = t.x, tz = t.z, D = Math.hypot(tx - ball.x, tz - ball.z);
   let aim = Math.atan2(tx - ball.x, -(tz - ball.z)), p = clamp(D / reach(club) / rough, 0.08, 1);
-  const L = (a, q, dev, rand) => makeLaunch({ club, power: q, dev, heading: a, lie: lie === S.TEE || lie === S.PATH ? S.FAIRWAY : lie, rand, mods: { power: who.len, noise: 0.6 + bad, rough: 0.7, sand: 0.7 } });
+  const L = (a, q, dev, rand) => makeLaunch({ club, power: q, dev, heading: a, lie: lie === S.TEE || lie === S.PATH ? S.FAIRWAY : lie, rand, mods: { power: who.len, noise: 0.6 + bad, rough: 0.7, sand: 0.7, stance: 0.6 + bad }, slope: slopeAt(c, ball.x, ball.z, a) });
   let last = null;
   for (let i = 0; i < 4; i++) {
     last = simulate(c, ball, L(aim, p, 0, null), w, { trees: false, cup: false, every: 90 });
