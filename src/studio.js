@@ -193,7 +193,7 @@ export class Studio {
 
   portrait(key, look) {
     return this.take(`face:${key}`, 96, 96, async () => {
-      const d = await loadBody(look.sex || 'male'), m = new Human(d, { ...look, hand: 'right' });
+      const d = await loadBody(look.sex || 'male', look), m = new Human(d, { ...look, hand: 'right' });
       m.idle(0.4);
       m.root.updateMatrixWorld(true);
       const hd = m.B.head.getWorldPosition(new THREE.Vector3()).y + 0.085;

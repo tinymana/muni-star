@@ -109,6 +109,8 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 Python 3 with `bpy numpy scipy pillow numba`.
 
 - `tools/blender/build_golfers.sh` builds both golfers. Needs a clone of [MPFB](https://github.com/makehumancommunity/mpfb2) for the base mesh.
+- `tools/blender/hair.py SEX MODELS OUT` fits MakeHuman's hair, eyebrows and lashes to both golfers, one small file for each style. MODELS is the `proxies` folder of the `makehuman-data` npm package. The game fetches a style the first time somebody has it.
+- `tools/staff.py` cuts the recordings of each course's staff. Their looks and words are in `src/staff.js`.
 - `tools/blender/props.py <out>` and `plants.py <out>` build the cart, clubs, buildings and plants.
 - `tools/course/bake.py <course> assets/courses/<course>` bakes a course from its definition in `tools/course/<course>.py`. New courses describe holes by length, turns and hazards; `layout.py` finds room for them and draws the cart paths.
 - `tools/course/pano.py assets/courses/<course> @<course>` paints its sky and horizon.
@@ -122,4 +124,4 @@ Python 3 with `bpy numpy scipy pillow numba`.
 
 ## Credits
 
-Golfer base mesh and rig: MakeHuman / MPFB, CC0. three.js: MIT. Fonts: Kanit and Barlow Condensed, OFL. Sound effects, voice and music: made with ElevenLabs. Logo and key art: Tiny Mana Studios.
+Golfer base mesh and rig, hair, eyebrows and eyelashes: MakeHuman / MPFB, CC0. three.js: MIT. Fonts: Kanit and Barlow Condensed, OFL. Sound effects, voice and music: made with ElevenLabs. Logo and key art: Tiny Mana Studios.

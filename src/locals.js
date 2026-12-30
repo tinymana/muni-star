@@ -5,6 +5,7 @@ import { SKINS, HAIRCOL, EYES, FABRIC } from './human.js';
 import { slopeAt } from './shots.js';
 import { clamp, lerp, toYards } from './util.js';
 import { initials } from './ball.js';
+import { rollFace, hash } from './wear.js';
 
 const W = FABRIC;
 const man = (o) => ({ sex: 'male', hair: 'short', hat: 'cap', bottom: 'pants', ...o }), woman = (o) => ({ sex: 'female', hair: 'tail', hat: 'visor', bottom: 'pants', ...o });
@@ -41,6 +42,7 @@ export const LOCALS_BY = {
     { id: 'kess', name: 'Major Kessler', skill: 0.96, len: 1.05, tag: 'Undefeated above sea level', look: man({ build: 0.1, face: 3, age: 0.45, skin: SKINS[1], hair: 'short', hairColor: HAIRCOL[6], hat: 'none', shirt: W[0], shirt2: W[3], pattern: 'stripes', bottomColor: W[0], shoes: W[1], height: 1.03 }) },
   ],
 };
+for (const c in LOCALS_BY) for (const w of LOCALS_BY[c]) w.look.fx = w.look.fx || rollFace(hash(w.id), 0.9);
 // what they draw on their golf balls. Everybody else just uses initials
 const MARKS = { duck: '1s0', walt: '0s4', pak: '0l.1d99', maxie: '1p11tMt9.1pt11M19', zip: '2d99.2dZ9.2dj9', finch: '0tPF.0l' };
 export const markFor = (w) => MARKS[w.id] || `${w.id.length % 4}t${initials(w.name)}`;

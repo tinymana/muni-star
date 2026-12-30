@@ -6,6 +6,7 @@ import { faceOf } from './faces.js';
 import { clamp, lerp, smoothstep, fetchBin, loadImage } from './util.js';
 import { crest } from './merch.js';
 import { holdOf, HOLDS, SLIDE } from './grip.js';
+import { shapeOf, glasses, oddHead, backPrint, inkOn } from './wear.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const Q = () => new THREE.Quaternion();
@@ -28,7 +29,13 @@ function tex(url, srgb = false) {
   return cache[url];
 }
 
-export async function loadBody(sex, base = 'assets/golfer/') {
+// a body, and if you say who for, everything that person has on
+export async function loadBody(sex, look, base = 'assets/golfer/') {
+  const d = await bodyOf(sex, base), p = look && d.need({ ...DEFAULT_LOOK, ...look });
+  if (p) await p.catch(() => {});
+  return d;
+}
+function bodyOf(sex, base) {
   const key = 'body-' + sex;
   if (cache[key]) return cache[key];
   cache[key] = (async () => {
@@ -42,11 +49,42 @@ export async function loadBody(sex, base = 'assets/golfer/') {
       tex(`${base}eye.png`),
       ...names.map((n) => tex(`${base}${sex}_${n}_n.webp`)),
     ]);
+    const { head, parts } = unpack(buf);
+    const swap = (a) => V(a[0], a[2], -a[1]);
+    const bones = head.bones.map((b) => ({ n: b.n, p: b.p, h: swap(b.h), t: swap(b.t) }));
+    const normals = {};
+    names.forEach((n, i) => (normals[n] = nm[i]));
+    const at = (n) => bones.find((b) => b.n === n).h;
+    const data = { sex, bones, parts, morphs: head.morphs, waist: head.waist, sew: head.sew, rest: { neck: at('neck_01'), thigh: at('thigh_l'), knee: at('calf_l'), foot: at('foot_l'), elbow: at('lowerarm_l'), wrist: at('hand_l'), mid: at('middle_01_l'), index: at('index_01_l'), pinky: at('pinky_01_l') }, tex: { h0, h1, b0, hair, eye, normals, hairs: { old: hair } } };
+    // the rest of the wardrobe comes in its own file, the first time somebody wears any of it
+    data.extra = () => data.more || (data.more = Promise.all([fetchBin(`${base}${sex}_x.bin`), tex(`${base}${sex}_shirtOut_n.webp`), tex(`${base}${sex}_hoodie_n.webp`)]).then(([b, a, c]) => {
+      Object.assign(parts, unpack(b).parts);
+      normals.shirtOut = a;
+      normals.hoodie = c;
+      data.all = true;
+    }).catch((e) => { data.more = null; throw e; }));
+    // hair and eyebrows come one style at a time, for whoever has them. One that will not load leaves you bald, not stuck
+    data.hair = {};
+    const going = {}, get = (n) => going[n] || (going[n] = fetchBin(`${base}hair/${sex}_${n}.bin`).then(async (b) => {
+      const q = unpack(b).parts;
+      await Promise.all([...new Set(Object.values(q).map((o) => o.t))].map(async (t) => { data.tex.hairs[t] = await tex(`${base}hair/${t}.webp`); }));
+      data.hair[n] = q;
+    }).catch(() => (data.hair[n] = {})));
+    // what still has to arrive before this look can be put on, or null when it is all here
+    data.need = (L) => {
+      const jobs = [styleOf(L), `brow${browOf(L)}`, 'lash', L.stache && sex === 'male' && 'stache'].filter((n) => n && !data.hair[n]).map(get);
+      if (!data.all && wantsMore(L)) jobs.push(data.extra());
+      return jobs.length ? Promise.all(jobs) : null;
+    };
+    return data;
+  })();
+  cache[key].catch(() => delete cache[key]);
+  return cache[key];
+}
+function unpack(buf) {
     const hl = new Uint32Array(buf, 0, 1)[0];
     const head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, hl)));
     const o0 = 4 + hl;
-    const swap = (a) => V(a[0], a[2], -a[1]);
-    const bones = head.bones.map((b) => ({ n: b.n, p: b.p, h: swap(b.h), t: swap(b.t) }));
     const parts = {};
     for (const p of head.parts) {
       const q = new Uint16Array(buf, o0 + p.pos, p.nv * 3);
@@ -70,18 +108,11 @@ export async function loadBody(sex, base = 'assets/golfer/') {
         M: p.mo.map((o) => (o < 0 ? null : new Int8Array(buf, o0 + o, p.nv * 3))),
       };
     }
-    const normals = {};
-    names.forEach((n, i) => (normals[n] = nm[i]));
-    const at = (n) => bones.find((b) => b.n === n).h;
-    return { sex, bones, parts, morphs: head.morphs, waist: head.waist, sew: head.sew, rest: { thigh: at('thigh_l'), foot: at('foot_l'), elbow: at('lowerarm_l'), wrist: at('hand_l'), mid: at('middle_01_l'), index: at('index_01_l'), pinky: at('pinky_01_l') }, tex: { h0, h1, b0, hair, eye, normals } };
-  })();
-  cache[key].catch(() => delete cache[key]);
-  return cache[key];
+    return { head, parts };
 }
-
-function buildGeometry(part, morphNames, shape, press) {
-  const n = part.nv;
-  const P = part.P.slice();
+// one part of the body in somebody's own shape
+function shaped(part, morphNames, shape) {
+  const P = part.P.slice(), n = part.nv;
   part.M.forEach((m, k) => {
     const w = shape[morphNames[k]] || 0;
     if (!m || !w) return;
@@ -92,7 +123,12 @@ function buildGeometry(part, morphNames, shape, press) {
       P[i * 3 + 2] -= m[i * 3 + 1] * s;
     }
   });
-  if (press) press(P);
+  return P;
+}
+
+function buildGeometry(part, morphNames, shape, press, still) {
+  const n = part.nv, P = shaped(part, morphNames, shape), under = press ? new Uint8Array(n) : null;
+  if (press) press(P, under, still);
   const N = new Float32Array(n * 3);
   const S = part.S, I = part.I;
   if (part.N) {
@@ -122,7 +158,7 @@ function buildGeometry(part, morphNames, shape, press) {
   }
   const nr = part.nr;
   const pos = new Float32Array(nr * 3), nor = new Float32Array(nr * 3), uv = new Float32Array(nr * 2), ao = new Uint8Array(nr);
-  const shoe = part.n === 'shoes' || part.n === 'soles' || part.n === 'laces'; // baked against each other, they come out too dark at the join
+  const shoe = part.n === 'feet' || part.n === 'shaft' || part.n === 'slides' || part.n === 'shoes' || part.n === 'soles' || part.n === 'laces'; // baked against each other, they come out too dark at the join
   const ji = new Uint8Array(nr * 4), jw = new Uint8Array(nr * 4);
   for (let r = 0; r < nr; r++) {
     const s = S[r];
@@ -132,7 +168,7 @@ function buildGeometry(part, morphNames, shape, press) {
     }
     uv[r * 2] = part.U[r * 2] / 65535;
     uv[r * 2 + 1] = part.U[r * 2 + 1] / 65535;
-    ao[r] = shoe ? Math.max(part.AO[s], 178) : part.n === 'polo' ? 255 - (255 - part.AO[s]) * 0.45 : part.AO[s]; // arms move, and their shade must not stay behind on the shirt
+    ao[r] = shoe ? Math.max(part.AO[s], 178) : part.n === 'polo' || part.n === 'shirtOut' || part.n === 'hoodie' ? 255 - (255 - part.AO[s]) * 0.45 : part.AO[s]; // arms move, and their shade must not stay behind on the shirt
     for (let k = 0; k < 4; k++) {
       ji[r * 4 + k] = part.J[s * 4 + k];
       jw[r * 4 + k] = part.W[s * 4 + k];
@@ -145,8 +181,15 @@ function buildGeometry(part, morphNames, shape, press) {
   g.setAttribute('aAo', new THREE.BufferAttribute(ao, 1, true));
   g.setAttribute('skinIndex', new THREE.BufferAttribute(ji, 4));
   g.setAttribute('skinWeight', new THREE.BufferAttribute(jw, 4, true));
-  g.setIndex(new THREE.BufferAttribute(part.I, 1));
-  if (part.n === 'head') {
+  let ix = part.I;
+  if (under && under.includes(1)) {
+    // what is inside the hat stays inside the hat
+    ix = [];
+    for (let t = 0; t < I.length; t += 3) if (!(under[S[I[t]]] && under[S[I[t + 1]]] && under[S[I[t + 2]]])) ix.push(I[t], I[t + 1], I[t + 2]);
+    ix = new Uint16Array(ix);
+  }
+  g.setIndex(new THREE.BufferAttribute(ix, 1));
+  if (part.n === 'head' || part.n === 'lash') {
     for (const [k, name] of [['blink', 'aBlink'], ['smile', 'aSmile']]) {
       const i = morphNames.indexOf(k), m = i < 0 ? null : part.M[i], a = new Int8Array(nr * 4);
       g.userData[k] = m ? part.ms[i] : 0;
@@ -185,16 +228,20 @@ function patch(mat, { pars = '', color = '', after = '', bump = '', rough = '', 
 }
 
 const col = (c) => new THREE.Color(c);
+// set a hair further back than it is, so the layer on top always wins
+const back = (m, k) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: k, polygonOffsetUnits: 2 * k });
 // a visor band holds the hair down: nothing under or just above it may stand proud of it
-function band(vis, low = 1, top = 2, hat = false) {
-  const n = 72, ring = (j, i) => V(vis.P[(j * n + i) * 3], vis.P[(j * n + i) * 3 + 1], vis.P[(j * n + i) * 3 + 2]), mid = V();
+function band(P0, low = 1, top = 2, hat = false) {
+  const n = 72, ring = (j, i) => V(P0[(j * n + i) * 3], P0[(j * n + i) * 3 + 1], P0[(j * n + i) * 3 + 2]), mid = V();
   for (let i = 0; i < n; i++) mid.addScaledVector(ring(low, i), 1 / n);
-  return (P) => {
+  return (P, under, still) => {
     for (let i = 0; i < P.length; i += 3) {
       const x = P[i] - mid.x, z = P[i + 2] - mid.z, t = ((Math.atan2(x, z) / (2 * Math.PI)) * n + n) % n, a = Math.floor(t) % n, b = (a + 1) % n, f = t - Math.floor(t);
       const lo = ring(low, a).lerp(ring(low, b), f), hi = ring(top, a).lerp(ring(top, b), f), h = (P[i + 1] - lo.y) / (hi.y - lo.y), r = Math.hypot(x, z);
       if (h < -0.7 || (h > 1.9 && !hat)) continue;
-      const u = clamp(h, 0, 1), R = lerp(Math.hypot(lo.x - mid.x, lo.z - mid.z), Math.hypot(hi.x - mid.x, hi.z - mid.z), u) - (hat ? 0.006 : 0.0045) + 0.012 * Math.max(0, h > 0.5 ? (hat ? 0 : h - 1) : -h) ** 1.2 - (hat && h > 1 ? 0.02 * (h - 1) : 0);
+      if (hat && h > (still ? 1.3 : 0.95)) under[i / 3] = 1;
+      if (still) continue;
+      const u = clamp(h, 0, 1), R = lerp(Math.hypot(lo.x - mid.x, lo.z - mid.z), Math.hypot(hi.x - mid.x, hi.z - mid.z), u) - (hat ? 0.003 + 0.005 * u : 0.0045) + 0.012 * Math.max(0, h > 0.5 ? (hat ? 0 : h - 1) : -h) ** 1.2 - (hat && h > 1 ? 0.02 * (h - 1) : 0);
       if (r > R) {
         P[i] = mid.x + (x * R) / r;
         P[i + 2] = mid.z + (z * R) / r;
@@ -202,22 +249,26 @@ function band(vis, low = 1, top = 2, hat = false) {
     }
   };
 }
-function skinMaterial(maps, look, headUv, face) {
+// the lighter swatches are how skin looks, not how much light it throws back; in full sun they would burn out to white
+const toneOf = (c) => { const k = col(c), l = k.r * 0.3 + k.g * 0.59 + k.b * 0.11; return k.multiplyScalar(1 - 0.36 * smoothstep(0.12, 0.62, l)); };
+function skinMaterial(maps, look, headUv, face, sock) {
   const u = {
-    uTone: { value: col(look.skin) }, uHair: { value: col(look.hairColor) }, uBeard: { value: look.beard || 0 }, uBuzz: { value: look.hair === 'bald' ? 0.12 : 0.92 },
+    uTone: { value: toneOf(look.skin) }, uHl: { value: look.front === undefined ? new THREE.Vector3(0.30, 0.62, 9) : new THREE.Vector3(0.66, 0.96, look.front) }, uHair: { value: strand(look.hairColor) }, uBeard: { value: look.beard || 0 }, uBuzz: { value: look.hair === 'bald' ? 0.12 : 0.92 },
     uS0: { value: headUv ? maps.h0 : maps.b0 }, uS1: { value: maps.h1 },
+    uCol: { value: look.collar || -9 }, uFk: { value: new THREE.Vector4(look.freckles || 0, look.sun || 0, look.age || 0, look.ey || 0) }, uSk: { value: sock ? sock.at : new THREE.Vector4(-9, 0, 0, 0) }, uSkA: { value: col(sock ? sock.c : '#fff') }, uSkB: { value: col(sock ? sock.c2 : '#fff') },
   };
   if (face) Object.assign(u, face);
-  return patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.56, metalness: 0 }), {
+  // skin gives way to whatever is worn over it
+  return patch(back(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.56, metalness: 0 }), 1), {
     uniforms: u,
     // lids and the corners of the mouth
-    vpars: face ? 'attribute vec4 aBlink; attribute vec4 aSmile; uniform float uBlink; uniform float uSmile;' : '',
-    vert: face ? 'transformed += aBlink.xyz * uBlink + aSmile.xyz * uSmile;' : '',
+    vpars: face ? 'attribute vec4 aBlink; attribute vec4 aSmile; uniform float uBlink; uniform float uSmile;' : sock ? 'uniform vec4 uSk;' : '',
+    vert: face ? 'transformed += aBlink.xyz * uBlink + aSmile.xyz * uSmile;' : sock ? 'transformed += objectNormal * 0.0035 * step(position.y, uSk.x);' : '',
     // pores up close, gone before they can shimmer
     bump: `float pf = 1.0 - smoothstep(0.00012, 0.0007, length(fwidth(vRest)));
       if (pf > 0.0) { vec3 pq = vRest * 1500.0; normal = normalize(normal + (vec3(bn(pq.xy), bn(pq.yz + 7.0), bn(pq.zx + 3.0)) - 0.5) * 0.17 * pf); }`,
     rough: `roughnessFactor = mix(0.66, 0.50, clamp(s0.g * 1.3, 0.0, 1.0)) + (bn(vRest.xy * 260.0) - 0.5) * 0.10;${headUv ? ' roughnessFactor = mix(roughnessFactor, 0.40, s1.b * 0.8); roughnessFactor = mix(roughnessFactor, 0.85, clamp(max(s0.b, s1.r * uBeard), 0.0, 1.0));' : ''}`,
-    pars: `uniform vec3 uTone; uniform vec3 uHair; uniform float uBeard; uniform float uBuzz; uniform sampler2D uS0; uniform sampler2D uS1;
+    pars: `uniform vec4 uFk; uniform float uCol; uniform vec3 uHl; ${sock ? 'uniform vec4 uSk; uniform vec3 uSkA; uniform vec3 uSkB;' : ''} uniform vec3 uTone; uniform vec3 uHair; uniform float uBeard; uniform float uBuzz; uniform sampler2D uS0; uniform sampler2D uS1;
       float bh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float bn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(bh(i), bh(i + vec2(1.0, 0.0)), f.x), mix(bh(i + vec2(0.0, 1.0)), bh(i + vec2(1.0, 1.0)), f.x), f.y); }`,
     color: `${headUv ? 'vec2 suv = vec2((vUv0.x - 0.625) / 0.375, (vUv0.y - 0.14) / 0.70);' : 'vec2 suv = vUv0;'}
@@ -243,8 +294,19 @@ function skinMaterial(maps, look, headUv, face) {
       }
       // the hairline is short strands, not a painted edge
       float hs = bn(vec2(vRest.x / 0.0011, vRest.y / 0.0050 + vRest.z * 90.0)) * 0.6 + bn(vec2(vRest.x / 0.0024 + 9.0, vRest.y / 0.0085)) * 0.4;
-      skin = mix(skin, uHair * mix(0.30, 0.62, hs), smoothstep(0.30, 0.62, s1.g * 1.25 - hs * 0.42) * uBuzz);
-      skin = mix(skin, uHair * 0.45, clamp(s0.b * 1.1, 0.0, 0.94));` : ''}
+      skin = mix(skin, uHair * mix(0.30, 0.62, hs), smoothstep(uHl.x, uHl.y, s1.g * 1.25 - hs * 0.42) * uBuzz * (1.0 - smoothstep(uHl.z - 0.016, uHl.z - 0.004, vRest.z + hs * 0.006)));
+      skin = mix(skin, uHair * 0.45, clamp(s0.b * 0.8, 0.0, 0.8));
+      // years outdoors: a darker, redder nose and cheeks, spots, and lines across the forehead and out from the eyes
+      float fr = smoothstep(0.02, 0.07, vRest.z), hy = vRest.y - uFk.w;
+      skin = mix(skin, skin * vec3(0.93, 0.80, 0.72), uFk.y * (0.35 + 0.65 * s0.g) * fr);
+      float fk = bn(vRest.xy * 640.0) * 0.6 + bn(vRest.xy * 1450.0 + 9.0) * 0.4, fz = exp(-pow(hy + 0.030, 2.0) / 0.00055) * fr * (1.0 - s1.b) * (1.0 - s1.g);
+      skin = mix(skin, skin * vec3(0.66, 0.50, 0.42), smoothstep(0.60, 0.72, fk) * fz * uFk.x);
+      float ln = hy - 0.047 + bn(vec2(vRest.x * 26.0, 3.0)) * 0.006, fl = 0.0; for (int i = 0; i < 3; i++) fl = max(fl, exp(-pow((ln - float(i) * 0.0105) / 0.0011, 2.0)));
+      fl *= smoothstep(0.055, 0.025, abs(vRest.x)) * smoothstep(0.35, 0.9, bn(vRest.xy * vec2(70.0, 40.0)) + 0.35);
+      vec2 cf = vec2(abs(vRest.x) - 0.047, hy); float cr = length(cf), ca = atan(cf.y, cf.x); fl = max(fl, exp(-pow((fract(ca * 2.6 + 0.5) - 0.5) / 0.09, 2.0)) * smoothstep(0.003, 0.007, cr) * smoothstep(0.022, 0.010, cr) * step(abs(ca), 0.62));
+      skin *= 1.0 - 0.30 * fl * fr * smoothstep(0.35, 1.0, uFk.z);
+      skin *= mix(0.22, 1.0, smoothstep(uCol, uCol + 0.03, vRest.y));` : ''}
+      ${sock ? `if (vRest.y < uSk.x) { float sy = uSk.x - vRest.y, rib = 0.88 + 0.12 * sin(atan(vRest.x - sign(vRest.x) * uSk.w, vRest.z - uSk.z) * 46.0); skin = (uSk.y > 0.5 && (abs(sy - 0.030) < 0.008 || abs(sy - 0.054) < 0.008) ? uSkB : uSkA) * rib; }` : ''}
       diffuseColor.rgb = skin;`,
     // light bleeding through skin at the shadow edge
     after: `float ndl = dot(normal, uSunView);
@@ -252,6 +314,7 @@ function skinMaterial(maps, look, headUv, face) {
   });
 }
 // where the needle went. One shader sews every garment from the body it was cut on: k 1 shirt, 2 trousers, 3 shoes, 0 nothing
+const PATS = { solid: 0, stripes: 1, block: 2, pin: 3, camo: 4, plaid: 5, floral: 6, argyle: 7, ducks: 8, flames: 9, fade: 10, hoops: 11, vest: 12, tiedye: 13 };
 const SEAMS = `uniform int uK; uniform vec3 uSl; uniform vec3 uAr; uniform vec4 uLg2; uniform vec3 uHip;
   float px() { return max(length(fwidth(vRest)), 0.00005); }
   float seam(float d) { float w = max(0.0009, px() * 0.7); return (1.0 - smoothstep(w * 0.4, w * 1.5, abs(d))) * min(1.0, 0.0022 / px()); }
@@ -275,6 +338,12 @@ const SEAMS = `uniform int uK; uniform vec3 uSl; uniform vec3 uAr; uniform vec4 
       float toe = z - 0.165 + h * 0.35, sadF = z - 0.105 - h * 0.45, sadB = z - 0.028 + h * 0.30, heel = z + 0.012 - h * 0.12;
       g = max(max(seam(toe), seam(sadF)), max(seam(sadB), seam(heel))) * 0.9;
       st = max(max(thread(toe - 0.0032, p.x + h), thread(sadF + 0.0032, h)), max(thread(sadB - 0.0032, h), thread(heel + 0.0032, h)));
+    } else if (uK == 4) {
+      // a hoodie: ribs at the hem and the cuffs, and one big pocket
+      vec3 q = vec3(ax, p.yz) - uSl; float s = dot(q, uAr), r = length(q - uAr * s), hem = p.y - uLg2.w;
+      if (ax > uHip.x + 0.12 && s > -0.052 && r < 0.1) { g = 0.16 + 0.22 * step(0.0, sin(atan(q.y, q.z) * 52.0)); g = max(g, seam(s + 0.05)); }
+      if (ax < uHip.x + 0.14 && hem < 0.046) { g = 0.14 + 0.22 * step(0.0, sin(p.x * 760.0 + p.z * 420.0)); g = max(g, seam(hem - 0.045)); }
+      if (p.z > uHip.z + 0.03 && hem > 0.05 && hem < 0.21) { float side = ax - 0.118 + max(0.0, hem - 0.10) * 0.55; g = max(g, seam(side)); if (side < 0.0) g = max(g, seam(hem - 0.195)); st = max(thread(side + 0.005, p.y), side < 0.0 ? thread(hem - 0.190, p.x) : 0.0); }
     }
     return g;
   }`;
@@ -286,30 +355,48 @@ const cut = (k, d) => {
   return { uK: { value: k }, uSl: { value: sw(w.sleeve) }, uAr: { value: sw(w.arm).normalize() }, uLg2: { value: new THREE.Vector4(R.thigh.x, R.foot.x, d.waist, foot ? R.foot.y : w.ankle) }, uHip: { value: V(R.thigh.x, R.thigh.y, foot ? R.foot.z : R.thigh.z) } };
 };
 function clothMaterial(c, rough, normalMap, look, at, k = 0, d = null) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0, side: THREE.DoubleSide });
+  // the far side throws the shadow, so cloth never blotches itself where the sun just grazes it
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: rough, metalness: 0, side: THREE.DoubleSide , shadowSide: THREE.BackSide });
   if (normalMap) {
     m.normalMap = normalMap;
     m.normalScale.set(k === 2 ? 1.0 : 0.85, k === 2 ? 1.0 : 0.85);
   }
-  const pat = look ? { solid: 0, stripes: 1, block: 2, pin: 3, camo: 4 }[look.pattern] || 0 : 0;
+  const pat = look ? PATS[look.pattern] || 0 : 0, bk = at && (look.back || look.num != null) ? backPrint(look.back, look.num, inkOn(look.pattern === 'vest' ? look.shirt2 : c)) : null;
   const hem = k === 2 && d && d.sew && !d.short;
   return patch(m, {
     // long trousers break over the front of the shoe instead of cutting into it
     vpars: hem ? 'uniform vec4 uBrk;' : '',
     vert: hem ? 'float hb = smoothstep(uBrk.x + 0.085, uBrk.x + 0.02, position.y); transformed.z += 0.020 * hb * smoothstep(-0.03, 0.045, position.z - uBrk.y); transformed.y -= 0.006 * hb;' : '',
-    uniforms: { uBrk: { value: new THREE.Vector4(d && d.sew ? d.sew.ankle : 0, d && d.rest ? d.rest.foot.z : 0, 0, 0) }, uC: { value: col(c) }, uC2: { value: col(look ? look.shirt2 : c) }, uPat: { value: pat }, ...cut(k, d), ...badge(at && look.shirtLogo, at) },
-    pars: `${SEW}${SEAMS}` + 'uniform vec3 uC; uniform vec3 uC2; uniform int uPat;\nfloat h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }\nfloat n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }',
+    uniforms: { uBrk: { value: new THREE.Vector4(d && d.sew ? d.sew.ankle : 0, d && d.rest ? d.rest.foot.z : 0, 0, 0) }, uC: { value: col(c) }, uC2: { value: col(look ? look.shirt2 : c) }, uPat: { value: pat }, uFlip: { value: look && look.hand === 'left' ? -1 : 1 }, uDen: { value: d && d.denim ? 1 : 0 }, uWa: { value: d ? d.waist : 0 }, uBack: { value: bk || crest('none') }, uBk: { value: new THREE.Vector4(...(bk ? (d.sex === 'female' ? [0.335, 0.21, 0.24, 1] : [0.445, 0.25, 0.28, 1]) : [0, 1, 1, 0])) }, ...cut(k, d), ...badge(at && look.shirtLogo, at) },
+    pars: `${SEW}${SEAMS}` + 'uniform vec3 uC; uniform vec3 uC2; uniform int uPat; uniform float uDen; uniform float uWa; uniform sampler2D uBack; uniform vec4 uBk;\nfloat h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5); }\nfloat n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h2(i), h2(i+vec2(1,0)), f.x), mix(h2(i+vec2(0,1)), h2(i+vec2(1,1)), f.x), f.y); }',
     color: `vec3 cc = uC;
       if (uPat == 1) cc = mix(uC, uC2, smoothstep(0.32, 0.36, abs(fract(vRest.y * 15.0) - 0.5)));
       else if (uPat == 2) cc = mix(uC, uC2, smoothstep(0.462, 0.466, vRest.y));
       else if (uPat == 3) cc = mix(uC, uC2, 1.0 - smoothstep(0.03, 0.05, abs(fract(vRest.y * 42.0) - 0.5)));
       else if (uPat == 4) { float a = n2(vRest.xy * 22.0 + vRest.z * 9.0); cc = mix(mix(uC, uC2, step(0.52, a)), uC * 0.55, step(0.62, n2(vRest.yx * 27.0 + 7.0))); }
+      else if (uPat > 4) {
+        // lay the print round whatever it is on, the way cloth is cut: once round the body, once round each sleeve, once round each leg
+        vec2 q = vec2(atan(vRest.x, vRest.z - uHip.z + 0.02) * 0.165, vRest.y);
+        if (uK == 1 || uK == 4) { vec3 sv = vec3(abs(vRest.x), vRest.yz) - uSl; float al = dot(sv, uAr); vec3 pr = sv - uAr * al; if (al > (uK == 1 ? -0.128 : -0.46) && length(pr) < 0.105 && abs(vRest.x) > uHip.x + 0.085) q = vec2(atan(pr.z, pr.y + pr.x) * 0.062 + 0.31, al + 0.2); }
+        else if (uK == 2 && vRest.y < uHip.y - 0.03) { float lx = mix(uLg2.x, uLg2.y, clamp((uHip.y - vRest.y) / (uHip.y - uLg2.w), 0.0, 1.0)); q.x = atan(abs(vRest.x) - lx, vRest.z - uHip.z) * 0.075 * sign(vRest.x); }
+        if (uPat == 5) { vec2 t = abs(fract(q * 13.0) - 0.5), n = abs(fract(q * 13.0 + 0.25) - 0.5); cc = mix(uC, uC2, 0.42 * step(0.27, t.x) + 0.42 * step(0.27, t.y)); cc = mix(cc, uC2 * 1.15, 0.7 * max(step(0.47, n.x), step(0.47, n.y))); }
+        else if (uPat == 6) { vec2 g = q * 15.0, i = floor(g); for (int a = 0; a < 2; a++) { vec2 o = i + float(a) * 0.5, f = g - o - 0.5 - 0.22 * (vec2(h2(o + 3.0), h2(o + 8.0)) - 0.5); f = g - floor(g + float(a) * 0.5) + float(a) * 0.5 - 0.5; vec2 id = floor(g + float(a) * 0.5) + float(a) * 17.0; f += 0.24 * (vec2(h2(id), h2(id + 5.0)) - 0.5); float r = length(f), th = atan(f.y, f.x) + h2(id + 2.0) * 6.28, pet = 0.20 + 0.11 * cos(th * 5.0), lf = 0.34 * pow(abs(cos(th * 1.0 + 1.1)), 9.0); if (h2(id + 11.0) > 0.28) { if (r < lf + 0.04) cc = mix(uC, vec3(0.10, 0.34, 0.16), 0.75); if (r < pet) cc = h2(id + 4.0) > 0.45 ? uC2 : mix(uC2, vec3(0.95, 0.93, 0.86), 0.75); if (r < 0.07) cc = mix(uC2 * 0.55, vec3(0.92, 0.62, 0.12), 0.6); } } }
+        else if (uPat == 7) { vec2 g = vec2(q.x * 11.0, q.y * 7.5), f = fract(g) - 0.5; float dm = abs(f.x) + abs(f.y); cc = mix(uC, uC2, step(dm, 0.5) * mod(floor(g.x), 2.0) * 0.95); vec2 e = abs(fract(g + 0.5) - 0.5); float ln = min(abs(e.x + e.y - 0.5), abs(e.x - e.y)); cc = mix(cc, mix(uC2, vec3(1.0), 0.4), (1.0 - smoothstep(0.012, 0.03, ln)) * step(0.4, fract((g.x + g.y) * 9.0))); }
+        else if (uPat == 8) { vec2 g = q * 17.0 + vec2(mod(floor(q.y * 17.0), 2.0) * 0.5, 0.0), f = fract(g) - 0.5; float b = length((f - vec2(-0.05, -0.08)) / vec2(0.25, 0.15)), hd = length((f - vec2(0.13, 0.11)) / 0.105), tl = length((f - vec2(-0.27, 0.0)) / vec2(0.09, 0.07)); if (min(b, min(hd, tl)) < 1.0) cc = uC2; if (length((f - vec2(0.27, 0.095)) / vec2(0.07, 0.035)) < 1.0) cc = vec3(0.90, 0.36, 0.05); if (length(f - vec2(0.16, 0.135)) < 0.022) cc = vec3(0.03); }
+        else if (uPat == 9) { float fl = uWa + 0.075 + 0.17 * pow(n2(vec2(q.x * 26.0, 4.0)), 1.6) + 0.035 * n2(q * vec2(60.0, 22.0)), h = vRest.y; vec3 hot = mix(vec3(0.98, 0.78, 0.14), vec3(0.86, 0.18, 0.05), smoothstep(uWa - 0.05, fl, h)); cc = mix(hot, uC, smoothstep(fl - 0.004, fl + 0.004, h)); cc = mix(cc, vec3(0.99, 0.90, 0.40), step(h, fl - 0.055)); }
+        else if (uPat == 10) cc = mix(uC2, uC, smoothstep(uWa - 0.02, uWa + 0.34, vRest.y));
+        else if (uPat == 11) cc = mix(uC, uC2, step(0.0, sin(vRest.y * 44.0)));
+        else if (uPat == 12) { vec3 sq = vec3(abs(vRest.x), vRest.yz) - uSl; float on = step(abs(vRest.x), uSl.x - 0.075); cc = mix(uC, uC2 * (0.9 + 0.14 * step(0.0, sin(vRest.x * 1100.0))), on); if (uK != 1) cc = uC; }
+        else if (uPat == 13) { vec2 c0 = vec2(0.02, uWa + 0.21), v0 = vec2(vRest.x, vRest.y) - c0; float rr = length(v0), sw = atan(v0.y, v0.x) + rr * 26.0 + n2(vRest.xy * 40.0) * 0.5, w0 = fract(sw / 6.28318 * 5.0); cc = w0 < 0.25 ? vec3(0.90, 0.24, 0.30) : w0 < 0.45 ? vec3(0.96, 0.72, 0.16) : w0 < 0.65 ? vec3(0.22, 0.62, 0.36) : w0 < 0.85 ? vec3(0.16, 0.44, 0.76) : uC; cc = mix(cc, vec3(0.93), 0.30 * n2(vRest.xy * 60.0)); }
+      }
+      if (uDen > 0.5) { float th0 = exp(-pow((abs(vRest.x) - uLg2.x) / 0.045, 2.0)) * smoothstep(uHip.z - 0.02, uHip.z + 0.07, vRest.z), dy = (vRest.y - uLg2.w) / (uLg2.z - uLg2.w); cc = mix(uC * 0.78, uC * 1.25 + 0.10, clamp(th0 * smoothstep(0.35, 0.6, dy) * (1.0 - smoothstep(0.75, 0.92, dy)) * 0.8 + 0.30 * n2(vRest.xy * 30.0) + 0.35 * exp(-pow((dy - 0.02) / 0.03, 2.0)), 0.0, 1.0)); cc += (n2(vec2(vRest.x * 700.0, vRest.y * 2600.0)) - 0.5) * 0.09; }
       // the weave: little cells for a knit, a fine diagonal for twill
       float wf = 1.0 - smoothstep(0.0003, 0.0011, px()), wv = uK == 2 ? sin((vRest.x + vRest.z - vRest.y * 0.9) * 3400.0) * 0.5 + 0.5 : (sin(vRest.x * 2600.0 + vRest.z * 2600.0) * sin(vRest.y * 2900.0)) * 0.5 + 0.5;
       float st, sg = sewn(st);
       diffuseColor.rgb = cc * mix(0.985, 0.90 + 0.17 * wv, wf) * (0.97 + 0.06 * n2(vRest.xy * 60.0 + vRest.z * 40.0));
       diffuseColor.rgb *= 1.0 - 0.42 * clamp(sg, -0.35, 1.0);
-      diffuseColor.rgb = mix(diffuseColor.rgb, cc * 1.25 + 0.03, st * 0.55);
+      diffuseColor.rgb = mix(diffuseColor.rgb, uDen > 0.5 ? vec3(0.62, 0.34, 0.10) : cc * 1.25 + 0.03, st * (uDen > 0.5 ? 0.9 : 0.55));
+      if (uBk.w > 0.0 && vRest.z < -0.02) { vec2 bq = vec2(-vRest.x * uFlip / uBk.y, (vRest.y - uBk.x) / uBk.z) + 0.5; if (bq.x > 0.0 && bq.x < 1.0 && bq.y > 0.0 && bq.y < 1.0) { vec4 bt = texture2D(uBack, bq); diffuseColor.rgb = mix(diffuseColor.rgb, bt.rgb * mix(0.94, 1.0, wv), bt.a * 0.96); } }
       ${SEWN}`,
     // cotton has a soft bloom at the edges
     after: `float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0); reflectedLight.indirectDiffuse += diffuseColor.rgb * rim * 0.16;`,
@@ -334,32 +421,44 @@ const gloveMaterial = (c, R) => {
       diffuseColor.rgb = uC * mix(1.0, 0.93, tab) * (1.0 - 0.45 * sh) * (1.0 - 0.6 * hole);`,
   });
 };
-const shoeMaterial = (c, d, hem) => patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, side: THREE.DoubleSide }), {
-  uniforms: { uC: { value: col(c) }, uHem: { value: hem && d.sew ? d.sew.ankle + 0.012 : 9 }, ...cut(3, d) },
-  pars: SEAMS + 'uniform vec3 uC; uniform float uHem;',
+const shoeMaterial = (c, d, hem, kind = 'golf') => patch(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, side: THREE.DoubleSide }), {
+  uniforms: { uC: { value: col(c) }, uKind: { value: { golf: 0, sneaker: 1, boots: 2, shaft: 3 }[kind] || 0 }, uHem: { value: hem && d.sew ? d.sew.ankle + 0.012 : 9 }, ...cut(kind === 'shaft' ? 0 : 3, d) },
+  pars: SEAMS + 'uniform vec3 uC; uniform float uHem; uniform int uKind;',
   // leather, with a saddle a shade darker over the laces
   color: `if (vRest.y > uHem) discard;
     float st, sg = sewn(st), z = vRest.z - uHip.z, h = vRest.y - uLg2.w, sad = step(0.0, z - 0.028 + h * 0.30) * step(z - 0.105 - h * 0.45, 0.0), hl = step(z + 0.012 - h * 0.12, 0.0);
-    diffuseColor.rgb = uC * mix(1.0, 0.9, max(sad, hl * 0.8)) * (1.0 - 0.42 * sg); diffuseColor.rgb = mix(diffuseColor.rgb, uC * 0.9 + 0.08, st * 0.6);`,
+    diffuseColor.rgb = uC * mix(1.0, 0.9, max(sad, hl * 0.8)) * (1.0 - 0.42 * sg); diffuseColor.rgb = mix(diffuseColor.rgb, uC * 0.9 + 0.08, st * 0.6);
+    if (uKind == 1) { float cap0 = step(0.150 - h * 0.4, z), band0 = step(abs(z - 0.045 - h * 0.9), 0.007) + step(abs(z - 0.068 - h * 0.9), 0.007); vec3 wh = vec3(0.92, 0.91, 0.87); diffuseColor.rgb = mix(uC, wh, clamp(cap0 + band0 * step(0.028, abs(abs(vRest.x) - uLg2.y)), 0.0, 1.0)) * (1.0 - 0.3 * sg); }
+    if (uKind == 2) diffuseColor.rgb = uC * (0.92 + 0.10 * sin(z * 90.0) * sin(h * 70.0)) * (1.0 - 0.35 * sg);
+    if (uKind == 3) { float a0 = atan(abs(vRest.x) - 0.1, vRest.z), sw = abs(sin(a0 * 2.0) * 0.022 + sin(vRest.y * 58.0) * 0.010); float ln = 1.0 - smoothstep(0.0012, 0.0030, abs(sw - 0.012)); diffuseColor.rgb = uC * (1.0 - 0.10 * step(0.0, sin(vRest.y * 26.0))) + vec3(0.42, 0.33, 0.20) * ln * 0.55; }`,
 });
 // a course crest sewn on. at: [x, y] of its middle on the body as modelled, how wide, and how far forward the cloth has to be
-const SEW = 'uniform sampler2D uLogo; uniform vec4 uLg;', SEWN = 'if (uLg.z > 0.0 && vRest.z > uLg.w) { vec2 lq = (vRest.xy - uLg.xy) / uLg.z + 0.5; if (lq.x > 0.0 && lq.x < 1.0 && lq.y > 0.0 && lq.y < 1.0) { vec4 lt = texture2D(uLogo, lq); diffuseColor.rgb = mix(diffuseColor.rgb, lt.rgb, lt.a); } }';
+const SEW = 'uniform sampler2D uLogo; uniform vec4 uLg; uniform float uFlip;', SEWN = 'if (uLg.z > 0.0 && vRest.z > uLg.w) { vec2 lq = (vRest.xy - uLg.xy) / uLg.z * vec2(uFlip, 1.0) + 0.5; if (lq.x > 0.0 && lq.x < 1.0 && lq.y > 0.0 && lq.y < 1.0) { vec4 lt = texture2D(uLogo, lq); diffuseColor.rgb = mix(diffuseColor.rgb, lt.rgb, lt.a); } }';
 const badge = (id, at) => ({ uLogo: { value: crest(id || 'none') }, uLg: { value: new THREE.Vector4(...(id ? at : [0, 0, 0, 0])) } });
-const cap = (c, rough, id, at) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: rough, side: THREE.DoubleSide }), { pars: SEW, color: SEWN, uniforms: badge(id, at) });
+const cap = (c, rough, id, at, flip = 1) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: rough, side: THREE.DoubleSide }), { pars: SEW, color: SEWN, uniforms: { ...badge(id, at), uFlip: { value: flip } } });
+// plaited straw, and wool
+const straw = (c) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: 0.82, side: THREE.DoubleSide }), { color: `float sa = atan(vRest.x, vRest.z), sr = length(vRest.xz), sf = 1.0 - smoothstep(0.0006, 0.0024, length(fwidth(vRest))); float sw = sin(sr * 1500.0 + vRest.y * 900.0) * sin(sa * 150.0); diffuseColor.rgb *= mix(0.92, 0.80 + 0.30 * smoothstep(-0.4, 0.5, sw), sf) * (0.92 + 0.12 * sin(sr * 420.0 + vRest.y * 240.0));` });
+const wool = (c, up = 1) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, side: THREE.DoubleSide }), { color: `float sa = atan(vRest.x, vRest.z), k = sin(sa * ${up ? '110.0' : '84.0'}) * 0.5 + 0.5, v = sin(vRest.y * 1500.0 + k * 3.0) * 0.5 + 0.5, wf = 1.0 - smoothstep(0.0006, 0.0022, length(fwidth(vRest))); diffuseColor.rgb *= mix(0.92, 0.70 + 0.26 * k + 0.12 * v, wf);`, after: 'float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5); reflectedLight.indirectDiffuse += diffuseColor.rgb * rim * 0.3;' });
 const plain = (c, rough = 0.8, metal = 0, hem = 0) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal, side: THREE.DoubleSide }), hem ? { uniforms: { uHem: { value: hem } }, pars: 'uniform float uHem;', color: 'if (vRest.y > uHem) discard;' } : {});
-function hairMaterial(t, c, tail) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.72, metalness: 0, side: THREE.DoubleSide, alphaTest: 0.4 });
-  m.alphaToCoverage = true;
+// hair is drawn twice: first the thick of it, solid, then the loose ends over the top, see-through. o.edge is the second of the two
+const strand = (c) => { const k = col(c), q = k.getHSL({}); return q.h > 0.01 && q.h < 0.13 ? k.setHSL(q.h + 0.012, q.s * 0.74, q.l) : k; };
+function lockMaterial(t, c, o = {}) {
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62, side: THREE.DoubleSide, alphaTest: o.edge ? 0.03 : 0.52, transparent: !!o.edge, depthWrite: !o.edge }), tail = o.swing;
   return patch(m, {
-    uniforms: { uHairT: { value: t }, uC: { value: col(c) }, ...(tail || {}) },
-    // a ponytail falls over the shoulder and hangs when the head tips forward
-    vpars: tail ? 'uniform vec3 uG; uniform float uBend;' : '',
-    vert: tail ? `vec3 tb = vec3(0.0, 0.725, -0.115); float tl = max(0.0, tb.y - position.y), tu = tl / 0.30;
+    uniforms: { uHairT: { value: t }, uC: { value: strand(c) }, ...(tail || {}), ...(o.face || {}) },
+    // a ponytail falls over the shoulder and hangs when the head tips forward, and lashes close with the eye
+    vpars: tail ? 'uniform vec3 uG; uniform float uBend; uniform vec3 uTb;' : o.face ? 'attribute vec4 aBlink; attribute vec4 aSmile; uniform float uBlink; uniform float uSmile; uniform vec2 uLid;' : '',
+    vert: tail ? `vec3 tb = uTb; float tl = max(0.0, tb.y - position.y), tu = tl / 0.30;
       vec3 to = position - vec3(tb.x, position.y, tb.z), p1 = tb + vec3(-0.045, -0.085, 0.0), p2 = p1 + vec3(-0.05, 0.0, 0.0) + uG * 0.17;
       vec3 bp = mix(mix(tb, p1, tu), mix(p1, p2, tu), tu) + to * mix(1.0, 0.7, tu);
-      transformed = mix(transformed, bp, uBend * smoothstep(0.0, 0.06, tl));` : '',
+      transformed = mix(transformed, bp, uBend * smoothstep(0.0, 0.06, tl));` : o.face ? 'transformed += aBlink.xyz * uBlink * uLid.x + aSmile.xyz * uSmile * uLid.y;' : '',
     pars: 'uniform sampler2D uHairT; uniform vec3 uC;',
-    color: 'vec4 ht = texture2D(uHairT, vUv0); diffuseColor.a = ht.a; diffuseColor.rgb = uC * mix(0.45, 1.7, ht.r * ht.r);',
+    // strands get thinner than a pixel from far off, and would thin out the hair with them
+    color: `vec4 ht = texture2D(uHairT, vUv0); vec2 hd = fwidth(vUv0) * 512.0; diffuseColor.a = min(1.0, ht.a * (1.0 + 0.3 * max(0.0, log2(max(hd.x, hd.y))))); ${o.edge ? 'if (diffuseColor.a >= 0.52) discard; diffuseColor.a /= 0.52;' : ''} diffuseColor.rgb = uC * mix(0.32, 1.7, ht.r * ht.r);`,
+    // hair has no wrong side: a strand seen from behind is lit like the rest
+    bump: 'normal = normalize(vNormal);',
+    // the shine is the color of the hair, not of the sky
+    after: 'reflectedLight.directSpecular *= 0.25 + 1.6 * uC; reflectedLight.indirectSpecular *= 0.2 + uC;',
   });
 }
 function eyeMaterial(t, c) {
@@ -437,6 +536,25 @@ const euler = (bend, side, yaw, out) => out.setFromAxisAngle(X, bend * D).multip
 export function gait(v) {
   const jog = smoothstep(2.05, 2.75, v), len = lerp(0.77 + 0.48 * v, 1.0 + 0.4 * v, jog);
   return { jog, len, down: lerp(0.62, 0.39, jog), rate: (2 * Math.PI * v) / len };
+}
+
+// parts that live in the second file
+const STYLES = new Set(['short', 'curly', 'back', 'pixie', 'bob', 'swept', 'braid', 'afro', 'long', 'mullet', 'tail', 'bun', 'puff']), R0 = (v) => [v.x, v.y, v.z];
+const styleOf = (L) => (L.hair === 'bald' ? null : STYLES.has(L.hair) ? L.hair : L.sex === 'female' ? 'tail' : 'short');
+// nobody picks their eyebrows until they do: they go with the face
+export const BROWS = { male: [0, 1, 2, 5, 7], female: [0, 3, 4, 6] };
+export const browOf = (L) => L.brows ?? BROWS[L.sex === 'female' ? 'female' : 'male'][[...(L.fx || '')].reduce((a, c) => (a * 7 + c.charCodeAt(0)) % 997, L.face || 0) % (L.sex === 'female' ? 4 : 5)];
+export const wantsMore = (L) => ['capB', 'beanie', 'straw', 'flat', 'headband', 'hard'].includes(L.hat) || !!(L.out || L.bigBeard) || L.top === 'tee' || L.top === 'hoodie' || L.bottom === 'skirt' || L.bottom === 'cargo' || L.kicks === 'slides' || L.kicks === 'boots';
+// under a long sleeve there is no arm to poke through it
+function hideSleeve(m, at, dir) {
+  const was = m.onBeforeCompile, key = m.customProgramCacheKey;
+  m.onBeforeCompile = (sh, r) => {
+    was(sh, r);
+    sh.uniforms.uCuA = { value: at };
+    sh.uniforms.uCuD = { value: dir };
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform vec3 uCuA; uniform vec3 uCuD;').replace('#include <map_fragment>', 'if (dot(vec3(abs(vRest.x), vRest.yz) - uCuA, uCuD) < -0.012) discard;\n#include <map_fragment>');
+  };
+  m.customProgramCacheKey = () => key() + 'cuff';
 }
 
 export class Human {
@@ -518,7 +636,7 @@ export class Human {
       this.bowl.removeFromParent();
       this.bowl = null;
     }
-    if (!on) return;
+    if (!on || (this.look.head && this.look.head !== 'none')) return;
     const R = this.rest, g = (this.bowl = new THREE.Group());
     const glass = new THREE.MeshStandardMaterial({ color: 0xdfefff, transparent: true, opacity: 0.13, roughness: 0.04, metalness: 0, depthWrite: false }), rim = plain('#d9d6cc', 0.4, 0.2);
     const ball = new THREE.Mesh(new THREE.SphereGeometry(0.215, 32, 24), glass), ring = new THREE.Mesh(new THREE.TorusGeometry(0.118, 0.016, 10, 32), rim);
@@ -564,26 +682,40 @@ export class Human {
     m.lit.color.set(f.lit);
   }
 
-  setLook(look) {
+  setLook(look, now) {
     this.look = { ...DEFAULT_LOOK, ...look };
     this.wearWatch(this.look.watch);
     const L = this.look, d = this.data, P = d.parts;
+    // some of it is still on its way: go out in what there is, and change when it gets here
+    const wait = now ? null : d.need(L);
+    if (wait) {
+      wait.catch(() => {}).then(() => this.look === L && this.setLook(L, true));
+      if (this.meshes && this.meshes.head) return; // keep the old clothes on until the new ones are here
+    }
     for (const n in this.meshes) {
       this.inner.remove(this.meshes[n]);
       this.meshes[n].geometry.dispose();
     }
     if (this.mats) this.mats.forEach((m) => m.dispose());
+    if (this.gear) {
+      this.gear.traverse((o) => o.geometry && o.geometry.dispose());
+      this.gear.removeFromParent();
+      this.gear = null;
+    }
     this.meshes = {};
     this.mats = [];
-    const shape = { old: L.age, faceA: 0, faceB: 0, faceC: 0 };
+    const shape = { old: L.age, faceA: 0, faceB: 0, faceC: 0, ...shapeOf(L.fx) }, fem = d.sex === 'female', flip = L.hand === 'left' ? -1 : 1;
     if (L.build > 0) shape.heavy = L.build;
     else shape.slim = -L.build;
     shape.muscle = L.muscle || 0;
     if (L.face > 0) shape[['', 'faceA', 'faceB', 'faceC'][L.face]] = 0.85;
-    const nm = d.tex.normals;
-    const add = (n, m) => {
-      if (!P[n]) return;
-      const mesh = new THREE.SkinnedMesh(buildGeometry(P[n], d.morphs, shape, !/^(hair|curl)(Low|Top|Bob)/.test(n) ? null : L.hat === 'visor' ? band(P.visor) : L.hat === 'cap' || L.hat === 'bucket' ? band(P[L.hat], 0, 3, true) : null), m);
+    const nm = d.tex.normals, more = d.all, R = d.rest;
+    const hat = (P[L.hat] || L.hat === 'none') ? L.hat : { capB: 'cap', beanie: 'cap', straw: 'bucket', flat: 'cap', hard: 'cap', headband: 'none' }[L.hat] || 'none';
+    const covered = ['cap', 'bucket', 'capB', 'beanie', 'straw', 'flat', 'hard'].includes(hat), odd = L.head && L.head !== 'none' ? L.head : null;
+    const press = hat === 'none' ? null : hat === 'visor' ? band(shaped(P.visor, d.morphs, shape)) : hat === 'headband' ? band(shaped(P.headband, d.morphs, shape), 1, 3) : band(shaped(P[hat], d.morphs, shape), 0, 3, true);
+    const add = (n, m, part = P[n]) => {
+      if (!part) return null;
+      const mesh = new THREE.SkinnedMesh(buildGeometry(part, d.morphs, shape, n === 'hair' || n === 'hairLong' ? press : n === 'head' && covered ? press : null, n === 'head'), m);
       mesh.bind(this.skeleton, new THREE.Matrix4());
       mesh.frustumCulled = false;
       mesh.castShadow = true;
@@ -591,62 +723,146 @@ export class Human {
       this.inner.add(mesh);
       this.meshes[n] = mesh;
       if (!this.mats.includes(m)) this.mats.push(m);
+      return mesh;
     };
-    const body = skinMaterial(d.tex, L, false);
+    // where the eyes ended up, for the lines round them and whatever sits in front of them
+    const eyes = shaped(P.eyes, d.morphs, shape), eye = [0, 0, -9];
+    let en = 0;
+    for (let i = 0; i < eyes.length; i += 3) if (eyes[i] > 0) { eye[0] += eyes[i]; eye[1] += eyes[i + 1]; eye[2] = Math.max(eye[2], eyes[i + 2]); en++; }
+    eye[0] /= en;
+    eye[1] /= en;
+    // ---- the body
+    const top = more || L.top !== 'hoodie' ? L.top || 'polo' : 'polo', out = more && (L.out || L.top === 'hoodie'), wear = top === 'hoodie' ? 'hoodie' : out ? 'shirtOut' : 'polo';
+    const arm = V().subVectors(R.wrist, R.elbow), cuff = R.elbow.clone().addScaledVector(arm, 0.93);
+    arm.normalize();
+    const kicks = more || L.kicks === 'sneaker' ? L.kicks || 'golf' : 'golf', sockY = [-9, R.foot.y + 0.055, R.foot.y + 0.17, R.knee.y - 0.035][L.socks || 0];
+    const sock = L.socks ? { at: new THREE.Vector4(sockY, L.sockStripe ? 1 : 0, R.foot.z, R.foot.x), c: L.sockColor || '#f4efe2', c2: L.sockStripe || '#fff' } : null;
+    const body = skinMaterial(d.tex, L, false), sleeved = top === 'hoodie' ? skinMaterial(d.tex, L, false) : body;
+    if (top === 'hoodie') {
+      sleeved.clippingPlanes = null;
+      hideSleeve(sleeved, cuff, arm);
+    }
     this.face = { uBlink: { value: 0 }, uSmile: { value: 0 } };
-    add('head', skinMaterial(d.tex, L, true, this.face));
+    // the scalp is painted under the hair, and only as far forward as the hair goes
+    const crop = (d.hair[styleOf(L)] || {}).hair;
+    if (crop && crop.front === undefined) crop.front = crop.P.reduce((a, v, i) => (i % 3 === 2 && v > a ? v : a), -9);
+    add('head', skinMaterial(d.tex, { ...L, ey: eye[1], front: crop ? crop.front : undefined, collar: (L.top || 'polo') === 'polo' ? R.neck.y - 0.012 : -9 }, true, this.face));
     this.lids = this.meshes.head.geometry.userData;
-    add('arms', body);
+    add('arms', sleeved);
     add('eyes', eyeMaterial(d.tex.eye, L.eyes));
-    add('glove', gloveMaterial('#eeece6', d.rest));
-    add('polo', clothMaterial(L.shirt, 0.86, nm.polo, L, d.sex === 'female' ? [0.066, 0.35, 0.052, 0.02] : [0.088, 0.475, 0.06, 0.02], 1, d));
-    const collar = clothMaterial(L.pattern === 'solid' || L.pattern === 'camo' ? L.shirt : L.shirt2, 0.88);
-    add('collar', collar);
-    add('placket', collar);
-    add('buttons', plain('#d8d4c8', 0.4));
-    const bottom = L.bottom === 'shorts' ? 'shorts' : 'pants';
-    add(bottom, clothMaterial(L.bottomColor, 0.9, nm[bottom], null, null, 2, bottom === 'shorts' ? { ...d, short: 1 } : d));
-    if (bottom !== 'pants') add('legs', body);
-    {
+    const brow = new THREE.Color(L.hairColor).multiplyScalar(fem ? 0.85 : 0.7);
+    const locks = (n, part, c, o = {}) => {
+      if (!part) return;
+      const t = d.tex.hairs[part.t], m = add(n, lockMaterial(t, c, o), part), e = new THREE.SkinnedMesh(m.geometry, lockMaterial(t, c, { ...o, edge: 1 }));
+      e.bind(this.skeleton, new THREE.Matrix4());
+      e.frustumCulled = false;
+      e.receiveShadow = true;
+      this.inner.add(e);
+      this.meshes[`${n}_e`] = e;
+      this.mats.push(e.material);
+    };
+    locks('brows', (d.hair[`brow${browOf(L)}`] || {}).brows, L.hair === 'bald' && L.brow ? L.brow : brow);
+    const lash = (d.hair.lash || {}).lash, by = (k) => { const i = d.morphs.indexOf(k); return lash && P.head.ms[i] ? lash.ms[i] / P.head.ms[i] : 0; };
+    locks('lash', lash, '#0d0907', { face: { ...this.face, uLid: { value: new THREE.Vector2(by('blink'), by('smile')) } } });
+    add('glove', L.glove === 'none' ? body : gloveMaterial(L.glove || '#eeece6', R));
+    // ---- shirt
+    const crestAt = fem ? [0.066, 0.35, 0.052, 0.02] : [0.088, 0.475, 0.06, 0.02], hd = top === 'hoodie' ? { ...d, sew: { ...d.sew, sleeve: [cuff.x, -cuff.z, cuff.y], arm: [arm.x, -arm.z, arm.y], ankle: d.waist - 0.085 } } : d;
+    add(wear, clothMaterial(L.shirt, top === 'hoodie' ? 0.95 : 0.86, nm[wear], L, crestAt, top === 'hoodie' ? 4 : 1, hd));
+    const two = L.pattern === 'solid' || L.pattern === 'camo' || L.pattern === 'fade' || L.pattern === 'floral' || L.pattern === 'ducks' || L.pattern === 'flames' || L.pattern === 'tiedye' || L.pattern === 'vest' ? L.shirt : L.shirt2;
+    if (top === 'polo') {
+      const collar = clothMaterial(two, 0.88);
+      add('collar', collar);
+      add('placket', collar);
+      add('buttons', plain('#d8d4c8', 0.4));
+    } else if (top === 'hoodie') {
+      add('hood', clothMaterial(L.shirt, 0.95));
+      add('strings', plain('#e9e4d6', 0.85));
+      add('neckrib', plain('#e9e4d6', 0.9));
+    } else if (P.neckrib) add('neckrib', clothMaterial(L.pattern === 'solid' ? L.shirt : two, 0.9));
+    else add('collar', clothMaterial(two, 0.88));
+    // ---- legs
+    const skirt = L.bottom === 'skirt' && P.skirt, short = L.bottom === 'shorts' || L.bottom === 'cargo' || (L.bottom === 'skirt' && !P.skirt), jeans = L.bottom === 'jeans', bottom = skirt ? 'skirt' : short ? 'shorts' : 'pants', bare = bottom !== 'pants';
+    const low = add(bottom, clothMaterial(L.bottomColor, 0.9, nm[bottom], L.bottomPat ? { ...L, pattern: L.bottomPat, shirt2: L.bottomColor2 || '#f4efe2' } : null, null, skirt ? 0 : 2, short || skirt ? { ...d, short: 1 } : jeans ? { ...d, denim: 1 } : d));
+    if (out && low) back(low.material, 12);
+    if (L.bottom === 'cargo') add('cargo', clothMaterial(new THREE.Color(L.bottomColor).multiplyScalar(0.94), 0.92));
+    if (bare) add('legs', out || sock ? back(skinMaterial(d.tex, L, false, null, sock), out ? 16 : 1) : body);
+    if (!skirt && !out) {
       add('belt', plain(new THREE.Color(L.belt || '#3a2416'), 0.5));
       add('buckle', plain('#c9ccd0', 0.28, 0.95));
-      const trim = plain(new THREE.Color(L.bottomColor).multiplyScalar(0.86), 0.9);
-      add('loops', trim);
-      add('welts', trim);
     }
-    add('shoes', shoeMaterial(L.shoes, d, bottom === 'pants'));
-    add('soles', plain('#f2f0ea', 0.7));
-    const lace = plain(new THREE.Color(L.shoes).multiplyScalar(0.8), 0.85, 0, bottom === 'pants' && d.sew ? d.sew.ankle + 0.006 : 9);
-    add('laces', lace);
-    const hc = L.hatColor;
-    if (L.hat === 'cap') {
-      const m = cap(hc, 0.85, L.hatLogo, d.sex === 'female' ? [0, 0.762, 0.05, 0.06] : [0, 0.884, 0.052, 0.06]);
+    if (!skirt) {
+      const trim = plain(new THREE.Color(L.bottomColor).multiplyScalar(0.86), 0.9);
+      if (!out) add('loops', trim);
+      if (!out) add('welts', trim);
+    }
+    // ---- feet
+    if (kicks === 'slides') {
+      back(add('feet', skinMaterial(d.tex, L, false, null, sock)).material, 2);
+      add('slides', plain(L.shoes, 0.7));
+      add('soles', plain(new THREE.Color(L.shoes).lerp(new THREE.Color('#17181b'), 0.35), 0.8));
+    } else {
+      const boot = kicks === 'boots';
+      const shoe = shoeMaterial(L.shoes, d, !bare, kicks);
+      add('shoes', bare ? shoe : back(shoe, 8));
+      add('soles', plain(boot ? '#2a1a10' : kicks === 'sneaker' ? '#fbfaf4' : '#f2f0ea', 0.7));
+      if (boot) {
+        if (bare) add('shaft', shoeMaterial(L.shoes, { ...d, sew: { ...d.sew, ankle: 9 } }, false, 'shaft'));
+      } else add('laces', plain(kicks === 'sneaker' ? new THREE.Color('#fbfaf4') : new THREE.Color(L.shoes).multiplyScalar(0.8), 0.85, 0, !bare && d.sew ? d.sew.ankle + 0.006 : 9));
+    }
+    // ---- hat
+    const hc = L.hatColor, hc2 = L.hat2 || (L.shirt !== hc ? L.shirt : L.shirt2);
+    if (hat === 'cap') {
+      const m = cap(hc, 0.85, L.hatLogo, fem ? [0, 0.762, 0.05, 0.06] : [0, 0.884, 0.052, 0.06], flip);
       add('cap', m);
       add('capbrim', m);
-    } else if (L.hat === 'visor') add('visor', plain(hc, 0.8));
-    else if (L.hat === 'bucket') add('bucket', cap(hc, 0.9, L.hatLogo, d.sex === 'female' ? [0, 0.757, 0.05, 0.04] : [0, 0.879, 0.052, 0.04]));
-    if (L.hair !== 'bald') {
-      const hm = hairMaterial(d.tex.hair, L.hairColor);
-      const covered = L.hat === 'cap' || L.hat === 'bucket';
-      if (d.sex === 'male') {
-        const s = L.hair === 'curly' ? 'curl' : 'hair';
-        add(s + 'Low', hm);
-        if (!covered) add(s + 'Top', hm);
-      } else {
-        if (L.hair !== 'bob') add('hairLow', hm);
-        if (!covered) add('hairTop', hm);
-        if (L.hair === 'bob') add('hairBob', hm);
-        else if (L.hair === 'puff' && !covered) add('hairPuff', hm);
-        else {
-          this.tail = this.tail || { uG: { value: V(0, -1, 0) }, uBend: { value: 0 } };
-          if (P.tie) add('tie', plain(L.shirt2 && L.shirt2 !== L.hairColor ? L.shirt2 : '#17181b', 0.8));
-          add('hairTail', hairMaterial(d.tex.hair, L.hairColor, this.tail));
-        }
+    } else if (hat === 'capB') {
+      const m = plain(hc, 0.85);
+      add('capB', m);
+      add('capBbrim', m);
+    } else if (hat === 'visor') add('visor', plain(hc, 0.8));
+    else if (hat === 'bucket') add('bucket', cap(hc, 0.9, L.hatLogo, fem ? [0, 0.757, 0.05, 0.04] : [0, 0.879, 0.052, 0.04], flip));
+    else if (hat === 'beanie') {
+      add('beanie', wool(hc));
+      add('cuff', wool(new THREE.Color(hc).multiplyScalar(0.86), 0));
+      if (L.pom !== 0) add('pom', wool(L.hat2 || '#f4efe2', 0));
+    } else if (hat === 'straw') {
+      add('straw', straw(hc));
+      add('sband', plain(L.hat2 || '#2c1d13', 0.7));
+    } else if (hat === 'flat') add('flat', clothMaterial(hc, 0.95));
+    else if (hat === 'hard') add('hard', cap(hc, 0.3, L.hatLogo, fem ? [0, 0.79, 0.05, 0.06] : [0, 0.912, 0.052, 0.06], flip));
+    else if (hat === 'headband') add('headband', wool(hc, 0));
+    // ---- hair
+    const cut = d.hair[styleOf(L)] || {};
+    for (const n in cut) {
+      if (covered && (n === 'hairBun' || n === 'hairPuff')) continue;
+      let swing = null;
+      if (n === 'hairTail') {
+        // it falls over the shoulder when the head tips, from wherever it is tied
+        const q = cut[n].P, tb = V(0, -9, 0);
+        for (let i = 0; i < q.length; i += 3) if (q[i + 1] > tb.y) tb.set(0, q[i + 1], q[i + 2]);
+        tb.y -= 0.012;
+        swing = this.tail = this.tail || { uG: { value: V(0, -1, 0) }, uBend: { value: 0 }, uTb: { value: tb } };
       }
+      locks(n, cut[n], L.hairColor, { swing });
     }
+    if (L.stache) locks('stache', (d.hair.stache || {}).stache, L.hairColor);
+    if (L.bigBeard && P.bigBeard) locks('bigBeard', { ...P.bigBeard, t: 'old' }, L.hairColor);
+    // ---- in front of the eyes, or instead of a head
+    const O = R0(this.rest.head.h), rel = (q) => [q[0] - O[0], q[1] - O[1], q[2] - O[2]];
+    if (odd) {
+      for (const n of Object.keys(this.meshes)) if (/^(head|eyes|brows|lash|stache|bigBeard|hair|curl|tie|cap|visor|bucket|beanie|cuff|pom|straw|sband|flat|hard|headband)/.test(n)) this.meshes[n].visible = false;
+      this.gear = oddHead(odd, [0, eye[1] - O[1], eye[2] - 0.095 - O[2]], this.rest.neck_01.h.y - O[1], L.skin);
+    } else if (L.shades || L.specs) {
+      const hp = P.head.P, ear = [0, eye[1], 0];
+      let n = 0;
+      for (let i = 0; i < hp.length; i += 3) if (hp[i] > ear[0] - 0.004 && Math.abs(hp[i + 1] - eye[1]) < 0.012 && hp[i + 2] < eye[2] - 0.055) { ear[0] = Math.max(ear[0], hp[i]); ear[2] += hp[i + 2]; n++; }
+      ear[2] = n ? ear[2] / n : eye[2] - 0.09;
+      this.gear = glasses(L.shades || 'specs', rel(eye), rel(ear));
+    }
+    if (this.gear) this.B.head.add(this.gear);
     this.root.scale.setScalar(L.height || 1);
     // everything is posed right-handed; a lefty is the same golfer in a mirror
-    this.side = L.hand === 'left' ? -1 : 1;
+    this.side = flip;
     this.inner.scale.x = this.side;
   }
 

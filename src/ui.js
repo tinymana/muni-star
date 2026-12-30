@@ -14,6 +14,7 @@ import { shown as hcp, miles } from './history.js';
 import { CALLERS, homes } from './lines.js';
 import { FACES, faceOf, drawFace, shell, glass, arrow, beat } from './faces.js';
 import { skySay } from './sky.js';
+import { pages, rollLook } from './closet.js';
 
 export const $ = (s, r = document) => r.querySelector(s);
 export function h(tag, props = {}, ...kids) {
@@ -279,7 +280,7 @@ const NAMES = { male: ['Ray Castillo', 'Dez Whitlock', 'Hank Moreno', 'Benny Oye
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 // whoever is standing there before you have made anybody
-export const firstLook = () => (Math.random() < 0.5 ? { ...DEFAULT_LOOK, sex: 'male' } : { ...DEFAULT_LOOK, sex: 'female', hair: 'tail', hat: 'visor', shirt: FABRIC[3], bottomColor: FABRIC[4], skin: SKINS[5], hairColor: HAIRCOL[0] });
+export const firstLook = () => ({ ...DEFAULT_LOOK, ...rollLook() });
 
 export class Menus {
   constructor(game) {
@@ -314,21 +315,44 @@ export class Menus {
     if (!this.homeSet) G.career.d.caller = L.sex === 'male' ? 'wife' : 'husband';
     const upd = (o) => { Object.assign(L, o); G.preview(L, tab); };
     const box = h('div', {}), inp = h('input', { type: 'text', maxlength: 18, 'aria-label': 'Name', value: name, oninput: (e) => { name = e.target.value; typed = true; } });
-    const pages = {
-      Body: () => [opt('Golfer', [['male', 'Man'], ['female', 'Woman']], L.sex, (v) => { L.hair = v === 'male' ? 'short' : 'tail'; L.beard = 0; if (!typed) inp.value = name = pick(NAMES[v]); if (!this.homeSet) G.career.d.caller = v === 'male' ? 'wife' : 'husband'; upd({ sex: v }); }),
-        opt('Swings', HANDS, L.hand, (v) => { upd({ hand: v }); G.demo(); }),
-        opt('Skin', SKINS, L.skin, (v) => upd({ skin: v }), 'c'),
-        h('div', { class: 'opt' }, h('span', {}, 'Build'), h('input', { type: 'range', min: -1, max: 1, step: 0.1, value: L.build, 'aria-label': 'Build', oninput: (e) => upd({ build: +e.target.value }) })),
-        h('div', { class: 'opt' }, h('span', {}, 'Height'), h('input', { type: 'range', min: 0.93, max: 1.07, step: 0.01, value: L.height, 'aria-label': 'Height', oninput: (e) => upd({ height: +e.target.value }) }))],
-      Face: () => [opt('Face', [[0, 'One'], [1, 'Two'], [2, 'Three'], [3, 'Four']], L.face, (v) => upd({ face: v })), opt('Age', [[0, 'Young'], [0.45, 'Seasoned'], [0.95, 'Veteran']], L.age, (v) => upd({ age: v })), opt('Eyes', EYES, L.eyes, (v) => upd({ eyes: v }), 'c'), L.sex === 'male' && opt('Beard', [[0, 'Clean'], [0.35, 'Stubble'], [1, 'Full']], L.beard, (v) => upd({ beard: v }))],
-      Hair: () => [opt('Style', L.sex === 'male' ? [['short', 'Short'], ['curly', 'Curly'], ['bald', 'Bald']] : [['tail', 'Ponytail'], ['puff', 'Puff'], ['bob', 'Bob']], L.hair, (v) => upd({ hair: v })), opt('Color', HAIRCOL, L.hairColor, (v) => upd({ hairColor: v }), 'c'), opt('Hat', [['none', 'None'], ['cap', 'Cap'], ['visor', 'Visor'], ['bucket', 'Bucket']], L.hat, (v) => upd({ hat: v })), opt('Hat color', FABRIC, L.hatColor, (v) => upd({ hatColor: v }), 'c')],
-      Shirt: () => [opt('Color', FABRIC, L.shirt, (v) => upd({ shirt: v }), 'c'), opt('Pattern', [['solid', 'Solid'], ['stripes', 'Stripes'], ['pin', 'Pinstripe'], ['block', 'Block'], ['camo', 'Camo']], L.pattern, (v) => upd({ pattern: v })), opt('Second color', FABRIC, L.shirt2, (v) => upd({ shirt2: v }), 'c')],
-      Legs: () => [opt('Bottoms', [['pants', 'Pants'], ['shorts', 'Shorts']], L.bottom, (v) => upd({ bottom: v })), opt('Bottoms color', FABRIC, L.bottomColor, (v) => upd({ bottomColor: v }), 'c'), opt('Shoes', FABRIC, L.shoes, (v) => upd({ shoes: v }), 'c')],
-      Home: () => [this.atHome(L.sex)],
+    const show = () => box.replaceChildren(...all[tab]().filter(Boolean)), who = () => opt('Golfer', [['male', 'Man'], ['female', 'Woman']], L.sex, (v) => { if (!typed) inp.value = name = pick(NAMES[v]); if (!this.homeSet) G.career.d.caller = v === 'male' ? 'wife' : 'husband'; upd({ sex: v, hair: v === 'male' ? 'short' : 'tail', beard: 0, stache: 0, bigBeard: 0 }); });
+    const kit = pages(h, opt, L, upd, { redraw: () => show(), name: () => name }), all = { ...kit, Body: () => [who(), opt('Swings', HANDS, L.hand, (v) => { upd({ hand: v }); G.demo(); }), ...kit.Body()], Home: () => [this.atHome(L.sex)] };
+    const tabs = this.tabs(Object.keys(all), () => tab, (t) => { tab = t; show(); G.preview(L, tab); });
+    const dice = h('button', { class: 'btn dice', type: 'button', 'aria-label': 'Surprise me', onclick: () => {
+      Object.assign(L, rollLook(), { hand: L.hand });
+      if (!typed) inp.value = name = pick(NAMES[L.sex]);
+      if (!this.homeSet) G.career.d.caller = L.sex === 'male' ? 'wife' : 'husband';
+      G.sfx.tick();
+      show();
+      G.preview(L, tab);
+    } }, 'Surprise me');
+    show();
+    this.put(h('div', { class: 'sheet mk' }, h('div', { class: 'namer' }, inp, dice), tabs, box, h('button', { class: 'btn go wide pin', style: 'margin-top:18px', 'data-noe': true, onclick: () => this.roll(name || 'No Name', L) }, 'Roll the DNA')));
+    G.preview(L, tab);
+  }
+
+  tabs(list, now, go) {
+    const row = h('div', { class: 'tabs slide' }, list.map((t) => h('button', { type: 'button', 'aria-pressed': String(t === now()), onclick: (e) => { [...row.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === t))); e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' }); go(t); } }, t)));
+    return row;
+  }
+
+  // a change of clothes, any time. The face you were born with stays
+  closet() {
+    const G = this.g, C = G.career, g = C.g, L = { ...DEFAULT_LOOK, ...C.look };
+    let tab = 'Shirt';
+    const box = h('div', {}), set = (o) => {
+      Object.assign(L, o);
+      Object.assign(g.look, o);
+      // your own clothes go over whatever you bought in the shop
+      const w = g.wear || {};
+      if ('hat' in o || 'hatColor' in o) { if (w.hat) { g.look.hat = L.hat; g.look.hatColor = L.hatColor; } w.hat = null; L.hatLogo = null; }
+      if ('top' in o || 'shirt' in o || 'pattern' in o || 'shirt2' in o) { if (w.shirt) for (const k of ['shirt', 'shirt2', 'pattern']) g.look[k] = L[k]; w.shirt = null; L.shirtLogo = null; }
+      C.save();
+      G.preview(L, tab);
     };
-    const tabs = h('div', { class: 'tabs' }, Object.keys(pages).map((t) => h('button', { 'aria-pressed': String(t === tab), onclick: () => { tab = t; [...tabs.children].forEach((b) => b.setAttribute('aria-pressed', String(b.textContent === t))); box.replaceChildren(...pages[t]().filter(Boolean)); G.preview(L, tab); } }, t)));
-    box.replaceChildren(...pages[tab]().filter(Boolean));
-    this.put(h('div', { class: 'sheet mk' }, inp, h('div', { style: 'height:10px' }), tabs, box, h('button', { class: 'btn go wide pin', style: 'margin-top:18px', 'data-noe': true, onclick: () => this.roll(name || 'No Name', L) }, 'Roll the DNA')));
+    const show = () => box.replaceChildren(...all[tab]().filter(Boolean)), all = pages(h, opt, L, set, { born: false, redraw: () => show(), name: g.name });
+    show();
+    this.put(h('div', { class: 'sheet mk' }, h('h2', {}, 'Your closet'), this.tabs(Object.keys(all), () => tab, (t) => { tab = t; show(); G.preview(L, tab); }), box, h('button', { class: 'btn go wide pin', style: 'margin-top:18px', 'data-back': true, onclick: () => { G.lobby(); G.setGolfer(C.look); this.golfer(); } }, 'Looking good')));
     G.preview(L, tab);
   }
 
@@ -623,7 +647,7 @@ export class Menus {
 
   golfer() {
     const G = this.g, g = G.career.g, ids = Object.keys(g.book);
-    this.page(g.name, this.badge(), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.career() }, 'Career stats'), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.marker(() => this.golfer()) }, 'Mark your ball'), this.ladder(), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(G.career.look); }), this.atHome(), h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('div', {}, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), this.parts(c, 'small', true)), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
+    this.page(g.name, this.badge(), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.career() }, 'Career stats'), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.closet() }, 'Change clothes'), h('button', { class: 'btn wide', style: 'margin-bottom:6px', onclick: () => this.marker(() => this.golfer()) }, 'Mark your ball'), this.ladder(), this.skill(g.skill), opt('Swings', HANDS, g.look.hand || 'right', (v) => { g.look.hand = v; G.career.save(); G.setGolfer(G.career.look); }), opt('Swing pad under your', HANDS.map(([v]) => [v, v === 'left' ? 'Left thumb' : 'Right thumb']), G.career.thumb, (v) => { G.career.d.thumb = v; G.career.save(); G.setGolfer(G.career.look); }), this.atHome(), h('h2', { style: 'margin-top:20px' }, 'Yardage book'), ids.length ? h('div', {}, G.clubs.filter((c) => G.career.yardage(c.id)).map((c) => h('div', { class: 'item' }, h('div', {}, h('b', {}, c.name[0] + c.name.slice(1).toLowerCase()), this.parts(c, 'small', true)), h('div', { class: 'v' }, String(G.career.yardage(c.id)))))) : h('p', {}, 'Empty. Hit balls on the range to fill it in.'),
       h('button', { class: 'btn wide', style: 'margin-top:20px', onclick: () => this.wall() }, 'The wall'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.retire() }, 'Retire'));
   }
 

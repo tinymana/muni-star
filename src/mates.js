@@ -47,7 +47,7 @@ export class Mate {
   }
 
   async load() {
-    const G = this.G, w = G.world, d = await loadBody(this.look.sex || 'male');
+    const G = this.G, w = G.world, d = await loadBody(this.look.sex || 'male', this.look);
     if (this.gone || G.world !== w) return this;
     this.man = new Human(d, this.look);
     this.man.bubble(!!G.moon);

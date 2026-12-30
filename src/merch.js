@@ -209,9 +209,9 @@ export function dressed(look, wear, crew) {
   }
   if (T) {
     const { name, ...q } = T[s[1] || 'shirt'];
-    Object.assign(o, q, { shirtLogo: s[0] });
+    Object.assign(o, q, { shirtLogo: s[0], top: 'polo' });
   }
-  if (wear.shirt === 'crew' && crew) Object.assign(o, { shirt: crew.c1, shirt2: crew.c2, pattern: 'block', shirtLogo: null });
+  if (wear.shirt === 'crew' && crew) Object.assign(o, { shirt: crew.c1, shirt2: crew.c2, pattern: 'block', shirtLogo: null, top: o.top === 'hoodie' ? 'hoodie' : 'polo' });
   return o;
 }
 

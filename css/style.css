@@ -592,3 +592,11 @@ button.tile:active { transform: scale(0.98); }
 .tee .tabs button:disabled { opacity: 0.4; }
 .tee .tip { margin-top: 8px; }
 .item.job { align-items: start; }
+/* the creator and the closet */
+.tabs.slide { overflow-x: auto; scrollbar-width: none; margin-top: 10px; -webkit-mask: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent); mask: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 26px), transparent); padding: 0 14px; }
+.tabs.slide::-webkit-scrollbar { display: none; }
+.tabs.slide button { flex: 0 0 auto; padding: 0 15px; }
+.namer { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+.namer .dice { min-height: 52px; padding: 0 16px; white-space: nowrap; }
+.fine { margin-top: 14px; }
+.fine summary { min-height: 44px; display: flex; align-items: center; color: var(--lime); font-weight: 700; cursor: pointer; }

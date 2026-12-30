@@ -127,7 +127,7 @@ class Game {
     this.loading(0.3);
     this.today(id);
     this.moon = (c.data.phys && c.data.phys.g < 1 && c.data.phys.g) || 0;
-    this.bodies = loadBody(look.sex || 'male');
+    this.bodies = loadBody(look.sex || 'male', look);
     await Promise.all([w.load(c, (p) => this.loading(0.3 + p * 0.6)), this.bodies]);
     this.cart = new Cart(w, c);
     this.watch = new Watch(c);
@@ -294,7 +294,7 @@ class Game {
   }
 
   async setGolfer(look) {
-    const n = (this.bodyN = (this.bodyN || 0) + 1), d = await loadBody(look.sex || 'male');
+    const n = (this.bodyN = (this.bodyN || 0) + 1), d = await loadBody(look.sex || 'male', look);
     if (n !== this.bodyN) return; // you changed your mind while it was loading
     if (this.man && this.man.data === d) this.man.setLook(look);
     else {
@@ -315,6 +315,15 @@ class Game {
 
   preview(look, tab) {
     clearTimeout(this.pvT);
+    if (tab !== this.pvTab) this.pvSpin = 0;
+    if (!this.pvDrag) {
+      this.pvDrag = true;
+      let x = null;
+      const el = this.r.domElement;
+      el.addEventListener('pointerdown', (e) => { if (this.state === 'create') x = e.clientX; });
+      addEventListener('pointermove', (e) => { if (x !== null) { this.pvSpin = (this.pvSpin || 0) + (e.clientX - x) * 0.012; x = e.clientX; } });
+      for (const k of ['pointerup', 'pointercancel']) addEventListener(k, () => (x = null));
+    }
     this.pvTab = tab;
     if (this.man && this.man.data.sex !== (look.sex || 'male')) this.man.root.visible = false; // the other body is still on its way
     this.pvT = setTimeout(() => this.setGolfer({ ...look }).then(() => { if (this.man.data.sex === (look.sex || 'male')) this.man.root.visible = true; }), 60);
@@ -2238,7 +2247,7 @@ class Game {
     const f = this.focus || (this.focus = V());
     if (st === 'fly' && this.fly.near) f.set(this.sim.x, this.sim.y, this.sim.z);
     else m.root.getWorldPosition(f);
-    const face = st === 'create' && (this.pvTab === 'Face' || this.pvTab === 'Hair');
+    const face = st === 'create' && ['Face', 'Hair', 'Hat'].includes(this.pvTab);
     this.world.dir.shadow.radius = face ? 1.3 : 2.5;
     if (st === 'garage') f.set(this.cart.x, this.cart.y, this.cart.z);
     this.world.shadowBox(face ? 1.5 : st === 'garage' ? 4.2 : this.pose === 'drive' || st === 'walk' || st === 'menu' || st === 'title' ? 6.5 : 3.4);
@@ -2303,12 +2312,13 @@ class Game {
     let fov = 50, k = 6, kl = 9;
     const dir = (a) => [Math.sin(a), -Math.cos(a)];
     if (['title', 'menu', 'create', 'card'].includes(st)) {
-      const m = this.me, y = c.heightAt(m.x, m.z), face = st === 'create' && (this.pvTab === 'Face' || this.pvTab === 'Hair'), a = this.lobbyAt[2] + (face ? 0.32 : 0.5) + (st === 'create' ? 0 : Math.sin(this.t * 0.08) * 0.16), wide = innerWidth >= 720 && innerWidth >= innerHeight, T = wide ? 0 : 1, r = face ? 1.12 : lerp(4.0, st === 'create' ? 5.3 : 4.3, T), hy = (this.man.look.height || 1) * 1.62;
-      const at = face ? hy - 0.02 : lerp(0.95, st === 'create' ? -0.3 : 0.45, T), sx = Math.cos(a), sz = -Math.sin(a), sh = wide ? (face ? -0.24 : -0.95) : 0, dn = face ? lerp(0, 0.24, T) : 0;
-      pos.set(m.x + Math.sin(a) * r, y + (face ? hy : 1.35), m.z + Math.cos(a) * r);
+      const m = this.me, y = c.heightAt(m.x, m.z), face = st === 'create' && ['Face', 'Hair', 'Hat'].includes(this.pvTab), feet = st === 'create' && this.pvTab === 'Shoes', a = this.lobbyAt[2] + (face ? 0.32 : 0.5) + (st === 'create' ? 0 : Math.sin(this.t * 0.08) * 0.16), wide = innerWidth >= 720 && innerWidth >= innerHeight, T = wide ? 0 : 1, r = face ? (this.pvTab === 'Face' ? 1.12 : 1.4) : feet ? 2.5 : lerp(4.0, st === 'create' ? 5.3 : 4.3, T), hy = (this.man.look.height || 1) * 1.62;
+      const at = face ? hy - 0.02 : feet ? lerp(0.4, -0.05, T) : lerp(0.95, st === 'create' ? -0.3 : 0.45, T), sx = Math.cos(a), sz = -Math.sin(a), sh = wide ? (face ? -0.3 : feet ? -0.6 : -0.95) : 0, dn = face ? lerp(0, 0.24, T) : 0;
+      pos.set(m.x + Math.sin(a) * r, y + (face ? hy : feet ? 0.95 : 1.35), m.z + Math.cos(a) * r);
       look.set(m.x + sx * sh, y + at - dn, m.z + sz * sh);
       fov = face ? 34 : lerp(38, 46, T);
-      if (st === 'create') this.me.yaw = this.me.yaw; else m.yaw = damp(m.yaw, this.lobbyAt[2] + 0.12, 3, dt);
+      // in front of the mirror: turn round to see the back, or drag to spin
+      m.yaw = damp(m.yaw, this.lobbyAt[2] + 0.12 + (st === 'create' ? (this.pvTab === 'Back' ? 3.5 : 0) + (this.pvSpin || 0) : 0), st === 'create' ? 7 : 3, dt);
       k = kl = 7;
     } else if (st === 'garage') {
       this.turn += (this.turnV || 0) * dt;

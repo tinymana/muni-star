@@ -15,20 +15,29 @@ def swap(dst, amt=1):
     d = dict(BASE); tot = d[u+'averagemuscle-averageweight'] + d[u+'maxmuscle-averageweight']
     d[u+'averagemuscle-averageweight'] *= 1-amt; d[u+'maxmuscle-averageweight'] *= 1-amt; d[u+dst] = d.get(u+dst, 0) + tot*amt; return d
 def races(c, a, s): d = dict(BASE); d[race % 'caucasian'], d[race % 'african'], d[race % 'asian'] = c, a, s; return d
-for t_ in ('l-eye-height2-decr', 'r-eye-height2-decr'): BASE['eyes/' + t_] = .62 if FEM else .48
+for t_ in ('l-eye-height2-decr', 'r-eye-height2-decr'): BASE['eyes/' + t_] = .74 if FEM else .78
 old = dict(BASE); w0 = .75
 for k in list(old):
     if 'universal' in k: old[k] *= 1-w0
 old[f'macrodetails/universal-{SEX}-old-averagemuscle-averageweight'] = w0
 MORPHS = {'heavy': swap('averagemuscle-maxweight', .85), 'slim': swap('averagemuscle-minweight', .7), 'muscle': swap('maxmuscle-averageweight', 1),
           'faceA': races(1, 0, 0), 'faceB': races(0, 1, 0), 'faceC': races(0, 0, 1), 'old': old}
+# one dial each way for the shape of a face: a negative amount runs it backwards. Only the head, and what sits on it, stores these
+lr = lambda n, w: {n.replace('*', s): w for s in 'lr'}
+DIALS = {'noseW': {'nose/nose-scale-horiz-incr': .9, 'nose/nose-nostrils-width-incr': .6}, 'noseL': {'nose/nose-scale-depth-incr': .8, 'nose/nose-scale-vert-incr': .5, 'nose/nose-volume-incr': .3}, 'noseH': {'nose/nose-hump-incr': .9, 'nose/nose-curve-convex': .7}, 'noseT': {'nose/nose-point-up': .9, 'nose/nose-base-up': .4},
+         'jaw': {'chin/chin-bones-incr': 1, 'chin/chin-width-incr': .8}, 'chin': {'chin/chin-prominent-incr': .8, 'chin/chin-height-incr': .6}, 'bones': {**lr('cheek/*-cheek-bones-incr', .9), **lr('cheek/*-cheek-inner-decr', .4)}, 'full': {**lr('cheek/*-cheek-volume-incr', .8), 'head/head-fat-incr': .5, 'neck/neck-double-incr': .5},
+         'eyeS': lr('eyes/*-eye-scale-incr', .7), 'eyeG': lr('eyes/*-eye-trans-out', .6), 'eyeT': {**lr('eyes/*-eye-corner2-up', .9), **lr('eyes/*-eye-corner1-down', .5)}, 'lids': {**lr('eyes/*-eye-eyefold-down', .8), **lr('eyes/*-eye-height2-decr', .45), **lr('eyes/*-eye-height1-decr', .5)},
+         'browY': {'eyebrows/eyebrows-trans-up': .8, 'eyebrows/eyebrows-angle-up': .3}, 'browD': {'eyebrows/eyebrows-trans-forward': .9}, 'mouthW': {'mouth/mouth-scale-horiz-incr': .8}, 'lips': {'mouth/mouth-lowerlip-volume-incr': .8, 'mouth/mouth-upperlip-volume-incr': .8, 'mouth/mouth-lowerlip-height-incr': .6, 'mouth/mouth-upperlip-height-incr': .6},
+         'ears': {**lr('ears/*-ear-wing-incr', .8), **lr('ears/*-ear-scale-incr', .4)}, 'headL': {'head/head-scale-vert-incr': .5, 'head/head-oval': .5}, 'skew': {'nose/nose-trans-out': .35, 'mouth/mouth-trans-in': .25, 'eyebrows/eyebrows-trans-up': 0}}
+MORPHS['belly'] = {**BASE, 'stomach/stomach-pregnant-incr': .55, 'stomach/stomach-tone-decr': .8}
+for k, l in DIALS.items(): MORPHS[k] = {**BASE, **{n: BASE.get(n, 0) + w for n, w in l.items()}}
 S0 = mh.shape(BASE); V = mh.to_b(S0); MD = {}
 headz = None
 B, W = mh.rig(); J = lambda n, e='head', v=V: mh.joint(v, B[n][e])
 for k, p in MORPHS.items():
     d = mh.to_b(mh.shape(p)) - V
     # keep limb lengths so one skeleton fits every build: only the shape across the bone changes
-    if k.startswith('face') or k == 'old':
+    if k in DIALS or k.startswith('face') or k == 'old':
         nz = J('neck_01')[2]; m = np.clip((V[:, 2] - nz + .02) / .08, 0, 1)[:, None]
         hd = d[(V[:, 2] > J('head')[2]) & (np.arange(len(V)) < 13380)].mean(0); d = (d - hd) * m
         if k == 'old': d *= .8
@@ -341,7 +350,7 @@ def cards(name, spec):
             fs.append([b+2*i, b+2*i+1, b+2*i+3, b+2*i+2]); u0, u1 = col/4 + .004, (col+1)/4 - .004; a, c = i/(k-1), (i+1)/(k-1); uv += [(u0, 1-a), (u1, 1-a), (u1, 1-c), (u0, 1-c)]
     o = bl.mesh(name, vs, fs, uv); return o
 def hairline(t, ph):  # is this scalp direction covered by hair?
-    c = math.cos(t); lo = np.interp(c, [-1, -.35, .05, .45, .75, 1], [-.62, -.45, -.05, .27, .33, .31]); return ph > lo
+    c = math.cos(t); lo = np.interp(c, [-1, -.35, .02, .22, .45, .75, 1], [-.62, -.47, -.16, .02, .22, .31, .29]); return ph > lo
 def flow(style, t, ph):
     dr = sph(t, ph)
     if style == 'short': f = np.array([dr[0]*.5, .75, -.45]) if ph > .3 else np.array([dr[0]*.15, .35, -.9])
@@ -388,7 +397,13 @@ if FEM:
         sd = np.cross(dr, [0, 0, 1.]); sd /= np.linalg.norm(sd); bob.append((np.array(P), np.array([sd*.013*(1 if j < 5 else .7) for j in range(7)]), int(rng.integers(0, 3))))
     H = {'hairLow': lower, 'hairTop': upper, 'hairTail': tail, 'hairPuff': puff, 'hairBob': bob}
 else:
-    H = {'hairLow': scalp_cards('short', 300, .026, .0095, .004, [0, 1], below=.10), 'hairTop': scalp_cards('short', 600, .036, .011, .008, [0, 1], above=.02),
+    quiff = []
+    for i in range(120):
+        t = rng.uniform(-.95, .95); ph = np.interp(math.cos(t), [.45, .75, 1], [.22, .31, .29]) + rng.uniform(-.02, .16); p, dr = scalp(sph(t, ph), .001); g = np.array([dr[0]*.5 + rng.normal()*.12, .8, .55]); g /= np.linalg.norm(g); P = [p]
+        for j in range(4):
+            q = P[-1] + g*.011; g = g*.8 + np.array([0, .25, -.18]); g /= np.linalg.norm(g); dq = q - HC; dn = dq/np.linalg.norm(dq); sc, _ = scalp(dn, 0); P.append(HC + dn*max(np.linalg.norm(dq), np.linalg.norm(sc - HC) + .007 + .002*j))
+        P = np.array(P); sd = np.cross(P[2] - P[0], dr); sd /= np.linalg.norm(sd); quiff.append((P, np.array([sd*.0105]*4 + [sd*.008]), int(rng.integers(0, 2))))
+    H = {'hairLow': scalp_cards('short', 300, .026, .0095, .004, [0, 1], below=.10), 'hairTop': scalp_cards('short', 560, .036, .011, .008, [0, 1], above=.02) + quiff,
          'curlLow': scalp_cards('curl', 330, .030, .014, .006, [3], below=.10, k=2, curl=.003), 'curlTop': scalp_cards('curl', 620, .036, .016, .012, [3], above=.02, k=2, curl=.004)}
 for n, s in H.items():
     o = cards(n, s); src = bl.verts(o).copy(); hi_ = bones.index('head'); wt = np.zeros((len(src), len(bones)), np.float32); wt[:, hi_] = 1; _, md = headb(np.where((np.linalg.norm(src - HC, axis=1) > .19)[:, None], root if FEM and n == 'hairTail' else src, src)); add(o, weights=(wt, md))
@@ -410,12 +425,13 @@ bodypart('arms', lambda c, f: WM[f][:, trunk].sum(1).mean() < .5 and c[2] > th[2
 F = [f for f in mh.FACES if f[0] == 'body' and V[f[1]].mean(0)[0] > 0 and (V[f[1]].mean(0) - wr) @ cuffd > -.05 and WM[f[1]][:, lh].sum(1).max() > .02]; i_ = sorted({i for f in F for i in f[1]}); m = {a: b for b, a in enumerate(i_)}
 g_ = bl.mesh('glove', V[i_], [[m[i] for i in f[1]] for f in F], [mh.VT[t] for f in F for t in f[2]]); G.cut(g_, [(tuple(wr - cuffd*.006), tuple(-cuffd))]); src = bl.verts(g_).copy(); e_ = np.clip(1 - ((src - wr) @ cuffd + .006)/.012, 0, 1); G.set_verts(g_, src + G.normals(g_)*(.0016 + .0012*e_)[:, None]); add(g_, bb, src)
 bodypart('legs', lambda c, f: c[2] < th[2] - (.10 if not FEM else .02) and c[2] > an[2] - .0)
-ev, eu, ef = [], [], []
+ev, eu, ef, ei = [], [], [], []
 for nme in ('helper-l-eye', 'helper-r-eye'):
     F = [f for f in mh.FACES if f[0] == nme]; i_ = sorted({i for f in F for i in f[1]}); m = {a: b + len(ev) for b, a in enumerate(i_)}; c = V[i_].mean(0)
     for f in F: ef.append([m[i] for i in f[1]]); eu += [((V[i][0] - c[0])/.030 + .5, (V[i][2] - c[2])/.030 + .5) if V[i][1] < c[1] + .004 else (.01, .01) for i in f[1]]
-    ev += list(V[i_])
-eyes = bl.mesh('eyes', ev, ef, eu); add(eyes, headb)
+    ev += list(V[i_]); ei += i_
+eyes = bl.mesh('eyes', ev, ef, eu); PARTS['eyes'] = (eyes, (headb(V[ei])[0], {k: q[ei]*(k not in FACE) for k, q in MD.items()}))
+exec(compile(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'extras.py')).read(), 'extras.py', 'exec'))
 bpy.data.objects.remove(suit)
 json.dump({'height': float(crown - gz), 'ground': float(gz - .024), 'sole': .024}, open(OUT + f'/{SEX}.json', 'w'))
 np.savez_compressed(OUT + f'/{SEX}_parts.npz', **{f'{n}|w': p[1][0] for n, p in PARTS.items()}, **{f'{n}|{k}': x for n, p in PARTS.items() for k, x in p[1][1].items()}, bones=np.array(bones), heads=np.array([J(b) for b in bones]), tails=np.array([J(b, 'tail') for b in bones]), parents=np.array([B[b]['parent'] or '' for b in bones]))
@@ -426,4 +442,10 @@ for n, (o, _) in PARTS.items():
     o.data.materials.clear(); o.data.materials.append(bl.mat(n, cl.get(n, (.035, .02, .012) if 'hair' in n or 'curl' in n else (.55, .33, .22)), .8 if n != 'buckle' else .3, float(n == 'buckle')))
 bpy.ops.wm.save_as_mainfile(filepath=OUT + f'/{SEX}.blend')
 SEW = {'sleeve': [float(x) for x in sl], 'arm': [float(x) for x in d], 'ankle': float(an[2])}
+# a dial is only stored where it shows
+hats_ = {'headL'}; far = {'stache': {'jaw', 'chin', 'full', 'mouthW', 'lips', 'headL', 'noseL', 'noseT', 'skew'}, 'bigBeard': {'jaw', 'chin', 'full', 'bones', 'mouthW', 'lips', 'headL'}, 'brows': {'browY', 'browD', 'headL', 'skew', 'eyeS'}, 'lash': {'eyeS', 'eyeG', 'eyeT', 'lids', 'headL', 'browD', 'skew'}, 'head': set(DIALS), 'eyes': set(DIALS)}
+for n, (o, (w_, md_)) in PARTS.items():
+    ok_ = far.get(n, hats_ if w_[:, bones.index('head')].mean() > .4 else set())
+    for k in DIALS:
+        if k not in ok_: md_[k] = np.zeros_like(md_[k])
 import export; export.run(SEX, OUT, PARTS, HI, V, MD, bones, B, J, W, WAIST, SEW)

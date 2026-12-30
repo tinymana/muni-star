@@ -1,5 +1,6 @@
 // Your one golfer: random DNA, the bag, the yardage book, money and the record board. Saved on this device.
 import { Life } from './life.js';
+import { rollFace, hash } from './wear.js';
 import { makeRng } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
 import { Memory } from './history.js';
@@ -185,7 +186,10 @@ export class Career {
     return (this.g && this.g.wear) || {};
   }
   get look() {
-    return this.g ? { ...dressed(this.g.look, this.wear, this.d.crew), watch: this.face } : {};
+    if (!this.g) return {};
+    const g = this.g;
+    if (!g.look.fx) g.look.fx = rollFace(hash(g.name), 0.6); // golfers from before faces had a shape get one of their own
+    return { ...dressed(g.look, this.wear, this.d.crew), watch: this.face };
   }
   // ---------- watch faces, kept for good like everything else from the course shops ----------
   get face() {
