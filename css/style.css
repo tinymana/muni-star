@@ -528,7 +528,9 @@ body:has(#call.trouble:not([hidden])) :is(#club, #mind, #act, #act2) { visibilit
 @keyframes call-in { from { opacity: 0; transform: translate(-50%, 14px); } }
 @keyframes ringing { 0%, 100% { rotate: 0deg; } 20% { rotate: 4deg; } 40% { rotate: -4deg; } 60% { rotate: 3deg; } 80% { rotate: -2deg; } }
 @media (prefers-reduced-motion: reduce) { #call, #watch.ringing { animation: none; } }
-@media (max-height: 480px) { #call { bottom: calc(var(--b) + 10px); } #call .ans:not(.two) { grid-template-columns: 1fr 1fr; } }
+@media (max-height: 480px) { #call { bottom: calc(var(--b) + 10px); } #call .ans:not(.two) { grid-template-columns: 1fr 1fr; }
+  #call.penny { left: auto; right: calc(var(--r, 16px) + 8px); transform: none; animation: none; } }
+body:has(#call.penny:not([hidden])) #tags { visibility: hidden; }
 @media (max-height: 480px) { #hud.shot #act, .lefty #hud.shot #act { top: calc(var(--t) + 96px); right: calc(var(--r) + 180px); } }
 
 /* nothing on top of anything else, whatever the screen */

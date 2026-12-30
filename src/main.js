@@ -19,7 +19,9 @@ import { Phone } from './call.js';
 import { Penny } from './penny.js';
 import { Ahead } from './ahead.js';
 import { $, h, Pad, Stick, Watch, Menus, firstLook } from './ui.js';
-import { Sfx, LINES } from './audio.js';
+import { Sfx } from './audio.js';
+import { Desk, Starter, FIX } from './desk.js';
+import { Alive } from './alive.js';
 import { bindKeys, badge } from './keys.js';
 import { Radio } from './radio.js';
 import { Brag } from './brag.js';
@@ -50,9 +52,6 @@ const LEN = { driver: 1.02, wood: 0.97, iron: 0.85, wedge: 0.82, putter: 0.736 }
 // shorter swings with a wedge: where they sit on the pad, and how far back counts
 const WEDGES = ['PW', 'GW', 'SW', 'LW'], PARTS = [{ k: 'q', t: '\u00be', n: 'Three-quarter', at: 0.75, from: 0.63 }, { k: 'h', t: '\u00bd', n: 'Half', at: 0.5, from: 0.38 }];
 const BOOK = { normal: '', punch: 'p', flop: 'f' }; // where each kind of shot is kept in the yardage book
-// what the starter makes of your swing, and of your putting
-const SWING = { lazy: ['Lazy through it.', 'Flick up quicker to get all of it.'], push: ['Pushed it.', 'Flick straight up.'], pull: ['Pulled it.', 'Flick straight up.'], quick: ['Quick.', 'Swing between the beats.'], over: ['Too big a swing.', 'Past the line it goes wild.'] };
-const PUTT = { short0: 'Short. Never up, never in.', long0: 'You hit that like it owed you money.', high0: 'High side. That’s the pro side.', low0: 'Low side. Never had a chance.' };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -409,9 +408,11 @@ class Game {
     if (this.crew) this.crew.dispose();
     if (this.ahead) this.ahead.dispose();
     if (this.penny) this.penny.dispose();
+    if (this.host) this.host.dispose();
+    if (this.alive) this.alive.dispose();
     if (this.ring) this.hangUp();
     this.unchat();
-    this.crew = this.ahead = this.penny = null;
+    this.crew = this.ahead = this.penny = this.host = this.alive = null;
   }
   lobby() {
     this.career.bonus = 1;
@@ -478,7 +479,8 @@ class Game {
   // a line the starter actually says, with its caption
   talk(k, ms) {
     this.sfx.voice(k);
-    this.say(LINES[k], ms || 1400 + LINES[k].length * 55);
+    const t = this.words(k);
+    this.say(t, Math.max(ms || 0, 1400 + t.length * 55));
   }
   say(t, ms = 3200) {
     const e = $('#say');
@@ -677,11 +679,12 @@ class Game {
     this.cart.place(q.cart[0], q.cart[1], Math.PI);
     this.hud(true);
     this.beginHole(this.round.i, true);
+    if (!LITE && !this.crew) this.host = new Starter(this);
     this.sfx.setScene('play');
     this.sfx.line('start');
     if (mode === 'match') setTimeout(() => this.crew && this.crew.speak && this.crew.speak(this.crew.P[0], 'hi', true), 500);
-    else if (mode === 'skins' || mode === 'open') this.talk(mode, 3200);
-    else if (mode !== 'live') this.talk(`hello_${this.course.id}`, 5200);
+    else if (mode === 'skins' || mode === 'open') this.greet(mode);
+    else if (mode !== 'live') this.greet(this.hello());
     else this.say(`Hole ${this.hole.n}, ${this.hole.name}. Par ${this.hole.par}.`, 3600);
     // then the number to beat
     const low = C.board.low, nx = C.next(this.course.id), until = this.t + (mode === 'casual' || mode === 'match' ? 5.6 : 3.6), T = this.round.target;
@@ -712,6 +715,10 @@ class Game {
     const r = this.round;
     if (this.penny) this.penny.dispose();
     this.penny = r && !LITE ? new Penny(this) : null;
+    if (this.host) this.host.dispose();
+    if (this.alive) this.alive.dispose();
+    this.host = null;
+    this.alive = r && !r.cup && !LITE ? new Alive(this) : null;
     if (this.ahead) this.ahead.dispose();
     this.ahead = r && !this.crew && !r.cup && ['casual', 'open'].includes(r.mode) && !LITE && this.world.quality > 0.6 ? new Ahead(this) : null;
   }
@@ -792,6 +799,7 @@ class Game {
     if (this.crew) this.crew.hole(i, walkOn);
     if (this.ahead) this.ahead.hole(i);
     if (this.penny) this.penny.hole(i);
+    if (this.alive) this.alive.hole(i);
     this.card();
   }
 
@@ -1617,10 +1625,10 @@ class Game {
     if (f.tree) return pick(['wood', 'timber']);
     if (f.near) return null;
     if (surf === S.GREEN) return pick(['dance', 'good']);
-    if (surf === S.SAND) return ['sand', `Puff of sand, ${side}.`];
-    if (surf === S.FAIRWAY || surf === S.FRINGE) return a < 0.05 ? pick(['main', 'flag']) : ['play', `Good. A little ${side} of the middle.`];
+    if (surf === S.SAND) return this.sided('sand', `${side[0].toUpperCase()}${side.slice(1)} side.`, `Puff of sand, ${side}.`);
+    if (surf === S.FAIRWAY || surf === S.FRINGE) return a < 0.05 ? pick(['main', 'flag']) : this.sided('play', `A little ${side}.`, `Good. A little ${side} of the middle.`);
     if (surf === S.PATH) return 'path';
-    return a > 0.2 ? ['long', `Long way ${side}. Good luck.`] : ['rough', `Drifted ${side}, into the rough.`];
+    return a > 0.2 ? this.sided('long', `Long way ${side}.`, `Long way ${side}. Good luck.`) : this.sided('rough', `Drifted ${side}.`, `Drifted ${side}, into the rough.`);
   }
 
   // and what you did to it. Only when it cost you something, and it explains itself the first couple of times
@@ -1630,18 +1638,18 @@ class Game {
     if (!k) return null;
     const n = H[`why_${k}`] || 0;
     H[`why_${k}`] = n + 1;
-    return { k, t: `${SWING[k][0]}${n < 2 ? ` ${SWING[k][1]}` : ''}` };
+    return { k, t: `${this.words(k)}${n < 2 ? ` ${FIX[k]}` : ''}` };
   }
   // a putt that stayed out: short, by the hole, or which side of it
   callPutt() {
     const s = this.sim, p = this.course.pin, b = this.prev, f = this.fly, q = f.close, d = Math.hypot(s.x - p.x, s.z - p.z), L = Math.hypot(p.x - b.x, p.z - b.z) || 1, ux = (p.x - b.x) / L, uz = (p.z - b.z) / L, ft = Math.max(1, Math.round(toFeet(d))), far = `${ft} ${ft === 1 ? 'foot' : 'feet'}`;
     if (!q || L < 0.6) return null;
-    if ((s.x - p.x) * ux + (s.z - p.z) * uz < 0.02) return d > 0.95 ? ['short1', `${far[0].toUpperCase()}${far.slice(1)} short.`] : ['short0', PUTT.short0];
-    if (d > Math.max(1.6, L * 0.3)) return ['long0', `${PUTT.long0} ${far} by.`];
+    if ((s.x - p.x) * ux + (s.z - p.z) * uz < 0.02) return d > 0.95 ? ['short1', `${this.words('short1')} ${far[0].toUpperCase()}${far.slice(1)} short.`.trim()] : ['short0', this.words('short0')];
+    if (d > Math.max(1.6, L * 0.3)) return ['long0', `${this.words('long0')} ${far} by.`];
     const g = this.course.gradAt(p.x, p.z, {}), G = Math.hypot(g.x, g.z), back = d > 0.6 ? ` ${far} coming back.` : '';
     if (G < 0.012) return [null, `Slid by on the ${(q.x - p.x) * -uz + (q.z - p.z) * ux > 0 ? 'right' : 'left'}.${back}`];
     const k = ((q.x - p.x) * g.x + (q.z - p.z) * g.z) / G > 0 ? 'high0' : 'low0';
-    return [k, `${PUTT[k]}${back}`];
+    return [k, `${this.words(k)}${back}`];
   }
 
   settle() {
@@ -1675,6 +1683,7 @@ class Game {
       this.ball = { ...b };
       this.shout('Out of bounds', 'One stroke');
       this.sfx.voice(this.moon ? 'houston' : 'ob') || this.sfx.groan();
+      if (this.alive) this.alive.yard();
       this.putBall(f.fromTee);
       this.teeShot(null);
       if (this.tooMany()) return;
@@ -1688,7 +1697,7 @@ class Game {
       if (why) {
         // the swing first, then where it left you
         if (!this.sfx.speak('start', why.k)) this.sfx.voice(Array.isArray(line) ? line[0] : line);
-        this.say(`${why.t} ${Array.isArray(line) ? line[1] : LINES[line]}`, 4800);
+        this.say(`${why.t} ${this.course.id !== 'mulligan' ? line[2] && Array.isArray(line) ? line[2] : '' : Array.isArray(line) ? line[1] : this.words(line)}`.trim(), 4800);
       } else if (Array.isArray(line)) {
         this.sfx.voice(line[0]);
         this.say(line[1], 4200);
@@ -1854,7 +1863,7 @@ class Game {
       this.snap = true;
       this.keep();
       if (far) this.sfx.voice('cartup');
-      this.say(`${far ? `${LINES.cartup} ` : ''}Hole ${this.hole.n} is next, ${this.hole.name}, par ${this.hole.par}.${this.dotSay(r.i)}`, 4800);
+      this.say(`${far ? `${this.words('cartup')} ` : ''}Hole ${this.hole.n} is next, ${this.hole.name}, par ${this.hole.par}.${this.dotSay(r.i)}`, 4800);
       return;
     }
     if (r.kind === 'scramble') return this.teamOver();
@@ -1886,7 +1895,9 @@ class Game {
     this.dropRound();
     if (this.ahead) this.ahead.dispose();
     if (this.penny) this.penny.dispose();
-    this.ahead = this.penny = null;
+    if (this.host) this.host.dispose();
+    if (this.alive) this.alive.dispose();
+    this.ahead = this.penny = this.host = this.alive = null;
     this.state = 'card';
     this.hud(false);
     this.sfx.setScene('menu');
@@ -2255,6 +2266,8 @@ class Game {
     if (this.crew) this.crew.tick(dt);
     if (this.ahead) this.ahead.tick(dt);
     if (this.penny) this.penny.tick(dt);
+    if (this.host) this.host.tick(dt);
+    if (this.alive) this.alive.tick(dt);
     if (this.toss.on || this.toss.mesh.parent) this.toss.step(dt, m.B.hand_l.getWorldPosition(this.handAt || (this.handAt = V())));
     this.phoneStep(dt);
     this.prompts();
@@ -2523,7 +2536,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Board, Practice, React, Trouble, Nerve, Bets);
+Object.assign(Game.prototype, Desk, Board, Practice, React, Trouble, Nerve, Bets);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

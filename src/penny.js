@@ -1,16 +1,18 @@
 // The drink cart, parked beside the path on two holes a round. Pull up, buy something, tip whoever is driving, or, with nobody waiting at home, try your luck.
-// Penny drives it, unless your golfer would sooner see Beau.
+// At Mulligan that is Penny or Beau. Every other course has its own two, with their own menu and their own way of talking (staff.js).
 import { $ } from './ui.js';
 import { Mate } from './mates.js';
 import { PENNY, FREE, FLIRT, SPARK } from './lines.js';
 import { STOCK } from './garage.js';
 import { STATS } from './career.js';
-import { S } from './course.js';
+import { S, courseInfo } from './course.js';
+import { staffOf } from './staff.js';
 
 const LOOK = { sex: 'female', build: -0.2, face: 1, age: 0, skin: '#d29a74', hair: 'tail', hairColor: '#7a4d26', eyes: '#4f7a4a', beard: 0, hat: 'visor', hatColor: '#f4efe2', shirt: '#0f8f86', shirt2: '#f4efe2', pattern: 'solid', bottom: 'shorts', bottomColor: '#f4efe2', shoes: '#f4efe2', height: 0.98 };
 const BEAU = { sex: 'male', build: 0.15, face: 2, age: 0, skin: '#b97f5a', hair: 'curly', hairColor: '#2b1a10', eyes: '#4f7a4a', beard: 0.35, hat: 'none', hatColor: '#f4efe2', shirt: '#0f8f86', shirt2: '#f4efe2', pattern: 'solid', bottom: 'shorts', bottomColor: '#f4efe2', shoes: '#f4efe2', height: 1.05 };
 const CART = { ...STOCK, body: '#0f8f86', body2: '#f4efe2', roof: '#f4efe2', seat: '#f4efe2', bag: '#ee6c1f', pat: 'stripe', rim: 'white', fringe: 1, string: 1, flag: 1 };
-const MENU = [['water', 'Water', 2], ['lemon', 'Lemonade', 4], ['dog', 'Hot dog', 6], ['beer', 'Cold one', 7]];
+const PAINT = { coyote: '#b8502c', harbor: '#24506e', quarry: '#e0a21f', lagoon: '#d9486c', moon: '#6f5fc0' };
+const MENU = [['water', 2], ['lemon', 4], ['dog', 6], ['beer', 7]];
 export const TIP = 10, LIFT = 5;
 const WORD = { power: 'You feel stronger. Power is up', accuracy: 'You feel steady. Accuracy is up', touch: 'Your hands feel soft. Touch is up', putting: 'The hole looks bigger. Putting is up', recovery: 'Rough does not scare you. Recovery is up' };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -19,19 +21,37 @@ export class Penny {
   constructor(G) {
     this.G = G;
     const r = G.round, n = (k) => Math.floor(Math.random() * k);
+    this.id = G.course.id;
+    this.k = courseInfo(this.id).k; // a hot dog on the moon is not a Mulligan hot dog
     // with nobody at home to ring you, she comes round once more
     this.r = r.girl || (r.girl = { at: this.free ? [1 + n(2), 4 + n(2), 7] : [1 + n(3), 5 + n(3)], beer: 0, n: 0 });
+    // with somebody at home it could be either of them behind the wheel
+    if (this.r.guy === undefined) this.r.guy = this.free ? +(G.caller === 'guys') : +(Math.random() < 0.5);
+    this.us = staffOf(this.id)[this.r.guy ? 'm' : 'f'];
+    this.home = this.id === 'mulligan';
     G.career.lift = this.r.lift || null;
   }
   // cart girls only
   get free() {
     return ['none', 'guys'].includes(this.G.caller);
   }
-  get beau() {
-    return this.G.caller === 'guys';
-  }
   get name() {
-    return this.beau ? 'Beau' : 'Penny';
+    return this.us.name;
+  }
+  // which recording a line is in, and the lines there are to flirt with
+  tape(k) {
+    return !this.home ? `cart_${this.id}_${this.r.guy ? 'm' : 'f'}` : this.r.guy ? 'beau' : PENNY[k] ? 'pen' : 'free';
+  }
+  get flirts() {
+    return this.home ? FLIRT : this.us.flirt;
+  }
+  words(k) {
+    if (!this.home) return this.us.says[k];
+    const f = FLIRT[k.replace(/\d$/, '')];
+    return PENNY[k] || FREE[k] || SPARK[k] || (/\d$/.test(k) ? f.ask[+k.at(-1)][1] : f.say);
+  }
+  get tipOf() {
+    return Math.round(TIP * this.k);
   }
   // how well it is going between the two of you. Three good lines gets you a number, six and you never pay again
   get spark() {
@@ -55,8 +75,8 @@ export class Penny {
     this.at = at;
     this.greeted = false;
     this.tried = false;
-    (this.beau ? ['beau'] : this.free ? ['pen', 'free'] : ['pen']).forEach((k) => this.G.sfx.line(k));
-    const m = (this.mate = new Mate(this.G, { name: this.name, look: this.beau ? BEAU : LOOK, cart: CART, seat: 1, color: '#0f8f86', near: 60 }));
+    new Set([this.tape('hi0'), this.tape('free0')]).forEach((k) => this.G.sfx.line(k));
+    const c = PAINT[this.id] || '#0f8f86', m = (this.mate = new Mate(this.G, { name: this.name, look: this.home ? (this.r.guy ? BEAU : LOOK) : this.us.look, cart: { ...CART, body: c }, seat: 1, color: c, near: 60 }));
     m.load().then(() => {
       if (!m.live) return;
       m.put(at.px, at.pz, at.face);
@@ -112,7 +132,8 @@ export class Penny {
       this.greeted = true;
       m.hi = 2.4;
       const n = this.r.n++;
-      this.says(this.free ? (n ? ['free3', 'free1'][Math.min(n, 2) - 1] : pick(['free0', 'free2'])) : n ? 'back' : pick(['hi0', 'hi1', 'hi2']));
+      const hi = () => pick(['hi0', 'hi1', 'hi2']);
+      this.says(!this.free ? (n ? 'back' : hi()) : this.home ? (n ? ['free3', 'free1'][Math.min(n, 2) - 1] : pick(['free0', 'free2'])) : n ? ['free0', 'free1'][Math.min(n, 2) - 1] : hi());
     }
     if (this.open && (d > 9 || !['walk', 'drive'].includes(st) || $('#hud').hidden)) this.close();
   }
@@ -136,7 +157,7 @@ export class Penny {
     return !!m && m.live && !this.open && !this.G.callOn && Math.hypot(p.x - m.x, p.z - m.z) < (st === 'drive' ? 6.5 : 4.2);
   }
   says(k, then) {
-    const G = this.G, f = FLIRT[k.replace(/\d$/, '')], t = PENNY[k] || FREE[k] || SPARK[k] || (/\d$/.test(k) ? f.ask[+k.at(-1)][1] : f.say), d = G.sfx.speak(this.beau ? 'beau' : PENNY[k] ? 'pen' : 'free', k, 0.95), s = d || 0.9 + t.length * 0.052;
+    const G = this.G, t = this.words(k), d = G.sfx.speak(this.tape(k), k, 0.95), s = d || 0.9 + t.length * 0.052;
     G.say(t, s * 1000 + 800);
     this.busy = G.t + s + 1.6;
     if (then) this.later = setTimeout(then, s * 1000 + 350);
@@ -147,7 +168,7 @@ export class Penny {
     this.open = true;
     G.unchat();
     const kept = this.spark >= 6;
-    G.chat(this.name, kept ? 'Your money is no good here' : `You have $${g.money}`, [...MENU.map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${TIP}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], ['Nothing today', () => { this.says('none'); this.close(); }, 'no']], 'penny');
+    G.chat(this.name, kept ? 'Your money is no good here' : `You have $${g.money}`, [...MENU.map(([k, b]) => [k, staffOf(this.id).menu[k], Math.round(b * this.k)]).map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${this.tipOf}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], ['Nothing today', () => { this.says('none'); this.close(); }, 'no']], 'penny');
   }
   // one try a visit
   flirt() {
@@ -155,16 +176,18 @@ export class Penny {
     this.close();
     if (this.tried) return void this.says('enough');
     this.tried = true;
-    const seen = C.d.lines || (C.d.lines = []), K = Object.keys(FLIRT), k = pick(K.filter((q) => !seen.includes(q)));
-    seen.push(k);
-    while (seen.length > K.length - 2) seen.shift();
+    const seen = C.d.lines || (C.d.lines = []), K = Object.keys(this.flirts), tag = (q) => (this.home ? q : `${this.id}_${q}`), k = pick(K.filter((q) => !seen.includes(tag(q))));
+    seen.push(tag(k));
+    // the ones from here come round again once you have heard nearly all of them
+    const mine = seen.filter((q) => K.some((x) => tag(x) === q));
+    if (mine.length > K.length - (this.home ? 2 : 1)) seen.splice(seen.indexOf(mine[0]), 1);
     C.save();
     const at = this.at;
     this.says(k, () => {
       if (this.at !== at || !this.mate || !G.round) return;
       this.open = true;
-      G.say(FLIRT[k].say, 9000);
-      const L = FLIRT[k].ask.map(([t], i) => [Math.random(), t, i]).sort((a, b) => a[0] - b[0]);
+      G.say(this.flirts[k].say, 9000);
+      const L = this.flirts[k].ask.map(([t], i) => [Math.random(), t, i]).sort((a, b) => a[0] - b[0]);
       G.chat(this.name, 'is waiting', L.map(([, t, i]) => [t, () => this.line(k, i)]), 'penny flirt');
     });
   }
@@ -188,7 +211,7 @@ export class Penny {
     setTimeout(() => (G.man.mood = undefined), 6000);
     this.says(k + i, () => {
       const here = G.round && G.round.girl === r;
-      if (k === 'hcp' && here) G.man.treat('lemon');
+      if (['hcp', 'a'].includes(k) && here) G.man.treat('lemon');
       if (n === 3 || n === 6) {
         if (this.mate) this.says(n === 3 ? 'number' : 'sweet');
         G.sfx.lift();
@@ -205,7 +228,7 @@ export class Penny {
   buy(k, v) {
     const G = this.G, g = G.career.g, r = this.r;
     this.close();
-    if (k === 'beer' && r.beer >= 3) [k, v] = ['water', 2];
+    if (k === 'beer' && r.beer >= 3) [k, v] = ['water', Math.min(v, Math.round(2 * this.k))];
     if (g.money < v) {
       if (r.tab) return void this.says('none');
       r.tab = 1; // the first one is on her
@@ -216,21 +239,21 @@ export class Penny {
         G.sfx.cash();
       }
       if (k === 'beer') r.beer++;
-      this.says(k === 'beer' && r.beer === 3 ? 'cut' : G.moon && k === 'lemon' ? 'moon' : k);
+      this.says(k === 'beer' && r.beer === 3 ? 'cut' : k);
     }
     g.snacks = (g.snacks || 0) + 1;
     G.career.save();
     G.man.treat(k);
   }
   tip() {
-    const G = this.G, g = G.career.g, r = this.r;
-    if (g.money < TIP) {
+    const G = this.G, g = G.career.g, r = this.r, v = this.tipOf;
+    if (g.money < v) {
       this.close();
       return void this.says('broke');
     }
     this.close();
-    G.career.earn(-TIP);
-    g.tips = (g.tips || 0) + TIP;
+    G.career.earn(-v);
+    g.tips = (g.tips || 0) + v;
     G.sfx.cash();
     this.mate.joy = 1.9;
     // the first tip of the round comes back around
@@ -245,7 +268,7 @@ export class Penny {
   news() {
     const G = this.G, r = this.r, ph = G.round.phone, sky = G.sky || {}, seen = r.said || (r.said = []);
     this.close();
-    const L = [ph && ph.n && 'home', sky.n && !G.moon && 'night', sky.r && 'rain'].filter((k) => k && !seen.includes(k)), all = ['say0', 'say1', 'say2', 'say3', 'say4'].filter((k) => !seen.includes(k)), k = L[0] || pick(all.length ? all : ['none']);
+    const L = [ph && ph.n && 'home', sky.n && !G.moon && 'night', sky.r && 'rain'].filter((k) => k && !seen.includes(k) && (this.home || this.us.says[k])), all = ['say0', 'say1', 'say2', 'say3', 'say4'].filter((k) => !seen.includes(k) && (this.home || this.us.says[k])), k = L[0] || pick(all.length ? all : ['none']);
     seen.push(k);
     this.says(k);
   }

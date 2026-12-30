@@ -59,6 +59,7 @@ export class Sfx {
       get('motor');
       if (this.crowd && this.map[this.crowd]) get(this.crowd);
       this.sync();
+      if (this.course) this.staff(this.course);
     } catch (e) {
       this.map = null; // the synth carries on
     }
@@ -101,15 +102,29 @@ export class Sfx {
     return s;
   }
 
+  // whoever is on the desk at this course: one file, fetched as you arrive and dropped when you leave
+  staff(course) {
+    const n = `staff_${course}`;
+    if (this.post === n || !this.ctx || !this.map) return;
+    if (this.post) delete this.buf[this.post];
+    this.post = n;
+    this.desk = this.map[n] ? this.file(n).catch(() => delete this.buf[n]) : null;
+  }
+  // which recording has the line: theirs, or Walt's for the few things nobody else was asked to say
+  find(k) {
+    for (const [n, q] of [[this.post, k.startsWith('hello_') ? 'hello' : k === 'houston' ? 'ob' : k], ['voice', k], ['call_start', k]]) if (n && this.map && this.map[n] && this.map[n][q]) return [n, q];
+    return null;
+  }
   // the starter. Never talks over himself
-  voice(k) {
-    if (!this.buf.voice || !this.map || !this.map.voice[k]) return false;
-    const now = this.ctx.currentTime;
+  voice(key) {
+    const at = this.find(key), b = at && this.buf[at[0]];
+    if (!b || !b.getChannelData) return false;
+    const now = this.ctx.currentTime, [sheet, k] = at;
     if (this.vox && now < this.voxEnd) {
       try { this.vox.stop(); } catch (e) { /* already done */ }
     }
-    this.vox = this.play(k, 0.95, { sheet: 'voice' });
-    this.voxEnd = now + this.map.voice[k][1];
+    this.vox = this.play(k, 0.95, { sheet });
+    this.voxEnd = now + this.map[sheet][k][1];
     this.bed.gain.setTargetAtTime(0.45, now, 0.08);
     this.bed.gain.setTargetAtTime(1, this.voxEnd, 0.4);
     return true;
@@ -140,12 +155,12 @@ export class Sfx {
   }
   // a caller, or Penny: one small file each, fetched when they are about to be needed
   line(who) {
-    const n = `call_${who}`;
+    const n = this.map && this.map[who] ? who : `call_${who}`;
     if (this.ctx && this.map && this.map[n] && this.buf[n] === undefined) this.file(n).catch(() => delete this.buf[n]);
   }
   // somebody standing in front of you
-  speak(who, k, gain = 1, out = null) {
-    const n = `call_${who}`, b = this.buf[n], m = this.map && this.map[n] && this.map[n][k];
+  speak(who, key, gain = 1, out = null) {
+    const own = who === 'start' && this.find(key), k = own ? own[1] : key, n = own ? own[0] : this.map && this.map[who] ? who : `call_${who}`, b = this.buf[n], m = this.map && this.map[n] && this.map[n][k];
     if (!b || !b.getChannelData || !m) return 0;
     const now = this.ctx.currentTime, at = Math.max((this.voxEnd || 0) - now + 0.1, 0);
     this.vox = this.play(k, gain, { sheet: n, when: at });
@@ -154,6 +169,31 @@ export class Sfx {
     this.bed.gain.setTargetAtTime(0.4, now + at, 0.08);
     this.bed.gain.setTargetAtTime(1, this.voxEnd, 0.4);
     return at + m[1];
+  }
+  sheet(n) {
+    if (this.ctx && this.map && this.map[n] && this.buf[n] === undefined) this.file(n).catch(() => delete this.buf[n]);
+  }
+  // somebody a hole away: the top end gone, off to one side, and a little of it coming back off the trees
+  yell(k, pan = 0, gain = 0.6, sheet = 'yell') {
+    const b = this.buf[sheet], m = this.map && this.map[sheet] && this.map[sheet][k];
+    if (!b || !b.getChannelData || !m) return 0;
+    const c = this.ctx, s = this.play(k, gain, { sheet }), lp = c.createBiquadFilter(), hp = c.createBiquadFilter(), p = c.createStereoPanner ? c.createStereoPanner() : c.createGain(), echo = c.createDelay(1), e = c.createGain();
+    lp.type = 'lowpass';
+    lp.frequency.value = 2100;
+    hp.type = 'highpass';
+    hp.frequency.value = 260;
+    if (p.pan) p.pan.value = clamp(pan, -1, 1);
+    echo.delayTime.value = 0.21;
+    e.gain.value = 0.22;
+    s.g.disconnect();
+    s.g.connect(hp).connect(lp).connect(p).connect(this.bed);
+    p.connect(echo).connect(e).connect(this.bed);
+    return m[1];
+  }
+  // sounds that go on somewhere else on the course for a while
+  distant(o) {
+    this.afar = o;
+    this.sync();
   }
   // the same, down a phone line
   onPhone(who, k) {
@@ -250,6 +290,7 @@ export class Sfx {
     this.scene = scene;
     this.course = course || this.course;
     this.sync();
+    this.staff(this.course);
   }
   // birds by day, crickets by night, and rain over either
   setSky(n, r) {
@@ -273,6 +314,7 @@ export class Sfx {
     this.want = k.n ? { amb_night: loud * (k.r ? 0.3 : 0.8) } : { [`amb_${this.course}`]: loud * (k.r ? 0.3 : 1) };
     if (k.r) this.want.amb_rain = loud;
     if (this.scene === 'menu') this.want.theme = 0.34;
+    else for (const n in this.afar || {}) if (this.afar[n]) this.want[n] = this.afar[n];
     for (const n in this.loops) if (!this.want[n] && n !== 'motor') this.stopLoop(n);
     for (const n in this.want) this.loop(n, this.want[n]);
   }
