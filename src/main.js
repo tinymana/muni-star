@@ -56,6 +56,7 @@ import { Board } from './board.js';
 import { Practice } from './practice.js';
 import { Duty } from './duty.js';
 import { League } from './league.js';
+import { Yards } from './yards.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
 import { today, drift, windAt } from './day.js';
@@ -144,6 +145,7 @@ class Game {
       this.man.root.removeFromParent();
       this.man.dispose();
       this.man = null;
+      if (this.yards) this.yards.dispose();
       this.world.dispose();
       this.r.renderLists.dispose();
     }
@@ -174,6 +176,7 @@ class Game {
     this.line.visible = this.beacon.visible = false;
     w.scene.add(this.clubMesh, this.line, this.beacon);
     this.trail = new Tracer(w.scene);
+    this.yards = new Yards(w, c);
     w.scars(this.career.scars);
     const L = c.data.lobby || [-52, 250];
     this.lobbyAt = [L[0], L[1], Math.atan2(w.sun.x, w.sun.z) - 0.5];
@@ -991,6 +994,13 @@ class Game {
     if (near(this.cart.x, this.cart.z, 6) || c.surfaceAt(p.x, p.z) === S.GREEN) return false;
     return this.teed ? !(this.ball && near(this.ball.x, this.ball.z, 6)) : !near(q.tee[0], q.tee[1], 6);
   }
+  // stop on a sprinkler head and it tells you how far. That is how everybody did it before watches
+  sprinkler() {
+    const q = this.round && this.vel < 0.35 && this.yards.under(this.me);
+    if (!q || q === this.lastHead || q.i !== this.round.i || this.t < (this.sayEnd || 0)) return;
+    this.lastHead = q;
+    this.say(`The sprinkler head says ${q.v}. That is to the middle.`, 2800);
+  }
   // running, and what it takes out of you. A young golfer has about ten seconds of it; the bar is only there while it matters
   legs(dt, want, m) {
     if (this.gas === undefined) this.gas = 1;
@@ -1049,6 +1059,7 @@ class Game {
       }
     }
     this.stand();
+    this.sprinkler();
     if (this.moon && this.vel > 0.6) this.man.root.position.y += Math.abs(Math.sin(this.phase * 0.5)) * 0.1 * Math.min(this.vel, 4);
   }
 
