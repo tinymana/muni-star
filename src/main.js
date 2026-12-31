@@ -35,6 +35,7 @@ import { Desk, Starter, FIX } from './desk.js';
 import { Errands, Errand } from './errand.js';
 import { Kennel } from './pup.js';
 import { Lockers } from './locker.js';
+import { Ghost, Tapes } from './ghost.js';
 import { Alive } from './alive.js';
 import { Routine, TAUGHT } from './routine.js';
 import { Marking, MARKERS } from './markers.js';
@@ -270,6 +271,7 @@ class Game {
   }
   // a day everybody shares: the same flags and the same wind on every phone. u is a handful of numbers from 0 to 1
   setDay(u) {
+    this.u = u;
     const c = this.course, w = c.data.wind, k = u.sky || [0, 0];
     this.weather(k[0], k[1]);
     this.wind = { mph: Math.round(lerp(w.mph[0], w.mph[1], u.wind[0])), a: ((w.dir + (u.wind[1] - 0.5) * 70) * Math.PI) / 180, h: drift(u) };
@@ -712,6 +714,8 @@ class Game {
     const who = o.who || (mode === 'skins' ? localsOf(this.course.id).sort(() => Math.random() - 0.5).slice(0, 2) : null);
     if (who) this.crew = new Match(this, who);
     if (o.live) this.crew = new Live(this, o.live);
+    this.round.u = this.u;
+    if (o.ghost) this.crew = new Ghost(this, (this.round.gh = o.ghost));
     this.handOut();
     if (mode === 'match') this.round.bet = this.makeBet(o.game || 'low', this.round.wager);
     if (mode === 'open') C.g.money -= 100 * k;
@@ -735,7 +739,7 @@ class Game {
     else this.say(`Hole ${this.hole.n}, ${this.hole.name}. Par ${this.hole.par}.`, 3600);
     // then the number to beat
     const low = C.board.low, nx = C.next(this.course.id), until = this.t + (mode === 'casual' || mode === 'match' ? 5.6 : 3.6), T = this.round.target;
-    this.board = mode === 'live' ? null : { at: until, t: `The record here is ${low.v}, ${low.who}.${nx && nx.v !== low.v ? ` Next for you: ${nx.name}, ${nx.v}.` : T && T > low.v ? ` Break ${T} and you beat your handicap.` : ''}` };
+    this.board = mode === 'live' ? null : o.ghost ? { at: until, t: o.ghost.own ? `You shot ${o.ghost.tot} here. Same flags, same wind.` : `${o.ghost.name} shot ${o.ghost.tot} here. Same flags, same wind.${this.round.dots && this.round.dots.me.some(Boolean) ? ` You get ${this.round.dots.me.reduce((a, b) => a + b, 0)}.` : ''}` } : { at: until, t: `The record here is ${low.v}, ${low.who}.${nx && nx.v !== low.v ? ` Next for you: ${nx.name}, ${nx.v}.` : T && T > low.v ? ` Break ${T} and you beat your handicap.` : ''}` };
   }
   // strokes for the people who need them, and the score your handicap says you should shoot
   handOut() {
@@ -822,12 +826,14 @@ class Game {
       const all = localsOf(this.course.id), who = d.r.crew.who.map((id) => (id === 'chip' ? chipOf(this.career) : all.find((q) => q.id === id)));
       if (who.every(Boolean)) this.crew = new Match(this, who, null);
     }
+    if (d.r.gh) this.crew = new Ghost(this, d.r.gh);
     if (d.r.mode === 'match' && !d.r.bet && this.crew) d.r.bet = this.makeBet('low', d.r.wager || 40);
     this.lookAhead();
     this.hud(true);
     const { strokes, ball } = d;
     this.beginHole(d.r.i, !ball || !strokes);
     if (this.crew && d.r.crew) this.crew.restore(d.r.crew.at);
+    if (d.r.gh && ball && strokes) this.crew.skip(strokes);
     if (!ball || !strokes) return;
     if (this.ahead) this.ahead.gone(); // they have moved on by now
     this.strokes = strokes;
@@ -1685,6 +1691,7 @@ class Game {
     const told = { ci: this.ci, aim: this.aim, top: this.sw.top, l, id: this.shot, w, tee: this.lie === S.TEE, cup: this.career.cup(this.toPin), from: { ...b } };
     if (this.crew) this.crew.shot(told);
     if (this.town) this.town.shot(told);
+    this.tape(told);
     const p = simulate(c, b, l, w, { trees: true, shotId: this.shot, every: 30, cup: false }), slip = clamp(Math.abs(dev) - 0.035, 0, 0.7) * Math.sign(dev) * (putt ? 1 : this.mods().dev);
     // a full swing from a clean lie goes in the book, less whatever the hill and the wind did to it
     if (!putt && this.round && this.sw.top > 0.9 && !this.buried && (this.lie === S.TEE || this.lie === S.FAIRWAY)) {
@@ -1727,6 +1734,7 @@ class Game {
     this.sim.addSpin(b, s);
     if (this.crew) this.crew.spin(this.sim.tick, b, s);
     if (this.town) this.town.spin(this.sim.tick, b, s);
+    this.tapeSpin(this.sim.tick, b, s);
     this.sfx.spin(f.spins);
     if (navigator.vibrate) navigator.vibrate(12);
     this.spinShow(b, s);
@@ -2127,6 +2135,14 @@ class Game {
       [head, text] = [f.head, f.text];
       if (f.win) this.sfx.win();
     }
+    const kept_ = this.keepTape(tot);
+    if (r.gh) {
+      const f = this.crew.finish(r, info.k, (v) => C.earn(v));
+      [head, text] = [f.head, f.text];
+      lines.unshift(...f.lines);
+      if (f.win) this.sfx.win();
+      if (!r.gh.own && this.net.me) this.net.mine('ghost', { p_do: 'ran', p_name: r.gh.name, p_course: info.id, p_kind: f.how, p_v: tot, p_was: r.gh.tot }, { tries: 4 }).catch(() => {});
+    }
     if (r.cup) {
       delete C.d.cups[r.cup];
       C.save();
@@ -2170,7 +2186,7 @@ class Game {
     const up = C.gain(this.earned(r, tot, pars, post, head), this.course.id);
     if (up.open.some((q) => q[0] === 'gold')) this.repaint();
     this.brag.clear();
-    this.menus.results({ cost: r.cost, learnt, steps: r.steps, walk: r.walk, hc, up, head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores], dots: r.dots && r.dots[q.seat] })), dots: r.dots && r.dots.me, pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
+    this.menus.results({ cost: r.cost, learnt, steps: r.steps, walk: r.walk, hc, up, head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores], dots: r.dots && r.dots[q.seat] })), dots: r.dots && r.dots.me, pars, lines, post, tot, cup: r.cup, ghost: kept_, gh: r.gh, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
     const beat = r.mode === 'match' && this.betWon ? this.crew.P[0] : null, lag = beat ? this.sfx.local(beat.w.id, this.betWon < 0 ? 'win' : 'lose', 1, 0.7) * 1000 + 900 : 0;
     if (!old && post.passed.length) {
       this.sfx.applause(0.7);
@@ -2194,7 +2210,7 @@ class Game {
     add('hole in one', n((s) => s === 1), 100);
     add('record', r.recs || 0, 60);
     if (post.was !== null && tot < post.was) L.push(['Your best here', 30]);
-    if (/^You beat /.test(head)) L.push(['Beat a local', 40]);
+    if (/^You beat /.test(head) && !(r.gh && r.gh.own)) L.push([r.gh ? 'Beat a ghost' : 'Beat a local', 40]);
     if (head === 'City champion') L.push(['Won the Open', 80]);
     if (together(r) >= 3) L.push(['Good company', 20]);
     return L;
@@ -2759,8 +2775,8 @@ class Game {
           k = kl = dz ? 4 : 5;
         } else if (q > 1.2) {
           // stand behind whoever is still playing
-          const b = star.ball, ux = (c.pin.x - b.x) / q, uz = (c.pin.z - b.z) / q, o = star.orb.position, back = q > 25 ? 6.2 : 4.2;
-          pos.set(b.x - ux * back - uz * 0.9, 0, b.z - uz * back + ux * 0.9);
+          const b = star.ball, ux = (c.pin.x - b.x) / q, uz = (c.pin.z - b.z) / q, o = star.orb.position, back = q > 25 ? 6.2 : lerp(4.2, 5, T), lat = lerp(0.9, -0.55 * star.man.side, T); // a tall screen has to stand on their side of it to see them at all
+          pos.set(b.x - ux * back - uz * lat, 0, b.z - uz * back + ux * lat);
           pos.y = c.heightAt(pos.x, pos.z) + (q > 25 ? 1.9 : 1.5);
           if (star.sim) look.set(o.x, o.y, o.z);
           else look.set(b.x + ux * Math.min(q, 18), lerp(c.heightAt(b.x, b.z), c.pin.y, 0.5) + (q > 25 ? 1.2 : 0.2), b.z + uz * Math.min(q, 18));
@@ -2838,7 +2854,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

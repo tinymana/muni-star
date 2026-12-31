@@ -53,6 +53,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Who knows you.** Favors, repairs and nines played build your standing at that course; hitting into people costs it. A familiar face gets a full tee time held, then a tab at the drink cart, then a free lesson from the pro every five nines, then half off green fees and your name in brass on the bench by the first tee.
 - **The dog.** Something out on 4 at Mulligan has been chewing on golf balls. Do a couple of favors, follow it through five more, and he is yours: a mutt nobody else has, named by you. He rides in the cart, sits while you swing, runs ahead to your ball in the rough and barks, digs up other people's, brings back one you lost now and then, sees off Brenda and does not care for Chip Pemberton. Pet him and your heart goes easier on that hole. He outlives a retired golfer, and other players see him.
 - **Your locker.** A steel door with your name on it. Cups, holes in one, every ball you ever picked up, your markers, a polo for each course you beat, pictures taped inside the door. Tap anything to hear about it, and put three things up front. Tap a name on the season, record or crew lists, or a golfer on the course, and you can look in theirs and leave them a ball. The clubhouse gives you one after five nines.
+- **Ghosts.** Every nine you finish is written down swing by swing. Pick one from Play a ghost, on the course, and somebody you can see through plays it next to you: the same flags, the same wind, his ball in the air when yours is. Play your own best, anybody on the list, or a name you know. Your friends hear about it when you beat theirs, and they can come and get it back. Dare a friend from the end of a round to send yours.
 - **The range cart** picks up the balls. Hitting it pays five times a day.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
@@ -120,6 +121,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/errand.js` | The cork board by the first tee, the little orange flags, the counting, and the Favors page |
 | `src/hound.js`, `src/clay.js`, `src/pup.js`, `src/which.js` | What the dog is made of, what he does, and which one is yours |
 | `src/locker.js`, `src/stow.js`, `src/trust.js` | The locker, what goes in it, and how much of somebody else's to believe |
+| `src/ghost.js` | Writing a round down, playing it back, and the golfer you can see through |
 | `src/picker.js` | The cart on the range |
 | `src/beasts.js`, `src/wild.js` | The animals, and what they do |
 | `src/bag.js`, `src/finds.js` | Your balls, everybody else's, the shelf, the wrong ball, and things people leave behind |
@@ -141,7 +143,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/practice.js` | Practice green |
 | `src/react.js` | Emoji reactions |
 | `src/merch.js`, `src/studio.js` | Pro shop goods and their product pictures |
-| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql`, `db/fund.sql`, `db/ace.sql`, `db/locker.sql` | The database, run in that order in the Supabase SQL editor |
+| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql`, `db/fund.sql`, `db/ace.sql`, `db/locker.sql`, `db/ghost.sql` | The database, run in that order in the Supabase SQL editor |
 | `src/audio.js` | Effects, the starter's voice, ambience and music. `LINES` holds what he says |
 
 `dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.

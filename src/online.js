@@ -241,11 +241,12 @@ Object.assign(Menus.prototype, {
 
   // somebody sent you a link
   door() {
-    const q = new URLSearchParams(location.search), g = q.get('g'), cup = q.get('cup'), crew = q.get('crew');
-    if (!g && !cup && !crew) return false;
+    const q = new URLSearchParams(location.search), g = q.get('g'), cup = q.get('cup'), crew = q.get('crew'), ghost = q.get('ghost');
+    if (!g && !cup && !crew && !ghost) return false;
     history.replaceState(null, '', location.pathname);
     if (g) this.friends(g.slice(0, 5));
     else if (cup) this.cups(cup.slice(0, 5));
+    else if (ghost) this.ghostDoor(ghost.slice(0, 16), COURSES.some((c) => c.id === q.get('at')) ? q.get('at') : 'mulligan');
     else this.clan(crew.slice(0, 5));
     return true;
   },

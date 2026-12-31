@@ -732,7 +732,7 @@ export const Lockers = {
     if (o.mine) this.career.d.hints.locker = 1;
     const room = (this.nook = new Locker(this, L, { ...o, say: (t, key) => this.lockerSay(t, key) }));
     room.ui = { el, who, card, row, looks };
-    row.append(...(o.mine ? [] : this.net.me && !o.gave ? [h('button', { class: 'btn', onclick: () => this.lockerGive() }, 'Leave a ball')] : []), h('button', { class: 'btn go', 'data-back': true, onclick: () => this.shutLocker() }, 'Shut it'));
+    row.append(...(o.mine ? [] : this.net.me && !o.gave ? [h('button', { class: 'btn', onclick: () => this.lockerGive() }, 'Leave a ball')] : []), ...(o.mine || this.round ? [] : [h('button', { class: 'btn', onclick: () => { room.o.back = () => this.menus.ghostsOf(L.name); this.shutLocker(); } }, 'Play them')]), h('button', { class: 'btn go', 'data-back': true, onclick: () => this.shutLocker() }, 'Shut it'));
     el.append(who, h('div', { class: 'lkfoot' }, card, row));
     document.body.append(el);
     document.body.classList.add('room');

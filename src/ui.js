@@ -29,7 +29,7 @@ export function h(tag, props = {}, ...kids) {
     else if (props[k] === true) e.setAttribute(k, '');
     else if (props[k] !== false && props[k] != null) e.setAttribute(k, props[k]);
   }
-  e.append(...kids.flat().filter((x) => x != null && x !== false));
+  e.append(...kids.flat(4).filter((x) => x != null && x !== false));
   return e;
 }
 
@@ -419,7 +419,7 @@ export class Menus {
         h('button', { class: 'btn quiet', onclick: (e) => { const m = (G.career.d.muted = !G.career.d.muted); G.sfx.setMuted(m); G.career.save(); e.currentTarget.textContent = m ? 'Sound is off' : 'Sound is on'; } }, G.career.d.muted ? 'Sound is off' : 'Sound is on'),
         h('button', { class: 'btn quiet', onclick: (e) => { const on = (G.career.d.town = G.career.d.town === 0 ? 1 : 0); G.career.save(); e.currentTarget.textContent = on ? 'Other golfers: on' : 'Other golfers: off'; } }, G.career.d.town === 0 ? 'Other golfers: off' : 'Other golfers: on'),
         this.gfxButton())));
-    G.pull().then(() => { if (el.isConnected) { G.fetchNews(el); this.payday(el); } });
+    G.pull().then(() => { if (el.isConnected) { G.fetchNews(el); G.fetchGhosts(el); this.payday(el); } });
   }
 
   page(title, ...k) {
@@ -473,7 +473,7 @@ export class Menus {
     G.weather(); // back to today, whatever the last round was played in
     const acts = h('div', { class: 'stack' }), slot = this.slots(c.id, (at, cost) => { G.slot = at; const no = at === undefined, left = m - cost; acts.replaceChildren(
         h('button', { class: 'btn go', disabled: no, onclick: () => go('casual') }, 'Play for the record'),
-        h('button', { class: 'btn', disabled: no, onclick: () => this.locals() }, 'Play a local'),
+        h('div', { class: 'cols' }, h('button', { class: 'btn', disabled: no, onclick: () => this.locals() }, 'Play a local'), h('button', { class: 'btn', onclick: () => this.ghosts() }, 'Play a ghost')),
         h('button', { class: 'btn', disabled: no || left < skin, onclick: () => go('skins') }, `Skins with two locals, $${skin} a hole`),
         h('button', { class: 'btn', disabled: no || m < fee, onclick: () => go('open') }, `City Open, $${fee} entry${G.career.life ? ', green fee included' : ''}, $${600 * c.k} to win`),
         h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => G.toGreen() }, 'Practice green'), h('button', { class: 'btn', style: 'grid-column:1/-1', onclick: () => this.play(), 'data-back': true }, 'Other courses'))); });
@@ -779,6 +779,7 @@ export class Menus {
       this.climbed(o.up),
       h('p', {}, !o.took && gap > 0 ? `${gap} off the course record${nx ? `. Next up: ${poss(nx.name)} ${nx.v}, worth $${nx.pay}` : ''}.` : o.took ? 'The course record is yours.' : gap === 0 ? 'That ties the course record. One better takes it.' : 'Lower than the course record.'),
       h('button', { class: 'btn go wide', onclick: () => this.leave(() => { G.lobby(); if (o.cup) this.cupBoard(o.cup); else if (o.live) this.friends(); else if (C.life) this.play(); else this.games(); }) }, o.cup ? 'Leaderboard' : o.live ? 'Play with friends again' : C.life ? `On to ${C.today_().name}` : 'Play it again'),
+      o.ghost && o.ghost.sent ? [h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.dare(o.ghost) }, 'Dare a friend to beat it'), h('p', { class: 'note', role: 'status' })] : null,
       h('div', { class: 'cols', style: 'margin-top:10px' }, h('button', { class: 'btn', onclick: () => G.brag.round(o) }, 'Share your card'), h('button', { class: 'btn', 'data-back': true, onclick: () => this.leave(() => this.home()) }, 'Clubhouse')))));
   }
 }

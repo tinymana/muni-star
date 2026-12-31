@@ -361,7 +361,7 @@ export class Mate {
         this.tee.visible = false;
         this.flown = 0;
         const G = this.G, d = this.far(), k = clamp(22 / Math.max(d, 8), 0, 0.8);
-        if (k > 0.1) G.sfx.impact(CLUBS[q.ci].head, top * k, CLUBS[q.ci].id, G.course.surfaceAt(this.ball.x, this.ball.z) === S.SAND);
+        if (k > 0.1) G.sfx.impact(CLUBS[q.ci].head, top * k * (q.hush || 1), CLUBS[q.ci].id, G.course.surfaceAt(this.ball.x, this.ball.z) === S.SAND);
       }
       const u = (q.t - T - D) / (putt ? 0.55 : 0.85);
       m.swing('thru', easeOutCubic(clamp(u, 0, 1)), putt ? top : Math.min(1, top * 1.12));
