@@ -264,7 +264,10 @@ export class Mate {
     else if (this.mode === 'swing') this.swing(dt);
     else if (this.actQ && this.doing(dt)) { /* in the middle of something */ }
     else if (this.vel > 0.05) m.walk(this.phase, this.vel);
-    else if (this.joy > 0) {
+    else if (this.duck > 0) {
+      this.duck -= dt;
+      m.kneel(smoothstep(0, 0.3, this.duck) * 0.72);
+    } else if (this.joy > 0) {
       this.joy -= dt;
       m.mood = 1;
       m.cheer(this.t, smoothstep(0, 0.35, this.joy) * smoothstep(1.9, 1.5, this.joy));

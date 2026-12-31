@@ -734,3 +734,10 @@ button.tile:active { transform: scale(0.98); }
 .told.on { margin: 12px 0; padding: 12px 16px; border-radius: 16px; background: rgba(248, 237, 208, 0.08); }
 .told b { font: italic 800 24px/1.1 var(--display); }
 .told p { margin: 4px 0 8px; }
+/* yell */
+#hud.shot:not(.drill) #act.fore, .lefty #hud.shot:not(.drill) #act.fore { top: auto; bottom: calc(var(--b) + 64px); left: 50%; right: auto; transform: translateX(-50%); padding: 22px 38px 25px; font-size: 38px; background: #ff5a36; color: #fff; animation: fore 0.32s ease-in-out infinite alternate; }
+@keyframes fore { to { transform: translateX(-50%) scale(1.07); } }
+@media (max-height: 480px) { #hud.shot:not(.drill) #act.fore { bottom: calc(var(--b) + 26px); } }
+#call.law { bottom: calc(var(--b) + 24px); }
+#call.law .ans { grid-template-columns: 1fr; }
+@media (max-height: 480px) { #call.law { left: auto; right: calc(var(--r) + 16px); transform: none; } #call.law .ans { grid-template-columns: 1fr 1fr; } }

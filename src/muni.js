@@ -118,7 +118,7 @@ export class Story {
       }
       return;
     }
-    if (!['walk', 'drive'].includes(G.state) || G.callOn || G.asking || G.sfx.talking || this.t < (this.quiet || 8) || G.t < (G.sayEnd || 0) + 0.6 || !$('#call').hidden || (G.town && G.town.open)) return;
+    if (!['walk', 'drive'].includes(G.state) || G.stuck_ || G.callOn || G.asking || G.sfx.talking || this.t < (this.quiet || 8) || G.t < (G.sayEnd || 0) + 0.6 || !$('#call').hidden || (G.town && G.town.open)) return;
     // Chip has your number. Nobody knows how
     if (M.heard < M.ch) {
       const k = CALLS[M.ch], was = M.heard;

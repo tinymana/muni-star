@@ -41,6 +41,14 @@ export class Match {
   speak(p, k, sure) {
     const G = this.G, far = p.mate.live ? p.mate.far() : 10;
     if (!sure && (this.hush > 0 || far > 140 || this.quick)) return false;
+    // somebody you hit into last week
+    if (k === 'hi' && G.career.sore(p.w.id)) {
+      const f = G.career.sore(p.w.id) > 1 ? 'I still have the bruise. Hit your ball.' : 'Oh. It is you. I am keeping an eye on you.';
+      G.career.sore(p.w.id, -1);
+      G.showFace(p.mate.name, 3, p.mate);
+      G.say(`${short(p.name)}: ${f}`, 3600);
+      return true;
+    }
     this.hush = 16 + Math.random() * 14;
     // nobody wants to hear the same line all day; a face says it just as well
     const id = `${p.w.id}_${k}`;
@@ -208,6 +216,7 @@ export class Match {
   // your ball is close enough: whoever is nearest gives it to you
   concede() {
     const p = this.nearest() || this.P[0], G = this.G, t = TALK[p.w.id].gim;
+    if (G.career.sore(p.w.id)) return false; // putt it out, says everybody you ever hit into
     setTimeout(() => {
       if (G.crew !== this || G.state === 'holed') return;
       this.hush = Math.max(this.hush, 8);

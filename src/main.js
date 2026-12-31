@@ -21,6 +21,7 @@ import { Town, together, folks } from './town.js';
 import { Muni, Story } from './muni.js';
 import { MATES } from './cause.js';
 import { Plans } from './plan.js';
+import { Temper, Fuss } from './temper.js';
 import { Finds, Wrong } from './finds.js';
 import { chipOf } from './locals.js';
 import { Ahead } from './ahead.js';
@@ -414,6 +415,7 @@ class Game {
     if (this.state !== 'drive' && this.state !== 'garage') return;
     if (this.crew && this.crew.say) this.crew.say({ k: 'q' });
     if (this.town) this.town.say({ k: 'q' });
+    if (this.temper && this.state === 'drive') this.temper.honk();
     this.sfx.horn(this.cart.skin.on.horn);
   }
 
@@ -429,7 +431,8 @@ class Game {
     if (this.town) this.town.dispose();
     if (this.story) this.story.dispose();
     if (this.finds) this.finds.dispose();
-    this.town = this.story = this.finds = this.wrong = null;
+    if (this.temper) this.temper.dispose();
+    this.town = this.story = this.finds = this.wrong = this.temper = this.stuck_ = null;
     if (this.ring) this.hangUp();
     this.unchat();
     this.crew = this.ahead = this.penny = this.host = this.alive = null;
@@ -755,6 +758,8 @@ class Game {
     this.story = r && !r.cup && ['casual', 'open', 'skins', 'match'].includes(r.mode) ? new Story(this) : null;
     if (this.finds) this.finds.dispose();
     this.finds = r && !r.cup && ['casual', 'open', 'skins', 'match'].includes(r.mode) ? new Finds(this) : null;
+    if (this.temper) this.temper.dispose();
+    this.temper = this.ahead ? new Temper(this) : null;
   }
 
   // the round is saved after every shot, so a phone call does not cost you a record
@@ -835,6 +840,7 @@ class Game {
     if (this.penny) this.penny.hole(i);
     if (this.alive) this.alive.hole(i);
     if (this.finds) this.finds.hole(i);
+    if (this.temper) this.temper.hole(i);
     this.card();
   }
 
@@ -938,7 +944,7 @@ class Game {
     return this.teed ? !(this.ball && near(this.ball.x, this.ball.z, 6)) : !near(q.tee[0], q.tee[1], 6);
   }
   walkStep(dt) {
-    const s = this.stick.read(), m = Math.min(1, Math.hypot(s.x, s.y)), c = this.course;
+    const s = this.stuck_ ? { x: 0, y: 0 } : this.stick.read(), m = Math.min(1, Math.hypot(s.x, s.y)), c = this.course;
     // a golfer strolls. Hold the stick all the way over with a way to go and it becomes a jog, then a walk again for the last few steps
     this.hurry = m > 0.92 && this.wayToGo() ? (this.hurry || 0) + dt : 0;
     const want = (m < 0.08 ? 0 : this.hurry > 1.1 ? 3.1 : lerp(0.7, 1.5, m)) * (this.career.has('stride') ? 1.2 : 1);
@@ -987,6 +993,10 @@ class Game {
   prompts() {
     const st = this.state, c = this.course;
     if (st !== 'walk' && st !== 'drive') return;
+    if (this.stuck_) {
+      this.eFn = this.dFn = null;
+      return this.action();
+    }
     const p = st === 'walk' ? this.me : this.cart, q = this.hole;
     let a = null, fa = null, b = null, fb = null;
     if (st === 'walk') {
@@ -1128,7 +1138,7 @@ class Game {
   aimButtons() {
     const read = this.mode !== 'range' && this.club.head === 'putter' && this.toPin > 1.5;
     if (this.mode === 'range') return this.action(null, null, 'Done', () => this.leaveRange());
-    if (this.ahead && this.ahead.blocked) return this.action('Play through', () => this.ahead.through(), 'Step away', () => this.stepAway());
+    if (this.ahead && this.ahead.blocked && !(this.temper && this.temper.cross)) return this.action('Play through', () => this.ahead.through(), 'Step away', () => this.stepAway());
     if (this.mode === 'green') return this.action(read ? ['Read it', 'Other side', 'Stand up'][this.crouch] : null, () => this.stoop(), 'Done', () => this.leaveGreen());
     if (this.leather()) return this.action('Pick it up', () => this.gimme(), 'Step away', () => this.stepAway());
     if (this.stuck()) return this.action('Take a drop', () => this.unplayable(), 'Step away', () => this.stepAway());
@@ -1426,7 +1436,7 @@ class Game {
 
   // buttons pinned to things you can touch
   tags() {
-    const st = this.state, on = st === 'walk' || (st === 'drive' && Math.abs(this.cart.v) < 0.8), p = st === 'drive' ? this.cart : this.me, B = $('#tagBag'), F = $('#tagFix');
+    const st = this.stuck_ ? '' : this.state, on = st === 'walk' || (st === 'drive' && Math.abs(this.cart.v) < 0.8), p = st === 'drive' ? this.cart : this.me, B = $('#tagBag'), F = $('#tagFix');
     const w = innerWidth, k = innerHeight, q = this.tq || (this.tq = V());
     const at = (e, y) => {
       q.project(this.cam);
@@ -1658,6 +1668,7 @@ class Game {
     $('#club').hidden = true;
     this.action();
     this.spinShow(0, 0);
+    if (this.temper) this.temper.shot(p, putt);
     if (this.round) this.keep(); // hanging up mid-flight still costs you the stroke
     if (!putt) this.hint('spin', 'Flick while it flies. Down to bite, up to run, sideways to bend it.', 4500);
   }
@@ -2036,7 +2047,8 @@ class Game {
     kept.forEach(([t]) => lines.push(t));
     if (this.story) this.story.dispose();
     if (this.finds) this.finds.dispose();
-    this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
+    if (this.temper) this.temper.dispose();
+    this.temper = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
     this.state = 'card';
     this.hud(false);
     this.sfx.setScene('menu');
@@ -2383,6 +2395,11 @@ class Game {
       m.toting = this.held !== null;
       m.walk(this.phase, this.vel);
       m.toting = 0;
+      // something just landed next to you
+      if (this.flinch > 0) {
+        this.flinch -= dt;
+        m.kneel(Math.sin((clamp(this.flinch, 0, 0.75) / 0.75) * Math.PI) * 0.55);
+      }
       this.carry();
     } else if (this.pose === 'fix') this.fixStep(dt);
     else if (this.pose === 'drive') {
@@ -2395,6 +2412,7 @@ class Game {
     if (st === 'walk') this.walkStep(dt);
     else if (st === 'drive') {
       const s = this.stick.read(), v = this.cart.v;
+      if (this.stuck_) [s.x, s.y] = [0, Math.abs(v) > 0.4 ? -Math.sign(v) : 0]; // the marshal would like a word
       if (this.hop) [s.x, s.y] = [s.x * 0.5, v > 0 ? -1 : 1]; // E at speed: brake first
       const hit = this.cart.update(dt, Math.abs(s.y) < 0.1 && Math.abs(s.x) > 0.3 ? 0.25 : s.y, s.x);
       if (hit > 1.2) this.sfx.bump(hit / 6);
@@ -2426,6 +2444,7 @@ class Game {
     if (this.town) this.town.tick(dt);
     if (this.story) this.story.tick(dt);
     if (this.finds) this.finds.tick(dt);
+    if (this.temper) this.temper.tick(dt);
     if (this.penny) this.penny.tick(dt);
     if (this.host) this.host.tick(dt);
     if (this.alive) this.alive.tick(dt);
@@ -2712,7 +2731,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

@@ -35,7 +35,7 @@ export class Alive {
   // free to be interrupted
   get still() {
     const G = this.G;
-    return ['walk', 'drive'].includes(G.state) && G.teed && !G.sfx.talking && !G.callOn && G.t > (G.sayEnd || 0) + 1.2 && !(G.penny && (G.penny.open || G.penny.chatty)) && !(G.ahead && G.ahead.blocked) && !(G.upT > 0);
+    return ['walk', 'drive'].includes(G.state) && G.teed && !G.stuck_ && !G.sfx.talking && !G.callOn && G.t > (G.sayEnd || 0) + 1.2 && !(G.penny && (G.penny.open || G.penny.chatty)) && !(G.ahead && G.ahead.blocked) && !(G.upT > 0);
   }
   tick(dt) {
     const G = this.G, r = G.round;

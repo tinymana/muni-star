@@ -333,7 +333,7 @@ export class Finds {
     // big enough to notice from a few steps off, never from across a fairway
     const px = (2 * Math.tan((G.cam.fov * Math.PI) / 360)) / G.world.post.main.height;
     for (const { q, g } of this.M) if (!q.thing) g.scale.setScalar(clamp((2.4 * G.cam.position.distanceTo(g.position) * px) / BALL_R, 1, 2.2));
-    if (this.open || G.asking || G.callOn || G.sfx.talking || G.t < (G.sayEnd || 0) + 0.5 || !['walk', 'drive'].includes(st) || !$('#call').hidden) return;
+    if (this.open || G.asking || G.stuck_ || G.callOn || G.sfx.talking || G.t < (G.sayEnd || 0) + 0.5 || !['walk', 'drive'].includes(st) || !$('#call').hidden) return;
     const K = C.d.kept, i = G.round.i;
     // they have a long memory for a wedge
     if (K && this.t > 14 && i < 3 && !r_(G).plan.left) {

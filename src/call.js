@@ -36,7 +36,7 @@ export const Phone = {
       P.set = 1;
       this.sfx.line(CALLERS[this.caller][1]);
     }
-    const busy = !['walk', 'drive'].includes(st) || (this.t || 0) < (this.sayEnd || 0) + 0.4 || this.sfx.talking || !$('#face').hidden || !$('#shot').hidden || !$('#call').hidden || !this.teed;
+    const busy = !['walk', 'drive'].includes(st) || !!this.stuck_ || !!(this.temper && (this.temper.due || this.temper.back)) || (this.t || 0) < (this.sayEnd || 0) + 0.4 || this.sfx.talking || !$('#face').hidden || !$('#shot').hidden || !$('#call').hidden || !this.teed;
     this.hush = busy ? 0 : (this.hush || 0) + dt;
     if (this.hush > 1.6) this.ringUp();
   },

@@ -7,6 +7,7 @@ import { CLUBS } from './physics.js';
 import { STOCK } from './garage.js';
 import { THEIRS } from './markers.js';
 import { asPlayer } from './town.js';
+import { driver } from './temper.js';
 import { clamp } from './util.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -152,7 +153,7 @@ export class Ahead {
   }
   // you have stood there long enough
   get fed() {
-    return !this.up && this.waited > this.patience;
+    return !this.up && this.waited > this.patience && !(this.G.temper && this.G.temper.cross); // not today, not for you
   }
   *shot(p) {
     const G = this.G, m = p.mate, c = G.course;
@@ -399,7 +400,7 @@ export class Ahead {
       this.waited += dt;
       if (this.said !== this.i && G.t > (G.sayEnd || 0) + 0.3) {
         this.said = this.i;
-        G.say(this.tell || `${this.names} are still in range. Wait, or play through.`, 4200);
+        G.say(G.temper && G.temper.cross ? `${this.names} are still in range, and they are not waving you through today.` : this.tell || `${this.names} are still in range. Wait, or play through.`, 4200);
       }
     }
     // a ball that comes down on top of them
@@ -408,13 +409,7 @@ export class Ahead {
       const p = this.P.find(({ mate: m }) => Math.hypot(m.x - s.x, m.z - s.z) < 7 && Math.abs(s.y - G.course.heightAt(m.x, m.z)) < 3.5);
       if (!p) return;
       this.fore = G.yelled = G.shot;
-      p.mate.joy = 1.4;
-      const g = G.career.g, v = this.up ? 0 : Math.min(5, g.money);
-      if (v) {
-        g.money -= v;
-        G.career.save();
-      }
-      this.call(p, 'fore', null, v ? ' That is a $5 hot dog you owe.' : '');
+      if (G.temper) G.temper.struck(p);
     }
   }
   // out loud if they are from here, on screen either way
@@ -427,3 +422,4 @@ export class Ahead {
     G.say(k === 'wave' && t && !p.home ? t : `${p.name}: ${line}${more}`, 2200 + line.length * 55);
   }
 }
+driver(Ahead.prototype.steer);
