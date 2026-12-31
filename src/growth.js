@@ -1,9 +1,9 @@
 // Getting better. What you use gets better a little every round, what you practise gets better faster, and every point costs more than the last.
 // A year of your golfer's life is six rounds. The legs go first, somewhere after forty; hands and nerve do not.
-import { clamp } from './util.js';
+import { clamp, lerp } from './util.js';
 import { HELPS, TROUBLES, rollTraits, traitOf } from './traits.js';
 
-export const YEAR = 6, BORN = 25, PRIME = 40;
+export const YEAR = 6, BORN = 25, PRIME = 40, LAST = 65, FIT = 33;
 const KEYS = ['power', 'accuracy', 'touch', 'putting', 'recovery'];
 export const ROUND = 100, SESSION = 60; // reps in a nine, and in one good practice
 // reps to get from here to the next point
@@ -13,9 +13,36 @@ export const Growth = {
   get age() {
     return BORN + Math.floor((this.g ? this.g.rounds || 0 : 0) / YEAR);
   },
+  // what kind of shape you are in, 0 to 100. Nobody drops below where they started; the rest wears off a little every nine
+  get fit() {
+    return clamp((this.g && this.g.fit) || FIT, FIT, 100);
+  },
+  // how old your legs are, which is not always how old you are
+  get legs() {
+    return this.age - ((this.fit - FIT) / (100 - FIT)) * 14;
+  },
+  get body() {
+    return Math.max(18, Math.round(this.legs));
+  },
+  // once between nines
+  get canGym() {
+    return !!this.g && this.g.gym !== (this.g.rounds || 0);
+  },
+  // one machine at the rec center. s: how it went, 0 to 1. The better shape you are in, the less each one does
+  workOut(s) {
+    this.g.fit = Math.round((this.fit + 6 * clamp(s, 0.1, 1) * lerp(1, 0.25, (this.fit - FIT) / (100 - FIT))) * 10) / 10;
+    this.save();
+  },
+  wane() {
+    if (this.g.fit) this.g.fit = Math.max(FIT, this.g.fit - 4);
+  },
+  // sixty five year old legs, and the city would like its tee time back
+  get done() {
+    return this.legs >= LAST;
+  },
   // what the years have taken off your power
   get fade() {
-    return Math.max(0, this.age - PRIME) * 0.6;
+    return Math.max(0, this.legs - PRIME) * 0.6;
   },
   // golfers from before anybody had a trouble get one now, along with something to help them live with it
   settleDna() {

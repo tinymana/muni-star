@@ -827,3 +827,26 @@ body.room :is(#hud, #screen, #tags, #pick) { visibility: hidden !important; }
 .mate.ghost { opacity: 0.8; background: rgba(120, 170, 205, 0.55); }
 .item.owed .v, .item.owed small { color: #ff8a3d; }
 .lkrow .btn { padding-left: 8px; padding-right: 8px; white-space: nowrap; font-size: clamp(16px, 4.6vw, 20px); }
+
+/* the rec center */
+.item.recdoor { margin-top: 14px; }
+.item.recdoor em { font: italic 800 24px/1 var(--display); color: var(--lime); }
+.recrow { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.recrow .btn { padding: 0 6px; white-space: nowrap; font-size: clamp(16px, 4.6vw, 20px); }
+.recrow .btn:not(.go) { background: rgba(4, 23, 12, 0.86); }
+.recrow .btn:disabled { opacity: 0.45; }
+.rec .lkfoot { transition: opacity 0.25s; }
+.rec .lkfoot.off { opacity: 0; }
+.rec .lkfoot.off * { pointer-events: none; }
+.reccap { position: absolute; left: 0; right: 0; top: calc(env(safe-area-inset-top, 0px) + 92px); margin: 0 auto; max-width: 400px; padding: 0 24px; text-align: center; font: 600 21px/1.28 var(--ui); color: var(--cream); text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85), 0 0 14px rgba(0, 0, 0, 0.6); opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+.reccap.on { opacity: 1; }
+.recring { position: absolute; left: 0; top: 0; width: 84px; height: 84px; border-radius: 50%; border: 4px solid var(--cream); box-shadow: 0 0 12px rgba(0, 0, 0, 0.4); pointer-events: none; visibility: hidden; }
+.recring.live { visibility: visible; }
+.recring.on { visibility: visible; border-color: var(--lime); }
+.recring.good { border-width: 9px; }
+.recfoot { position: absolute; bottom: calc(env(safe-area-inset-bottom, 0px) + 54px); width: 58px; height: 108px; border-radius: 50% 50% 44% 44% / 34% 34% 26% 26%; background: rgba(248, 237, 208, 0.2); pointer-events: none; opacity: 0; transition: opacity 0.2s; }
+.recfoot.l { left: calc(25% - 29px); transform: rotate(-7deg); }
+.recfoot.r { right: calc(25% - 29px); transform: rotate(7deg); }
+.recfoot.on { opacity: 1; }
+.recfoot.next { background: var(--lime); }
+@media (max-height: 480px) { .rec .lkfoot { width: min(420px, 48vw); } .reccap { top: calc(env(safe-area-inset-top, 0px) + 60px); } .recfoot { height: 76px; width: 42px; bottom: 26px; } }

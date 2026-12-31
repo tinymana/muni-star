@@ -57,6 +57,7 @@ import { Board } from './board.js';
 import { Practice } from './practice.js';
 import { Duty } from './duty.js';
 import { League } from './league.js';
+import { RecCenter } from './rec.js';
 import { Yards } from './yards.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
@@ -734,6 +735,7 @@ class Game {
     if (['casual', 'skins', 'match', 'open'].includes(mode) && !this.round.league) C.teeOff(this.course.id, this.slot ?? 1, mode === 'open');
     this.potIn();
     C.g.rounds++;
+    C.wane();
     if (!C.g.markersSeen) this.freshMarkers();
     C.save();
     this.pull().then(() => this.signIn()).catch(() => {});
@@ -1012,7 +1014,7 @@ class Game {
   // running, and what it takes out of you. A young golfer has about ten seconds of it; the bar is only there while it matters
   legs(dt, want, m) {
     if (this.gas === undefined) this.gas = 1;
-    const c = this.course, run = want && !this.spent && this.gas > 0 && c.surfaceAt(this.me.x, this.me.z) !== S.GREEN && !this.stuck_, tank = lerp(11, 5, clamp((this.career.age - 26) / 40, 0, 1));
+    const c = this.course, run = want && !this.spent && this.gas > 0 && c.surfaceAt(this.me.x, this.me.z) !== S.GREEN && !this.stuck_, tank = lerp(11, 5, clamp((this.career.legs - 26) / 40, 0, 1));
     if (run) {
       this.gas = Math.max(0, this.gas - dt / tank);
       this.rested = 0;
@@ -2935,7 +2937,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

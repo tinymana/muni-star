@@ -158,6 +158,13 @@ export class Career {
   create(name, look, roll) {
     if (/^mulligan$/i.test(name.trim())) COURSES.forEach((c) => c.need && (this.d.open[c.id] = 1));
     this.d.golfer = { name: name.trim().slice(0, 18) || 'No Name', look: { ...DEFAULT_LOOK, ...look }, ...roll, money: 60, gear: { driver: 0, irons: 0, wedges: 0, putter: 0, ball: 0, watch: 0 }, book: {}, rounds: 0, best: null, won: 0 };
+    // whoever hung it up at the end of a full career taught you one thing
+    const H = this.d.heir, g = this.d.golfer;
+    if (H && g.dna && g.dna[H.k]) {
+      g.dna[H.k] = Math.min((g.cap || {})[H.k] || 99, g.dna[H.k] + 4);
+      g.from = H.n;
+    }
+    delete this.d.heir;
     this.save();
   }
   retire() {
