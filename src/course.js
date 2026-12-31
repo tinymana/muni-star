@@ -170,6 +170,11 @@ export class Course {
     return best;
   }
   surfaceAt(x, z) {
+    const m = this.mat; // somebody put a tee where there is not one
+    if (m) {
+      const dx = x - m.x, dz = z - m.z;
+      if (Math.abs(dx * m.c - dz * m.s) < m.w && Math.abs(dx * m.s + dz * m.c) < m.d) return S.TEE;
+    }
     if (!this.inBounds(x, z)) return S.OB;
     if (this.isWater(x, z)) return S.WATER;
     if (this.dist(x, z, 6) < 0) return S.TEE;

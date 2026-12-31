@@ -12,6 +12,8 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Cousin Ricky.** About one day in three there is a guy in the lot with his trunk open. A tour club that really is better until something falls off it, a dozen balls, barely wet, and a mystery bag. One club in five is real.
 - **Throw it.** After a ball in the water, out of bounds, or a hole that got away from you, the club in your hand can go too. It lands somewhere and you walk after it. It can stick in a tree (shake the tree) or go in the lake (a few holes without it, until the kid with the net turns up). You will feel better for one swing.
 - **Lightning delay.** On a wet day the horn can go once a round. Everybody comes in under the porch roof and one of the regulars has cards: twenty one, a few dollars a hand, four hands before it lets up. Not in tournaments, league night or games with friends online.
+- **Twilight looks like twilight.** Take the last tee time and the sun is nearly on the ground, with shadows down the whole fairway.
+- **There is no tenth.** Nobody will tell you about it until they know you. If you hear about it, it is after a twilight nine, off old range mats in the parking lot, over whatever is in the way, to the ninth green. Two regulars, everybody puts money in a hat, low score takes it and a tie leaves it in there for next time. Nothing you do out there counts. Balls come off roofs and cars, and some of the cars have alarms.
 - **Cart or walk.** Pick it on the tee sheet. A cart is about a quarter of your green fee. Walk and you save it, your bag goes on your back with your name on it, and it is good for your legs, though older legs lose a little power on the last few holes. "Walk to it" skips the long part. Or buy the rental for $300 in the cart shop, paint it, and never pay for a cart again.
 - **Manners.** Walk away from a divot, a footprint or a ball mark and somebody says something, and the better the course the less it takes. Mulligan lets nearly everything go. The Lagoon and the moon count from the first one, and the marshal has a ticket book. Go back and fix it and all is forgiven. When somebody else is putting first, mark your ball. A clean nine earns you standing.
 - **The rec center.** Your golfer ages a year every six nines, and after 40 the power starts to go. For $3, once between nines, Coach Renfro has a treadmill, a medicine ball and Mrs. Pak. None of it teaches golf: it takes years off your legs, which keeps your power and lets you run further. When your legs turn 65 you get one more nine, a place on the wall, and one thing to teach the next golfer.
@@ -158,6 +160,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/hot.js` | Cousin Ricky, what is in his trunk, and what happens to it |
 | `src/fling.js` | Throwing a club, where it lands, getting it back |
 | `src/delay.js` | The lightning horn and the card game under the porch |
+| `src/tenth.js` | The tenth hole, the hat, and roofs and cars a ball can hit |
 | `src/car.js` | The cars, and a trunk that opens |
 | `src/foot.js` | Walking: the bag on your back, tired legs, "Walk to it" |
 | `src/manners.js` | Who minds your divots at each course, what it costs, and marking your ball |
@@ -182,7 +185,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/shift.py folder assets/audio` cuts the second woman on each drink cart (`src/shift.js`).
 - `tools/fab.py folder assets/audio` cuts Fabrizio. Run it after the staff.
 - `tools/rec.py folder assets/audio` cuts Coach Renfro and Mrs. Pak at the rec center (`src/rec.js`).
-- `tools/lot.py folder assets/audio` cuts the five people on the bag drop (`src/lot.js`), and Ricky with `ricky` on the end (`src/hot.js`).
+- `tools/lot.py folder assets/audio` cuts the five people on the bag drop (`src/lot.js`), Ricky with `ricky` on the end (`src/hot.js`), and the tenth hole with `ten` (`src/tenth.js`).
 - `tools/manners.py folder assets/audio` cuts what the regulars say about your manners (`src/manners.js`).
 - `tools/merle.py folder assets/audio` cuts Merle (`src/mower.js`).
 - `tools/chip.py folder assets/audio` cuts Chip Pemberton (`src/cause.js`).

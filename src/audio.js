@@ -408,6 +408,10 @@ export class Sfx {
   step(kind) {
     this.play(kind === 'sand' ? 'stepsand' : kind === 'path' ? 'steppath' : 'stepgrass', kind === 'path' ? 0.16 : 0.2, { rate: 0.9 + Math.random() * 0.2 }) || this.noise(0.09, { f0: 900, q: 0.6, gain: 0.035 });
   }
+  // somebody's car, across a parking lot
+  alarm(k = 1) {
+    for (let i = 0; i < 18; i++) setTimeout(() => this.tone(i % 2 ? 740 : 980, 0.24, { type: 'square', gain: 0.045 * k }), i * 270);
+  }
   horn(kind) {
     if (!this.ctx) return;
     const n = (f, at, d, g = 0.09, type = 'sawtooth') => setTimeout(() => this.tone(f, d, { type, gain: g }), at * 1000);

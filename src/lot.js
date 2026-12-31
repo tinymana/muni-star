@@ -226,6 +226,8 @@ export const Parked = {
     const P = this.lot, C = this.career, id = this.course.id, K = this.cart, e = P.side, guy = GUYS[id];
     this.menus.clear();
     this.dropCrew();
+    this.evening(this.slot === 2 && !this.sky.n && !this.sky.r ? 1 : 0);
+    this.sfx.line(`ten_${id}`);
     this.round = this.held = this.ball = null;
     this.teed = false;
     this.strokes = 0;
@@ -368,6 +370,7 @@ export const Parked = {
         say(paid ? 'tip' : 'none', () => say(d.foot ? 'walk' : C.mine ? 'own' : 'cart', () => {
           d.step = 'ride';
           d.chatty = false;
+          if (this.tenSlip()) return void this.tenSays('slip');
           this.hint('checkin', `Now find ${this.staff().starter.name} and check in.`, 3800, () => !!this.duty && this.duty.step === 'ride');
         }, 0.1));
       };

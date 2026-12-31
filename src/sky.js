@@ -16,17 +16,25 @@ const N = 512, glowTex = share(new THREE.DataTexture(new Uint8Array(N * N * 4), 
 glowTex.magFilter = glowTex.minFilter = THREE.LinearFilter;
 glowTex.needsUpdate = true;
 // uDark: how much night, how wet, headlights on, how much rain is in the air. uHead: where the cart is and which way it faces
-export const dark = { uDark: { value: share(new THREE.Vector4(0, 0, 0, 0)) }, uGBox: { value: share(new THREE.Vector4(0, 0, 1, 1)) }, uLampC: { value: share(V3(1, 1, 1)) }, uHead: { value: share(new THREE.Vector4(0, 0, 0, 1)) }, uGlow: { value: glowTex } };
+export const dark = { uDusk: { value: 0 }, uDark: { value: share(new THREE.Vector4(0, 0, 0, 0)) }, uGBox: { value: share(new THREE.Vector4(0, 0, 1, 1)) }, uLampC: { value: share(V3(1, 1, 1)) }, uHead: { value: share(new THREE.Vector4(0, 0, 0, 1)) }, uGlow: { value: glowTex } };
 export const LAMP = /* glsl */ `
 uniform vec4 uDark; uniform vec4 uGBox; uniform vec3 uLampC; uniform vec4 uHead; uniform sampler2D uGlow;
 float lampLit(vec3 p, vec3 n){ vec4 g = texture2D(uGlow, (p.xz - uGBox.xy) * uGBox.zw); vec3 l = normalize(vec3((g.y - 0.5) * 2.0, 0.62, (g.z - 0.5) * 2.0)); float i = g.x * g.x * (0.30 + 0.70 * max(dot(n, l), 0.0));
   if (uDark.z > 0.0) { vec2 d = p.xz - uHead.xy; float q = length(d) + 0.01; i += uDark.z * smoothstep(0.80, 0.97, dot(d / q, uHead.zw)) * smoothstep(0.2, 1.8, q) * exp(-q / 13.0) * 0.8; } return i; }`;
 
 const mix3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), mul = (a, k) => a.map((v) => v * k);
-// a course's own look, bent toward night, rain or both
-export function under(t, night, rain) {
-  if (!night && !rain) return t;
+// a course's own look, bent toward night, rain or both. late: 1 is a twilight tee time, 2 is after everybody has gone home
+export function under(t, night, rain, late = 0) {
+  if (!night && !rain && !late) return t;
   const o = { ...t };
+  if (late && !night && !rain) {
+    const d = late > 1;
+    return Object.assign(o, {
+      sun: mix3(t.sun, [1, 0.5, 0.22], d ? 0.85 : 0.6), sunI: t.sunI * (d ? 0.34 : 0.82), amb: mix3(t.amb, [0.55, 0.52, 0.95], d ? 0.7 : 0.35), ambG: mix3(t.ambG, [0.34, 0.26, 0.3], 0.5), ambI: t.ambI * (d ? 0.62 : 0.88),
+      hz: d ? [[0.26, 0.23, 0.4], [1.0, 0.43, 0.2]] : [mix3(t.hz[0], [0.56, 0.47, 0.62], 0.6), mix3(t.hz[1], [1.15, 0.6, 0.3], 0.7)], zen: d ? [0.07, 0.1, 0.27] : mix3(t.zen, [0.2, 0.27, 0.56], 0.6), back: mul(t.back, d ? 0.35 : 0.9),
+      shallow: mul(t.shallow, d ? 0.5 : 0.85), deep: mul(t.deep, d ? 0.5 : 0.85), shore: mul(t.shore, d ? 0.75 : 1),
+    });
+  }
   if (rain && !night) {
     Object.assign(o, { sun: [0.86, 0.93, 1], sunI: 1.15, amb: [0.74, 0.83, 0.94], ambG: [0.4, 0.43, 0.4], ambI: 2.35, hz: [[0.36, 0.4, 0.45], [0.46, 0.48, 0.5]], zen: [0.27, 0.31, 0.37], back: mul(t.back, 0.2), fog: Math.min(t.fog, 900), exp: t.exp * 1.02 });
   } else {
@@ -43,10 +51,15 @@ export function under(t, night, rain) {
 }
 
 // what the sky shader does on top of the painted dome
-export const SKY_PARS = /* glsl */ `uniform vec4 uDark; uniform vec3 uZen; uniform float uCity;
+export const SKY_PARS = /* glsl */ `uniform vec4 uDark; uniform float uDusk; uniform vec3 uZen; uniform float uCity;
   float h2(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float h3(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
   float n2(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h2(i), h2(i + vec2(1, 0)), f.x), mix(h2(i + vec2(0, 1)), h2(i + vec2(1, 1)), f.x), f.y); }
   float fb(vec2 p){ return n2(p) * 0.5 + n2(p * 2.1 + 5.0) * 0.27 + n2(p * 4.3 + 9.0) * 0.15 + n2(p * 8.9) * 0.08; }
+  vec3 duskSky(vec3 c, vec3 v, float el, vec3 haze, vec3 sun){
+    float lum = dot(c, vec3(0.3, 0.6, 0.1)), up = smoothstep(0.0, 0.62, el), side = pow(max(dot(normalize(v.xz + vec2(1e-5)), normalize(sun.xz)), 0.0), 2.0);
+    vec3 n = mix(haze, uZen, sqrt(up)); float cl = smoothstep(0.5, 1.35, lum);
+    n += cl * mix(vec3(0.62, 0.24, 0.20), vec3(0.17, 0.13, 0.24), up) * mix(0.45, 1.25, side);
+    return mix(c, n, uDusk > 1.5 ? 1.0 : 0.62); }
   vec3 weatherSky(vec3 c, vec3 v, float el, vec3 haze, vec3 moon, float t){
     float lum = dot(c, vec3(0.3, 0.6, 0.1)), up = smoothstep(0.0, 0.55, el);
     if (uDark.x > 0.0) { vec3 n = mix(haze, uZen, sqrt(up)); n += (haze * 0.5 + uZen) * smoothstep(0.35, 1.3, lum) * 0.55;
@@ -70,17 +83,22 @@ export const SKY_PARS = /* glsl */ `uniform vec4 uDark; uniform vec3 uZen; unifo
 const RAIN = LITE ? 1100 : 2200, BOX = [15, 10, 15];
 export const Weather = {
   // night and rain are 0 or 1. Cheap when nothing changes
-  setSky(night, rain) {
+  setSky(night, rain, late = 0) {
     if (this.theme.space) night = rain = 0;
-    if (!!this.night === !!night && !!this.wet === !!rain) return false;
-    const day = this.dayTheme || (this.dayTheme = this.theme), turned = !!this.night !== !!night;
+    if (this.theme.space || night || rain) late = 0;
+    if (!!this.night === !!night && !!this.wet === !!rain && (this.late || 0) === late) return false;
+    const day = this.dayTheme || (this.dayTheme = this.theme), turned = !!this.night !== !!night || !!this.late !== !!late;
+    this.late = late;
+    dark.uDusk.value = late;
     this.night = night ? 1 : 0;
     this.wet = rain ? 1 : 0;
     dark.uDark.value.set(this.night, this.wet, 0, this.wet);
-    this.light(under(day, this.night, this.wet));
+    this.light(under(day, this.night, this.wet, late));
     if (turned) {
       this.daySun = this.daySun || this.sun.clone();
-      this.aimSun(night ? V3(this.daySun.x, 0, this.daySun.z).normalize().multiplyScalar(Math.cos(0.72)).setY(Math.sin(0.72)) : this.daySun);
+      // twilight: the same side of town, but nearly on the ground
+      const low = Math.min(Math.asin(this.daySun.y), 0.17);
+      this.aimSun(late ? V3(this.daySun.x, 0, this.daySun.z).normalize().multiplyScalar(Math.cos(low)).setY(Math.sin(low)) : night ? V3(this.daySun.x, 0, this.daySun.z).normalize().multiplyScalar(Math.cos(0.72)).setY(Math.sin(0.72)) : this.daySun);
       this.shade.dispose();
       this.bakeShade();
       if (night) this.towers();

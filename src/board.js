@@ -61,6 +61,7 @@ export const Board = {
     return p;
   },
   tryRecord(k, v, lower, text) {
+    if (this.round && this.round.tenth) return;
     const C = this.career, r = this.round, b = C.board[k], z = C.seasonOf(this.course.id), better = (q) => !!q && (lower ? v < q.v : v > q.v), all = better(b);
     if (!all && !better(z && z[k])) return;
     const cheer = (label, from, own, what = 'Course record') => {

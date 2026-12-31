@@ -323,7 +323,7 @@ export class World {
     const u = this.post.final.uniforms, own = this.course.data.theme && this.course.data.theme.sun;
     u.exposure.value = t.exp;
     u.lift.value = t.space ? 0 : 1;
-    if (own || this.night || this.wet) u.flare.value.set(...t.sun).multiplyScalar(t.space ? 0.021 : (0.084 * t.sunI) / 6.4);
+    if (own || this.night || this.wet || this.late) u.flare.value.set(...t.sun).multiplyScalar(t.space ? 0.021 : (0.084 * t.sunI) / 6.4);
     else u.flare.value.set(0.12, 0.074, 0.036);
     if (!this.hemi) return;
     this.hemi.color.setRGB(...t.amb);
@@ -371,8 +371,8 @@ export class World {
         void main(){ vec3 v = normalize(d); float az = atan(v.x, -v.z) / 6.2831853; float azw = fract(az + 1.0); float el = asin(clamp(v.y, -1.0, 1.0));
           vec2 g = vec2(dFdx(az), dFdy(az)); if (abs(g.x) > 0.5) g.x = 0.0; if (abs(g.y) > 0.5) g.y = 0.0;
           float sy = pow(max(el, 0.0) / 1.5707963, 1.0 / 1.5); vec3 c = dec(textureGrad(sky, vec2(azw, sy * 0.998 + 0.001), vec2(g.x, dFdx(sy)), vec2(g.y, dFdy(sy))).rgb);
-          c = mix(hazeColor(v, uSunXZ), c, smoothstep(-0.002, 0.03, el)); float mu = dot(v, uSunDir); vec3 hz = hazeColor(v, uSunXZ); if (uDark.x + uDark.w > 0.0) c = weatherSky(c, v, el, hz, uSunDir, uTime); else c += uSunC * 4.4 * smoothstep(0.99988, 0.99996, mu) * uSunVis;
-          float hy = (el + 0.143117) / 0.390954; if (hy < 1.0) { float yy = clamp(hy, 0.004, 0.996); vec4 h = textureGrad(hor, vec2(azw, yy), vec2(g.x, dFdx(hy)), vec2(g.y, dFdy(hy))); vec3 ld = dec(h.rgb); if (uDark.x + uDark.w > 0.0) ld = weatherLand(ld, azw, el, hz); c = mix(c, ld, h.a); }
+          c = mix(hazeColor(v, uSunXZ), c, smoothstep(-0.002, 0.03, el)); float mu = dot(v, uSunDir); vec3 hz = hazeColor(v, uSunXZ); if (uDusk > 0.0) c = duskSky(c, v, el, hz, uSunDir); if (uDark.x + uDark.w > 0.0) c = weatherSky(c, v, el, hz, uSunDir, uTime); else c += uSunC * 4.4 * smoothstep(0.99988, 0.99996, mu) * uSunVis;
+          float hy = (el + 0.143117) / 0.390954; if (hy < 1.0) { float yy = clamp(hy, 0.004, 0.996); vec4 h = textureGrad(hor, vec2(azw, yy), vec2(g.x, dFdx(hy)), vec2(g.y, dFdy(hy))); vec3 ld = dec(h.rgb); if (uDusk > 0.0) ld *= uDusk > 1.5 ? vec3(0.36, 0.27, 0.36) : vec3(0.92, 0.74, 0.70); if (uDark.x + uDark.w > 0.0) ld = weatherLand(ld, azw, el, hz); c = mix(c, ld, h.a); }
           gl_FragColor = vec4(c, 1.0); }`,
     });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(50, 48, 32), m);

@@ -377,6 +377,7 @@ export class BallSim {
     }
 
     if (this.trees) this.checkTrees();
+    if (hole.tops) this.checkTops(false);
 
     const gy = hole.heightAt(this.x, this.z);
     if (hole.hasWater && this.y - BALL_R < hole.waterLevel && gy < hole.waterLevel && hole.isWater(this.x, this.z)) {
@@ -434,6 +435,44 @@ export class BallSim {
           this.emit('trunk', {});
         }
       }
+    }
+  }
+
+  // roofs and parked cars. Only on the one hole that goes over them, so nothing else ever sees this
+  checkTops(rolling) {
+    const T = this.hole.tops, h = T.at(this.x, this.z), low = this.y - BALL_R;
+    if (low > h || h - this.hole.heightAt(this.x, this.z) < 0.2) return;
+    const e = 0.26, deep = rolling || h - low > 0.55;
+    let nx = (T.at(this.x - e, this.z) - T.at(this.x + e, this.z)) / (2 * e), nz = (T.at(this.x, this.z - e) - T.at(this.x, this.z + e)) / (2 * e), ny = deep ? 0.12 : 1;
+    if (deep && Math.hypot(nx, nz) < 0.2) [nx, nz] = [-this.vx, -this.vz];
+    if (rolling) ny = 0;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l;
+    ny /= l;
+    nz /= l;
+    const vn = this.vx * nx + this.vy * ny + this.vz * nz;
+    if (vn < 0) {
+      // out the way it came in, slower
+      this.x -= this.vx * DT * 1.2;
+      this.z -= this.vz * DT * 1.2;
+      if (!rolling) this.y -= this.vy * DT * 1.2;
+      const k = rolling ? 0.7 : 0.82, r = rolling ? 0.35 : 0.48;
+      this.vx = (this.vx - vn * nx) * k - r * vn * nx;
+      this.vz = (this.vz - vn * nz) * k - r * vn * nz;
+      this.vy = rolling ? 0 : (this.vy - vn * ny) * k - r * vn * ny;
+      this.wx *= 0.3;
+      this.wy *= 0.3;
+      this.wz *= 0.3;
+      this.emit('roof', { impact: -vn, h });
+    }
+    if (rolling) return;
+    if (!deep && this.y < h + BALL_R) this.y = h + BALL_R;
+    // nothing stays up there. It finds the edge
+    const s = Math.hypot(this.vx, this.vz);
+    if (!deep && s < 1.1) {
+      const p = this.hole.pin, ax = this.x - p.x, az = this.z - p.z, a = Math.hypot(ax, az) || 1, g = Math.hypot(nx, nz) > 0.05;
+      this.vx = (g ? nx / Math.hypot(nx, nz) : -ax / a) * 1.3;
+      this.vz = (g ? nz / Math.hypot(nx, nz) : -az / a) * 1.3;
     }
   }
 
@@ -541,6 +580,7 @@ export class BallSim {
     this.vz += az * DT;
     this.x += this.vx * DT;
     this.z += this.vz * DT;
+    if (hole.tops) this.checkTops(true);
     this.y = hole.heightAt(this.x, this.z) + BALL_R;
 
     // the cup

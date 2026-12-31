@@ -64,6 +64,7 @@ import { Lot, Parked } from './lot.js';
 import { Trunk } from './hot.js';
 import { Fling, teach } from './fling.js';
 import { Delay } from './delay.js';
+import { Tenth } from './tenth.js';
 import { Yards } from './yards.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
@@ -236,7 +237,7 @@ class Game {
     setPlace(c.data.phys, c.data.stimp, this.sky.r, this.sky.n, this.u && this.u.punch);
     this.world.punch(this.u && this.u.punch);
     this.sfx.setSky(this.sky.n, this.sky.r);
-    if (this.world.setSky(this.sky.n, this.sky.r)) this.repaint();
+    if (this.world.setSky(this.sky.n, this.sky.r, this.eve || 0)) this.repaint();
     this.breeze();
   }
   // rain blows harder, nights go quiet
@@ -478,6 +479,8 @@ class Game {
   }
   lobby() {
     if (this.duty) this.offDuty();
+    this.tenthOff();
+    this.evening(0);
     this.career.bonus = 1;
     this.dropCrew();
     if (this.state !== 'title' && this.state !== 'create') this.state = 'menu';
@@ -729,6 +732,7 @@ class Game {
     this.mode = null;
     this.menus.clear();
     this.dropCrew();
+    this.evening(this.slot === 2 && ['casual', 'skins', 'match', 'open'].includes(mode) && !o.live && !o.ghost && !(o.round && o.round.league) ? 1 : 0);
     if (o.setup) this.setDay(o.setup);
     else this.newDay();
     C.bonus = skyPay(this.sky);
@@ -825,6 +829,7 @@ class Game {
   // the round is saved after every shot, so a phone call does not cost you a record
   keep() {
     const r = this.round;
+    if (r && r.tenth) return; // it never happened
     if (r && this.crew) r.crew = this.crew.save();
     if (r && r.mode !== 'live') this.career.d.round = { course: this.course.id, r, pins: this.pins, wind: this.wind, sky: this.sky, strokes: this.strokes, hs: this.hs, ball: this.teed ? (this.wrong ? this.wrong.ball : this.ball) : null, lie: this.lie };
     if (r && r.mode === 'live') this.career.d.live = { code: this.crew.code, i: r.i, strokes: this.strokes, ball: this.teed ? this.ball : null, hs: this.hs, rid: r.rid, gimme: r.gimme };
@@ -841,6 +846,7 @@ class Game {
     this.sfx.line('start');
     this.menus.clear();
     this.mode = null;
+    this.eve = d.r.slot === 2 && ['casual', 'skins', 'match', 'open'].includes(d.r.mode) && !d.r.gh && !d.r.cup && !d.r.league ? 1 : 0;
     if (d.sky) this.weather(d.sky.n, d.sky.r);
     else this.weather(0, 0);
     this.newDay();
@@ -883,7 +889,7 @@ class Game {
     const c = this.course, q = (this.hole = c.holes[i]);
     this.round.i = i;
     if (this.foot) this.trudge(i);
-    if (i && !this.round.cup) this.hotHole();
+    if (i && !this.round.cup && !this.round.tenth) this.hotHole();
     this.clubHole(i);
     c.setPin(this.pins[i]);
     this.strokes = 0;
@@ -1114,6 +1120,7 @@ class Game {
     if (st !== 'walk' && st !== 'drive') return;
     if (this.mode === 'green') return this.strolling();
     if (this.duty) return; // see duty.js
+    if (this.asker) return this.action();
     if (this.stuck_) {
       this.eFn = this.dFn = null;
       return this.action();
@@ -1410,6 +1417,7 @@ class Game {
 
   // ---------- divots and ball marks ----------
   scar(x, z, a, kind) {
+    if (this.course.mat && this.course.surfaceAt(x, z) === S.TEE) return; // rubber
     const L = this.career.scars;
     L.push({ x: +x.toFixed(2), z: +z.toFixed(2), a: +a.toFixed(2), k: kind });
     if (L.length > 40) L.shift();
@@ -1869,7 +1877,8 @@ class Game {
     } else if (t === 'water') {
       this.sfx.splash();
       this.world.burst(s.x, s.y, s.z, { x: 0, z: 0 }, 'water');
-    } else if (t === 'tree' || t === 'trunk') {
+    } else if (t === 'roof') this.clang(s.x, s.z, d, 1);
+    else if (t === 'tree' || t === 'trunk') {
       this.sfx.tree();
       this.fly.tree = true;
       this.hs.tree = 1;
@@ -2051,10 +2060,10 @@ class Game {
     if (q.par > 3 && this.hs.f === null) this.hs.f = 0;
     if (!up && f && !f.putt && s > 1) this.hs.chip = 1;
     (r.st || (r.st = [])).push(this.hs);
-    this.career.holeDone(this.course.id, r.i, s);
+    if (!r.tenth) this.career.holeDone(this.course.id, r.i, s);
     if (!up) {
       this.world.ball.visible = false;
-      this.shout(scoreName(s, q.par).toLowerCase().replace(/^./, (x) => x.toUpperCase()), `${toPar(r.me.reduce((a, v, i) => a + v - this.course.holes[i].par, 0))} through ${r.me.length}`, 2800);
+      this.shout(scoreName(s, q.par).toLowerCase().replace(/^./, (x) => x.toUpperCase()), r.tenth ? 'Nobody writes it down' : `${toPar(r.me.reduce((a, v, i) => a + v - this.course.holes[i].par, 0))} through ${r.me.length}`, 2800);
       f.path.push([this.course.pin.x, this.course.pin.y, this.course.pin.z]);
       this.brag.holed(s, q.par);
       if (s <= q.par) this.sfx.applause(s < q.par ? 1 : 0.45);
@@ -2069,12 +2078,13 @@ class Game {
     }
     this.after_(s, q.par, f.putt && !up, toFeet(f.d0 || 0));
     if (f && f.at && f.at.surf === S.SAND && !up) this.did('sand');
-    this.errHole(s, up, f && f.putt, toFeet((f && f.d0) || 0));
+    if (!r.tenth) this.errHole(s, up, f && f.putt, toFeet((f && f.d0) || 0));
     if (!up) this.teeShot({ d: 0, surf: S.GREEN, yds: Math.round(toYards(f.d0)) });
     this.state = 'holed';
     this.holdT = this.doneFor = 0;
-    if (s === 1 && !up) this.aced();
-    if (r.me.length === 9) this.signCard();
+    if (s === 1 && !up && !r.tenth) this.aced();
+    if (r.tenth) this.crew.P.forEach((p) => p.mate.live && p.done && this.crew.gather(p));
+    else if (r.me.length === 9) this.signCard();
     else if (r.claims && r.claims.length) this.settleClaims(r, this.course.id);
     this.pad.show(false);
     $('#club').hidden = true;
@@ -2109,6 +2119,7 @@ class Game {
 
   // everyone is in: settle the hole
   tally() {
+    if (this.round.tenth) return this.hatTally();
     const r = this.round, s = this.netOf(r.me, 'me').at(-1), opp = this.crew ? this.crew.opp : r.opp, on = (o) => this.netOf(o.scores, o.seat).at(-1), net = r.dots ? ' net' : '';
     this.doneFor = 0;
     if (r.bet) this.betHole();
@@ -2158,7 +2169,8 @@ class Game {
 
   after() {
     const r = this.round;
-    if (this.hornDue()) return;
+    if (r.tenth) return this.tenthOver();
+    if (this.hornDue() || this.tenthDue()) return;
     if (r.i < 8) {
       this.beginHole(r.i + 1);
       const t = this.hole.tee, K = this.foot ? { x: t[0], z: t[1] } : this.cart, far = !this.foot && Math.hypot(K.x - this.me.x, K.z - this.me.z) > 20;
@@ -2657,6 +2669,7 @@ class Game {
     if (this.round) this.world.pinFlags[this.round.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
     this.markStep(dt);
     this.flingStep(dt);
+    this.tenthStep(dt);
     if (this.lot) this.lot.tick(dt);
     if (this.duty) this.dutyStep(dt);
     if (this.crew) this.crew.tick(dt);
@@ -2812,7 +2825,7 @@ class Game {
       const mv = st === 'walk' ? this.vel > 0.5 : Math.abs(this.cart.v) > 1;
       if (this.orbitT > 1.4 && mv) this.orbit = damp(this.orbit, 0, 2.2, dt);
       if (this.orbitT > 3 && mv) this.tilt = damp(this.tilt, 0, 1.2, dt);
-      const yaw = st === 'walk' ? this.me.yaw : this.cart.yaw + (this.cart.v < -0.5 ? 0 : 0), P = this.duty && this.duty.chatty ? { mate: this.duty.guy, chatty: true } : this.penny, met = st === 'walk' && P && P.chatty && !mv;
+      const yaw = st === 'walk' ? this.me.yaw : this.cart.yaw + (this.cart.v < -0.5 ? 0 : 0), P = this.asker ? this.asker : this.duty && this.duty.chatty ? { mate: this.duty.guy, chatty: true } : this.penny, met = st === 'walk' && P && P.chatty && !mv;
       // standing at the drink cart the view comes round to take in both of you
       this.visit = damp(this.visit || 0, met ? 1 : 0, 3, dt || 0.016);
       const vk = P && P.mate ? this.visit * 0.42 : 0, px = st === 'walk' ? (vk > 0.01 ? { x: lerp(this.me.x, P.mate.x, vk), z: lerp(this.me.z, P.mate.z, vk) } : this.me) : this.cart;
@@ -2992,7 +3005,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk, Fling, Delay);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk, Fling, Delay, Tenth);
 teach(parts.stand, parts.mix, parts.inHand);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.

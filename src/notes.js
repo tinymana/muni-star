@@ -45,6 +45,7 @@ const SIDES = ['the back', 'the back right', 'the right', 'the front right', 'th
 const side = (a) => SIDES[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
 
 const kept = new WeakMap();
+export const forget = (c, i) => { const m = kept.get(c); if (m) delete m[i]; };
 export function notes(c, i) {
   let m = kept.get(c);
   if (!m) kept.set(c, (m = {}));

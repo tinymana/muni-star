@@ -127,6 +127,7 @@ export const Bets = {
   // ---------- closest to the pin and long drive ----------
   // your first shot on the hole. null when it found trouble
   teeShot(o) {
+    if (this.round && this.round.tenth) return;
     if (!this.fly || !this.fly.first) return;
     this.sideShot('me', o);
   },

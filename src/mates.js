@@ -241,6 +241,7 @@ export class Mate {
   onBall(t, d) {
     if (t === 'tree' || t === 'trunk') this.treed = 1;
     if (!this.live || !this.sim) return;
+    if (t === 'roof') return this.G.clang(this.sim.x, this.sim.z, d);
     const G = this.G, s = this.sim, far = V(s.x, s.y, s.z).distanceTo(G.cam.position), k = clamp(30 / Math.max(far, 1), 0, 0.8);
     if (k < 0.08) return;
     if (t === 'bounce' && far < 70) G.sfx.land(d.surface === S.SAND ? 'sand' : d.surface === S.GREEN || d.surface === S.FRINGE ? 'green' : 'turf', (d.impact / 16) * k);
