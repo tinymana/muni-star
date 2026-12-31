@@ -466,7 +466,7 @@ export class Menus {
         h('button', { class: 'btn', disabled: no || left < skin, onclick: () => go('skins') }, `Skins with two locals, $${skin} a hole`),
         h('button', { class: 'btn', disabled: no || m < fee, onclick: () => go('open') }, `City Open, $${fee} entry${G.career.life ? ', green fee included' : ''}, $${600 * c.k} to win`),
         h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => G.toGreen() }, 'Practice green'), h('button', { class: 'btn', style: 'grid-column:1/-1', onclick: () => this.play(), 'data-back': true }, 'Other courses'))); });
-    this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about), h('p', { class: 'cast' }, `${forecast(c.id, u, G.course.data.wind)} Everyone gets the same pins and wind until midnight.`), c.id === 'moon' ? null : this.skyPick({ ...G.sky }, (k) => { G.skyMine = { n: k.n, r: k.r }; G.weather(k.n, k.r); }), slot, acts,
+    this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about), h('p', { class: 'cast' }, `${forecast(c.id, u, G.course.data.wind)} Everyone gets the same pins and wind until midnight.`), c.id === 'moon' ? null : this.skyPick({ ...G.sky }, (k) => { G.skyMine = { n: k.n, r: k.r }; G.weather(k.n, k.r); }), slot, acts, this.potRow(),
       (slot || m < fee) && h('p', { style: 'margin:12px 0 0' }, `You have $${m}.`)));
   }
 
@@ -715,7 +715,7 @@ export class Menus {
   // everybody who ever played for you. It never comes down
   wall() {
     const G = this.g, C = G.career, L = [...(C.g ? [{ ...C.plaque(), now: true }] : []), ...C.d.retired], face = [];
-    this.page('The wall', h('p', {}, C.d.retired.length ? 'Every golfer you ever sent out.' : 'Retired golfers hang here for good, with their final level and the courses they finished.'),
+    this.page('The wall', h('p', {}, C.d.retired.length ? 'Every golfer you ever sent out.' : 'Retired golfers hang here for good, with their final level and the courses they finished.'), this.aces(),
       L.map((r, i) => {
         const id = `w${r.at && !r.now ? r.at : `${r.name}${JSON.stringify(r.look || '').length}`}${i > 0 ? '' : 'a'}`, c = r.c || (r.level ? { mulligan: Math.min(r.level, TOP) } : {}), k = SKILLS.find((s) => s.id === r.skill);
         if (r.look) face.push({ id, look: r.look });

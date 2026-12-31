@@ -68,6 +68,7 @@ export const Board = {
       r.news.push(`${label}: ${text}, beating ${own ? 'your own' : from}.`);
       this.shout(what, `${label}: ${text}`, 3800);
       if (what === 'Course record') this.sfx.voice('record');
+      if (k === 'drive' && what === 'Course record') this.outdriven(this.net.me && C.d.world ? this.net.me.name : C.g.name);
       this.sfx.applause(what === 'Course record' ? 1 : 0.6);
     };
     if (r.redo) return;
@@ -133,7 +134,7 @@ export const Board = {
     }
     if (s && s.took) return { label: 'Low round', who: s.from || 'You', v: s.was };
     if (s && s.pos <= 25) lines.push(s.pos === 1 ? 'Nobody but the regulars has gone lower here.' : `${nth(s.pos)} best of everyone who has played here.`);
-    if (!s && tot < low.v) lines.unshift(r.redo ? 'That beats the course record, but you used your mulligan.' : r.gimme ? 'That beats the course record, but you picked one up.' : this.net.me ? 'That beats the course record, but the clubhouse could not be reached to sign for it.' : 'That beats the course record. Log in before you play and your name goes on the board.');
+    if (!s && tot < low.v) lines.unshift(r.redo ? `That beats the course record, but you ${r.mull ? 'used your mulligan' : 'took a breakfast ball'}.` : r.gimme ? 'That beats the course record, but you picked one up.' : this.net.me ? 'That beats the course record, but the clubhouse could not be reached to sign for it.' : 'That beats the course record. Log in before you play and your name goes on the board.');
     return null;
   },
 

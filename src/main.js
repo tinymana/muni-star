@@ -24,6 +24,7 @@ import { Plans } from './plan.js';
 import { Temper, Fuss } from './temper.js';
 import { Wild } from './wild.js';
 import { Unruly } from './unruly.js';
+import { Customs } from './customs.js';
 import { Finds, Wrong } from './finds.js';
 import { chipOf } from './locals.js';
 import { Ahead } from './ahead.js';
@@ -439,6 +440,8 @@ class Game {
     if (this.temper) this.temper.dispose();
     if (this.wild) this.wild.dispose();
     if (this.rogue) this.rogue.dispose();
+    if (this.stake) this.stake.dispose();
+    this.stake = this.egg = null;
     this.rogue = this.wild = this.town = this.story = this.finds = this.wrong = this.temper = this.stuck_ = null;
     if (this.ring) this.hangUp();
     this.unchat();
@@ -707,6 +710,7 @@ class Game {
     if (mode === 'match') this.round.bet = this.makeBet(o.game || 'low', this.round.wager);
     if (mode === 'open') C.g.money -= 100 * k;
     if (['casual', 'skins', 'match', 'open'].includes(mode)) C.teeOff(this.course.id, this.slot ?? 1, mode === 'open');
+    this.potIn();
     C.g.rounds++;
     if (!C.g.markersSeen) this.freshMarkers();
     C.save();
@@ -843,7 +847,7 @@ class Game {
       this.cart.place(q.cart[0], q.cart[1], Math.atan2(q.tee[0] - q.cart[0], q.tee[1] - q.cart[1]));
       this.getOut();
       this.snap = true;
-      this.say(`Hole ${q.n}, ${q.name}. Par ${q.par}.${this.dotSay(i)}`, 3600);
+      this.say(`Hole ${q.n}, ${q.name}. Par ${q.par}.${this.stakeSay(i)}${this.dotSay(i)}`, 3600);
     }
     this.betNew(i);
     if (this.crew) this.crew.hole(i, walkOn);
@@ -854,6 +858,8 @@ class Game {
     if (this.temper) this.temper.hole(i);
     if (this.wild) this.wild.hole(i);
     if (this.rogue) this.rogue.hole(i);
+    this.plant(i);
+    this.egg = null;
     this.card();
   }
 
@@ -1809,6 +1815,7 @@ class Game {
       const reach = !float && !!this.career.d.pole && Math.hypot(s.x - s.lastDry.x, s.z - s.lastDry.z) < 4.5, left = float || reach ? '' : this.dropOne();
       this.shout(float ? 'It floats' : 'Wet', float ? 'The Bobber saves you a stroke. That was the one.' : `One stroke. ${reach ? 'The pole gets it back.' : left}`.trim());
       this.sfx.groan();
+      this.bad1st(S.WATER);
       this.sfx.voice('wet');
       this.teeShot(null);
       if (this.tooMany()) return;
@@ -1819,6 +1826,7 @@ class Game {
       this.round.lost = (this.round.lost || 0) + 1;
       this.ball = { ...b };
       if (f.at) this.weigh(f.at, { surf: f.at.surf, d: f.at.d, pen: 1 }, f.at.tee);
+      this.bad1st(S.OB);
       this.shout('Out of bounds', `One stroke. ${this.dropOne()}`.trim());
       this.sfx.voice(this.moon ? 'houston' : 'ob') || this.sfx.groan();
       if (this.alive) this.alive.yard();
@@ -1851,7 +1859,11 @@ class Game {
       if (f.fromTee && this.hole.par > 3) this.hs.f = [S.FAIRWAY, S.GREEN, S.FRINGE].includes(surf) ? 1 : 0;
       if (surf === S.GREEN && !f.putt && this.strokes <= this.hole.par - 2) this.hs.g = 1;
       if (f.first && this.hole.par > 3 && surf === S.FAIRWAY) this.career.longest('far', yds);
-      if (f.first && this.hole.par > 3 && surf === S.FAIRWAY) this.tryRecord('drive', yds, false, `${yds} yards`);
+      if (f.first && this.hole.par > 3 && surf === S.FAIRWAY) {
+        this.longest_ = { ...this.ball };
+        this.tryRecord('drive', yds, false, `${yds} yards`);
+      }
+      this.bad1st(surf);
       if (f.first && this.hole.par === 3 && surf === S.GREEN) this.career.longest('near', -Math.max(1, Math.round(toFeet(d))));
       if (f.first && this.hole.par === 3 && surf === S.GREEN) this.tryRecord(`pin${this.hole.n}`, Math.max(1, Math.round(toFeet(d))), true, `${Math.max(1, Math.round(toFeet(d)))} feet`);
       if (surf === S.GREEN && d < 3 && !f.putt) this.sfx.applause(0.5);
@@ -1928,6 +1940,7 @@ class Game {
     if (!up) this.teeShot({ d: 0, surf: S.GREEN, yds: Math.round(toYards(f.d0)) });
     this.state = 'holed';
     this.holdT = this.doneFor = 0;
+    if (s === 1 && !up) this.aced();
     if (r.me.length === 9) this.signCard();
     else if (r.claims && r.claims.length) this.settleClaims(r, this.course.id);
     this.pad.show(false);
@@ -2019,7 +2032,7 @@ class Game {
       this.snap = true;
       this.keep();
       if (far) this.sfx.voice('cartup');
-      this.say(`${far ? `${this.words('cartup')} ` : ''}Hole ${this.hole.n} is next, ${this.hole.name}, par ${this.hole.par}.${this.dotSay(r.i)}`, 4800);
+      this.say(`${far ? `${this.words('cartup')} ` : ''}Hole ${this.hole.n} is next, ${this.hole.name}, par ${this.hole.par}.${this.stakeSay(r.i)}${this.dotSay(r.i)}`, 4800);
       return;
     }
     if (r.kind === 'scramble') return this.teamOver();
@@ -2046,7 +2059,7 @@ class Game {
     }
     if (nth === 1) lines.unshift('Two more doors are open in the clubhouse: the season and the cart shop.');
     if (nth === 3) lines.unshift(this.net.me ? 'Crews are open in the clubhouse.' : 'Two more doors are open in the clubhouse: crews and tournaments.');
-    if (r.gimme || r.redo) lines.push(`You ${r.gimme ? 'picked one up' : 'used your mulligan'}, so this round stays off the record board.`);
+    if (r.gimme || r.redo) lines.push(`You ${r.gimme ? 'picked one up' : r.mull ? 'used your mulligan' : 'took a breakfast ball'}, so this round stays off the record board.`);
     let text = `${tot === par ? 'Even par' : toPar(tot - par)} at ${info.name}.`, head = `You shot ${tot}`;
     if (r.mode === 'skins') text = `${r.skins} skin${r.skins === 1 ? '' : 's'}. You ${r.net >= 0 ? 'won' : 'lost'} $${Math.abs(r.net)}.`;
     if (r.mode === 'open') {
@@ -2079,6 +2092,8 @@ class Game {
     if (this.temper) this.temper.dispose();
     if (this.wild) this.wild.dispose();
     if (this.rogue) this.rogue.dispose();
+    if (this.stake) this.stake.dispose();
+    this.stake = null;
     this.rogue = this.wild = this.temper = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
     this.state = 'card';
     this.hud(false);
@@ -2271,10 +2286,10 @@ class Game {
   // the ball from Mulligan comes with one of these a round
   redo() {
     const r = this.round;
-    return this.career.orb === 'mulligan' && ['casual', 'skins', 'match', 'open'].includes(r.mode) && !r.redo && this.strokes > 0 && this.state === 'walk' && !!this.prev && !!this.teed && (this.prevN ?? 99) < this.strokes;
+    return this.career.orb === 'mulligan' && ['casual', 'skins', 'match', 'open'].includes(r.mode) && !r.mull && this.strokes > 0 && this.state === 'walk' && !!this.prev && !!this.teed && (this.prevN ?? 99) < this.strokes;
   }
   mulligan() {
-    this.round.redo = 1;
+    this.round.redo = this.round.mull = 1;
     this.strokes = this.prevN;
     this.ball = { ...this.prev };
     this.brag.clear();
@@ -2479,6 +2494,8 @@ class Game {
     if (this.wild) this.wild.tick(dt);
     if (this.rogue) this.rogue.tick(dt);
     this.feltStep();
+    this.eggStep(dt);
+    this.stakeStep(dt);
     if (this.penny) this.penny.tick(dt);
     if (this.host) this.host.tick(dt);
     if (this.alive) this.alive.tick(dt);
@@ -2776,7 +2793,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

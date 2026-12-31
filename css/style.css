@@ -743,3 +743,11 @@ button.tile:active { transform: scale(0.98); }
 #call.law { bottom: calc(var(--b) + 24px); }
 #call.law .ans { grid-template-columns: 1fr; }
 @media (max-height: 480px) { #call.law { left: auto; right: calc(var(--r) + 16px); transform: none; } #call.law .ans { grid-template-columns: 1fr 1fr; } }
+
+/* the ace pot, and the brass on the wall */
+.item.pot5 { margin-top: 14px; padding: 12px 15px; border: 1px solid var(--line); border-radius: 15px; background: rgba(248, 237, 208, 0.05); }
+.item.pot5.mine { border-color: rgba(223, 255, 0, 0.6); }
+.aces { margin: 14px 0; padding: 15px 18px 16px; border-radius: 14px; background: linear-gradient(135deg, #caa24a, #f1d58a 38%, #b98a34 72%, #e4c16c); color: #2a1c08; box-shadow: inset 0 0 0 2px rgba(74, 48, 10, 0.4), 0 8px 20px rgba(0, 0, 0, 0.35); }
+.aces > b { display: block; font: italic 800 25px/1 var(--display); }
+.aces p { margin: 9px 0 0; color: #3a280c; font-size: 17px; line-height: 1.25; }
+.aces strong { display: block; font-size: 21px; color: #2a1c08; }
