@@ -148,6 +148,8 @@ export const Bag = {
     const L = this.d.sore || (this.d.sore = {});
     if (id && by) {
       L[id] = Math.max(0, Math.min(3, (L[id] || 0) + by));
+      // word gets round, good and bad
+      this.know(this.d.course, by > 0 ? -2 : 1);
       if (!L[id]) delete L[id];
       this.save();
     }

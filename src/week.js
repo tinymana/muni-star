@@ -1,6 +1,7 @@
 // The tee sheet: what day it is, what you are supposed to be doing, and what it costs to golf instead. Added on to Menus.
 import { h, Menus } from './ui.js';
 import { DAYS, SLOTS, jobOf, wage } from './life.js';
+import { staffOf } from './staff.js';
 
 const LET = 'MTWTFSS', free = (s) => !s.full && !s.busy, legal = (s) => free(s) && !s.work;
 const news = (L) => L.map(([t, v]) => h('p', { class: 'news' }, v ? `${t}, $${v}.` : /[.?!]$/.test(t) ? t : `${t}.`));
@@ -40,7 +41,7 @@ Object.assign(Menus.prototype, {
     const draw = () => {
       const s = S[at];
       box.replaceChildren(...[h('div', { class: 'tabs' }, S.map((q, i) => h('button', { type: 'button', disabled: !can(q), 'aria-pressed': String(at === i), onclick: () => { at = i; this.g.sfx.tick(); draw(); } }, h('b', {}, SLOTS[i].name), h('small', {}, q.full ? 'Full' : q.busy ? 'Busy' : q.fee ? `$${q.fee}` : 'Free')))), rake ? h('button', { type: 'button', class: 'btn wide', 'aria-pressed': 'true' }, 'Rake bunkers for an hour, play free') : null, tip].filter(Boolean));
-      tip.textContent = rake ? 'You cannot cover a green fee today. The starter knows. He has a rake.' : !s ? (S.some(free) ? 'You cannot cover this one today.' : 'Nothing open here today.') : s.work ? 'You are supposed to be at work then. Tee off and you are calling in sick.' : `Tee time ${SLOTS[at].at}${at === 0 ? ' in the morning' : at === 2 ? ', after everybody else' : ''}.`;
+      tip.textContent = rake ? 'You cannot cover a green fee today. The starter knows. He has a rake.' : !s ? (S.some(free) ? 'You cannot cover this one today.' : 'Nothing open here today.') : s.work ? 'You are supposed to be at work then. Tee off and you are calling in sick.' : `${s.kept ? `${staffOf(id).starter.name} kept this one back for you. ` : ''}Tee time ${SLOTS[at].at}${at === 0 ? ' in the morning' : at === 2 ? ', after everybody else' : ''}.`;
       pick(at, s ? s.fee : 0);
     };
     draw();

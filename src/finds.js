@@ -190,7 +190,7 @@ export class Finds {
   tag(p) {
     const q = !this.open && this.near(p, 3);
     if (!q) return null;
-    return { x: q.x, z: q.z, t: q.trap && !q.seen ? 'Look at it' : 'Pick it up', go: () => this.stoop(q) };
+    return { x: q.x, z: q.z, t: q.fav ? 'Pick it up' : q.trap && !q.seen ? 'Look at it' : 'Pick it up', go: () => this.stoop(q) };
   }
   // two balls in the grass and one of them is yours
   trap(p, have) {
@@ -218,6 +218,7 @@ export class Finds {
     const G = this.G, C = this.C, K = q.thing ? LEFT[q.k] : FOUND[q.k], m = this.M.find((e) => e.q === q);
     if (m) m.g.visible = false;
     G.sfx.tick();
+    if (q.fav) return G.errand && G.errand.got(q);
     this.open = q;
     const shut = (keep) => {
       this.open = null;

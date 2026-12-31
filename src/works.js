@@ -167,6 +167,75 @@ export function paintSign(ch, o = {}) {
   return t;
 }
 
+// where a brass plate sits on the back of a bench: up, out, and leaning with it
+const BACK = [0.752, -0.25, -0.244];
+// index cards, thumbtacks, and everything that was ever pinned there before
+function paintCork(list) {
+  const c = document.createElement('canvas');
+  [c.width, c.height] = [768, 512];
+  const g = c.getContext('2d'), r = makeRng(9);
+  g.fillStyle = '#b98a55';
+  g.fillRect(0, 0, 768, 512);
+  for (let i = 0; i < 5200; i++) {
+    g.fillStyle = ['rgba(90,58,28,.35)', 'rgba(232,192,136,.4)', 'rgba(140,96,52,.4)'][Math.floor(r() * 3)];
+    g.fillRect(r() * 768, r() * 512, 1.5 + r() * 4, 1.5 + r() * 3);
+  }
+  // holes, and the corner of a card somebody tore down
+  for (let i = 0; i < 40; i++) g.fillStyle = 'rgba(48,28,10,.6)', g.beginPath(), g.arc(r() * 768, r() * 512, 1.8, 0, 7), g.fill();
+  const card = (x, y, w, h, a, fn) => {
+    g.save();
+    g.translate(x, y);
+    g.rotate(a);
+    g.shadowColor = 'rgba(30,16,4,.5)';
+    g.shadowBlur = 10;
+    g.shadowOffsetY = 5;
+    g.fillStyle = '#fbf6e6';
+    g.fillRect(-w / 2, -h / 2, w, h);
+    g.shadowColor = 'transparent';
+    fn(w, h);
+    const p = g.createRadialGradient(-3, -h / 2 + 15, 1, 0, -h / 2 + 18, 11);
+    p.addColorStop(0, '#ff9a86');
+    p.addColorStop(1, '#b3231a');
+    g.fillStyle = p;
+    g.beginPath();
+    g.arc(0, -h / 2 + 18, 10, 0, 7);
+    g.fill();
+    g.restore();
+  };
+  const at = [[[384, 262, 0.02]], [[216, 250, -0.05], [552, 270, 0.04]], [[142, 238, -0.06], [386, 286, 0.03], [628, 236, 0.05]]][Math.max(0, list.length - 1)], big = list.length > 2 ? 224 : 288;
+  list.forEach((q, i) => card(at[i][0], at[i][1], big, Math.min(330, big * 1.36), at[i][2], (w, h) => {
+    g.strokeStyle = 'rgba(80,130,190,.35)';
+    g.lineWidth = 2;
+    for (let y = -h / 2 + 108; y < h / 2 - 14; y += 46) g.beginPath(), g.moveTo(-w / 2, y), g.lineTo(w / 2, y), g.stroke();
+    g.strokeStyle = 'rgba(200,60,60,.5)';
+    g.beginPath();
+    g.moveTo(-w / 2, -h / 2 + 58);
+    g.lineTo(w / 2, -h / 2 + 58);
+    g.stroke();
+    g.fillStyle = q.dog ? '#8a2a1c' : ['#26407f', '#2a2a2e', '#1f5a3a'][i % 3];
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    const words = q.t.split(' '), L = [''];
+    g.font = F(44, 'italic 800');
+    words.forEach((t) => { const n = L.length - 1, u = L[n] ? `${L[n]} ${t}` : t; g.measureText(u).width > w - 34 && L[n] ? L.push(t) : (L[n] = u); });
+    L.slice(0, 4).forEach((t, k) => g.fillText(t, -w / 2 + 16, -h / 2 + 100 + k * 46));
+    g.font = F(27, 'italic 600');
+    g.textAlign = 'right';
+    g.fillText(q.from, w / 2 - 14, h / 2 - 18);
+  }));
+  if (!list.length) card(384, 262, 300, 190, -0.04, (w, h) => {
+    g.fillStyle = '#26407f';
+    g.textAlign = 'center';
+    g.font = F(34, 'italic 700');
+    g.fillText('Nothing today.', 0, 6);
+    g.fillText('Go and play.', 0, 48);
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
+  return t;
+}
+
 export class Works {
   constructor(world, course, moon) {
     this.w = world;
@@ -253,6 +322,74 @@ export class Works {
     m.needsUpdate = true;
     // somebody has been at it
     this.face.rotation.z = ch > 0 && ch < 6 ? -0.055 : 0;
+  }
+
+  // ---------- the cork board ----------
+  // cards the regulars pinned up, by the first tee. list is [{ who, t, ink }], up to three, and note is what is on the brass
+  cork(list) {
+    const key = list.map((q) => q.id).join('|');
+    if (this.corkKey === key) return;
+    this.corkKey = key;
+    if (!this.pins) {
+      const at = this.open(0.95, 7, 16, 1.5);
+      if (!at) return;
+      const g = new THREE.Group(), wood = std('#7a5b3c', 0.8), dark = std('#4d3825', 0.85), box = (w, h, d, x, y, z, m, rx = 0) => {
+        const q = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+        q.position.set(x, y, z);
+        q.rotation.x = rx;
+        g.add(q);
+        return q;
+      };
+      for (const x of [-0.72, 0.72]) box(0.09, 2.15, 0.09, x, 0.9, 0, wood);
+      box(1.36, 0.94, 0.03, 0, 1.38, 0.005, dark);
+      this.corkFace = box(1.26, 0.84, 0.012, 0, 1.38, 0.028, [0, 1, 2, 3].map(() => dark).concat([std('#ffffff', 0.95), dark]));
+      for (const [w, h, x, y] of [[1.36, 0.05, 0, 1.825], [1.36, 0.05, 0, 0.935], [0.05, 0.94, -0.655, 1.38], [0.05, 0.94, 0.655, 1.38]]) box(w, h, 0.05, x, y, 0.03, wood);
+      // a little roof, because it rains
+      for (const s of [-1, 1]) box(1.78, 0.03, 0.34, 0, 2.03, s * 0.145, dark, s * 0.52);
+      g.rotation.y = Math.atan2(this.from.x - at.x, this.from.z - at.z);
+      this.pins = this.add(g, at.x, at.z);
+      const A = g.rotation.y;
+      for (const u of [-0.72, 0.72]) this.solid(at.x + Math.cos(A) * u, at.z - Math.sin(A) * u, 0.1);
+    }
+    const m = this.corkFace.material[4];
+    if (m.map) m.map.dispose();
+    m.map = paintCork(list);
+    m.needsUpdate = true;
+  }
+  // your name, in brass, on the bench by the first tee
+  plate(name) {
+    const b = (this.w.furniture.bench || [])[0];
+    if (!b || this.brass === name) return;
+    this.brass = name;
+    if (this.plated) this.plated.removeFromParent();
+    const c = document.createElement('canvas');
+    [c.width, c.height] = [512, 128];
+    const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 512, 128);
+    [['#c79a3e', 0], ['#f3d98a', 0.35], ['#c2943a', 0.6], ['#e5c469', 1]].forEach(([q, k]) => gr.addColorStop(k, q));
+    g.fillStyle = gr;
+    g.fillRect(0, 0, 512, 128);
+    g.strokeStyle = 'rgba(70,44,8,.75)';
+    g.lineWidth = 5;
+    g.strokeRect(9, 9, 494, 110);
+    g.fillStyle = '#3c2706';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    let px = 66;
+    do g.font = F(px); while (g.measureText(name).width > 440 && (px -= 3) > 20);
+    g.fillText(name, 256, 50);
+    g.font = B(27);
+    g.fillText('ONE OF THE REGULARS', 256, 95);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    t.anisotropy = 8;
+    const o = new THREE.Group(), p = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.11, 0.008), [0, 1, 2, 3, 4, 5].map((i) => std(i === 4 ? '#ffffff' : '#c79a3e', 0.38, i === 4 ? 0.35 : 0.7, i === 4 ? { map: t } : {})));
+    p.position.set(0, BACK[0], BACK[1]);
+    p.rotation.x = BACK[2];
+    o.add(p);
+    o.position.set(b[0], this.c.heightAt(b[0], b[1]), b[1]);
+    o.rotation.y = b[2];
+    this.w.scene.add(o);
+    this.plated = o;
   }
 
   // ---------- what the pot has bought ----------

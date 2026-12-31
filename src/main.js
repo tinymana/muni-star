@@ -32,6 +32,7 @@ import { Ahead } from './ahead.js';
 import { $, h, Pad, Stick, Watch, Menus, firstLook } from './ui.js';
 import { Sfx } from './audio.js';
 import { Desk, Starter, FIX } from './desk.js';
+import { Errands, Errand } from './errand.js';
 import { Alive } from './alive.js';
 import { Routine, TAUGHT } from './routine.js';
 import { Marking, MARKERS } from './markers.js';
@@ -438,13 +439,14 @@ class Game {
     if (this.town) this.town.dispose();
     if (this.story) this.story.dispose();
     if (this.finds) this.finds.dispose();
+    if (this.errand) this.errand.dispose();
     if (this.temper) this.temper.dispose();
     if (this.wild) this.wild.dispose();
     if (this.rogue) this.rogue.dispose();
     if (this.stake) this.stake.dispose();
     if (this.picker) this.picker.dispose();
     this.stake = this.egg = this.picker = null;
-    this.rogue = this.wild = this.town = this.story = this.finds = this.wrong = this.temper = this.stuck_ = null;
+    this.errand = this.rogue = this.wild = this.town = this.story = this.finds = this.wrong = this.temper = this.stuck_ = null;
     if (this.ring) this.hangUp();
     this.unchat();
     this.crew = this.ahead = this.penny = this.host = this.alive = null;
@@ -777,6 +779,8 @@ class Game {
     this.wild = r && this.finds && !LITE && r.plan.wild >= 0 ? new Wild(this) : null;
     if (this.rogue) this.rogue.dispose();
     this.rogue = r ? new Unruly(this) : null;
+    if (this.errand) this.errand.dispose();
+    this.errand = r && !r.cup ? new Errand(this) : null;
   }
 
   // the round is saved after every shot, so a phone call does not cost you a record
@@ -849,7 +853,7 @@ class Game {
       this.cart.place(q.cart[0], q.cart[1], Math.atan2(q.tee[0] - q.cart[0], q.tee[1] - q.cart[1]));
       this.getOut();
       this.snap = true;
-      this.say(`Hole ${q.n}, ${q.name}. Par ${q.par}.${this.stakeSay(i)}${this.dotSay(i)}`, 3600);
+      this.say(`Hole ${q.n}, ${q.name}. Par ${q.par}.${this.stakeSay(i)}${this.dotSay(i)}${this.errSay(i)}`, 3600 + this.errSay(i).length * 40);
     }
     this.betNew(i);
     if (this.crew) this.crew.hole(i, walkOn);
@@ -857,6 +861,7 @@ class Game {
     if (this.penny) this.penny.hole(i);
     if (this.alive) this.alive.hole(i);
     if (this.finds) this.finds.hole(i);
+    if (this.errand) this.errand.hole(i);
     if (this.temper) this.temper.hole(i);
     if (this.wild) this.wild.hole(i);
     if (this.rogue) this.rogue.hole(i);
@@ -1049,7 +1054,7 @@ class Game {
     if (p2 && !a) [a, fa] = ['Drink cart', p2];
     const met = st === 'walk' && !a && this.town && !this.town.open && this.town.close;
     if (met) [a, fa] = ['Say hi', () => this.town.menu(met)];
-    const told = st === 'walk' && !a && ((this.finds && this.finds.prompt(p)) || (this.story && this.story.prompt(p)));
+    const told = st === 'walk' && !a && ((this.finds && this.finds.prompt(p)) || (this.story && this.story.prompt(p)) || (this.errand && this.errand.prompt(p)));
     if (told) [a, fa] = told;
     if (!a && b) [a, fa, b, fb] = [b, fb, null, null];
     this.action(a, fa, b, fb);
@@ -1426,9 +1431,11 @@ class Game {
     else L.splice(L.indexOf(f.s), 1);
     g.fixed = (g.fixed || 0) + 1;
     g.money += 2;
+    this.career.know(this.course.id, 0.3);
     this.career.save();
     this.world.scars(L);
     const note = this.career.mended();
+    this.did(k === 'sand' ? 'rake' : 'fix');
     if (note && this.career.muni.ch === 3) this.sfx.win(), this.fixUp();
     if (note) return this.say(note, 4600);
     this.sfx.voice('fixed');
@@ -1681,7 +1688,7 @@ class Game {
     }
     if (!putt && !auto && this.sw.top > 0.8) this.career.swung([+tempo.toFixed(2), +slip.toFixed(2), +this.sw.top.toFixed(2)]);
     this.fly = { how: { tempo, slip, top: this.sw.top, jump, strike }, t: 0, putt, fromTee: this.lie === S.TEE, first: this.strokes === 1, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex, path: [[b.x, c.heightAt(b.x, b.z) + 0.03, b.z]] };
-    this.fly.at = { surf: this.lie, d: this.toPin, tee: this.lie === S.TEE };
+    this.fly.at = { surf: this.lie, d: this.toPin, tee: this.lie === S.TEE, shape: this.shape };
     this.brag.clear();
     this.state = 'fly';
     this.sw.thru = 0;
@@ -1866,6 +1873,9 @@ class Game {
         this.tryRecord('drive', yds, false, `${yds} yards`);
       }
       this.bad1st(surf);
+      if (f.first && this.hole.par > 3 && surf === S.FAIRWAY && yds >= this.big()) this.did('bomb');
+      if (f.at && f.at.shape === 'punch' && f.at.surf === S.ROUGH && [S.FAIRWAY, S.FRINGE, S.GREEN].includes(surf)) this.did('punch');
+      if (f.at && f.at.surf === S.SAND && surf === S.GREEN) this.did('sand');
       if (f.first && this.hole.par === 3 && surf === S.GREEN) this.career.longest('near', -Math.max(1, Math.round(toFeet(d))));
       if (f.first && this.hole.par === 3 && surf === S.GREEN) this.tryRecord(`pin${this.hole.n}`, Math.max(1, Math.round(toFeet(d))), true, `${Math.max(1, Math.round(toFeet(d)))} feet`);
       if (surf === S.GREEN && d < 3 && !f.putt) this.sfx.applause(0.5);
@@ -1939,6 +1949,8 @@ class Game {
       }
     }
     this.after_(s, q.par, f.putt && !up, toFeet(f.d0 || 0));
+    if (f && f.at && f.at.surf === S.SAND && !up) this.did('sand');
+    this.errHole(s, up, f && f.putt, toFeet((f && f.d0) || 0));
     if (!up) this.teeShot({ d: 0, surf: S.GREEN, yds: Math.round(toYards(f.d0)) });
     this.state = 'holed';
     this.holdT = this.doneFor = 0;
@@ -2034,7 +2046,7 @@ class Game {
       this.snap = true;
       this.keep();
       if (far) this.sfx.voice('cartup');
-      this.say(`${far ? `${this.words('cartup')} ` : ''}Hole ${this.hole.n} is next, ${this.hole.name}, par ${this.hole.par}.${this.stakeSay(r.i)}${this.dotSay(r.i)}`, 4800);
+      this.say(`${far ? `${this.words('cartup')} ` : ''}Hole ${this.hole.n} is next, ${this.hole.name}, par ${this.hole.par}.${this.stakeSay(r.i)}${this.dotSay(r.i)}${this.errSay(r.i)}`, 4800 + this.errSay(r.i).length * 30);
       return;
     }
     if (r.kind === 'scramble') return this.teamOver();
@@ -2060,6 +2072,7 @@ class Game {
       lines.push(`You found $${v} ${pick(['in the cup holder', 'in your shoe', 'behind the ball washer', 'in the seventh cup'])}. Of course you did.`);
     }
     if (nth === 1) lines.unshift('Two more doors are open in the clubhouse: the season and the cart shop.');
+    if (nth === 4) lines.unshift('People know your face now. There is a cork board by the first tee, and a page for favors in the clubhouse.');
     if (nth === 3) lines.unshift(this.net.me ? 'Crews are open in the clubhouse.' : 'Two more doors are open in the clubhouse: crews and tournaments.');
     if (r.gimme || r.redo) lines.push(`You ${r.gimme ? 'picked one up' : r.mull ? 'used your mulligan' : 'took a breakfast ball'}, so this round stays off the record board.`);
     let text = `${tot === par ? 'Even par' : toPar(tot - par)} at ${info.name}.`, head = `You shot ${tot}`;
@@ -2089,6 +2102,7 @@ class Game {
     if (this.town) this.town.dispose();
     const kept = this.finds ? this.finds.sum() : [];
     kept.forEach(([t]) => lines.push(t));
+    if (this.errand) this.errand.dispose();
     if (this.story) this.story.dispose();
     if (this.finds) this.finds.dispose();
     if (this.temper) this.temper.dispose();
@@ -2096,7 +2110,7 @@ class Game {
     if (this.rogue) this.rogue.dispose();
     if (this.stake) this.stake.dispose();
     this.stake = null;
-    this.rogue = this.wild = this.temper = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
+    this.errand = this.rogue = this.wild = this.temper = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
     this.state = 'card';
     this.hud(false);
     this.sfx.setScene('menu');
@@ -2114,6 +2128,8 @@ class Game {
       const w = this.crew.P[0].w, L = C.g.locals || (C.g.locals = {}), rec = L[w.id] || (L[w.id] = { w: 0, l: 0 }), B = this.settleBets(tot), given = !!r.dots && r.dots.me.some(Boolean);
       [head, text] = [B.head, B.text];
       lines.push(...B.lines);
+      this.did('match');
+      if (B.win > 0) this.did('win', 1, w.id);
       // wins from before there were strokes were all straight up
       if (rec.s === undefined) rec.s = rec.w;
       if (B.win > 0) {
@@ -2137,6 +2153,10 @@ class Game {
       this.sfx.win();
       this.sfx.voice('champ');
     } else if (opened.length) this.sfx.win();
+    this.errNine(tot);
+    lines.push(...this.errandLeft());
+    const owed = C.settleTab();
+    if (owed) lines.push(`You settle up with the drink cart, $${owed}.${C.tab ? ` $${C.tab} to go.` : ''}`);
     this.freshMarkers().forEach((k) => lines.push(`Something for your pocket: ${MARKERS[k].t[0].toLowerCase()}${MARKERS[k].t.slice(1)}. It is with your ball markers.`));
     C.bonus = 1;
     const up = C.gain(this.earned(r, tot, pars, post, head), this.course.id);
@@ -2208,6 +2228,7 @@ class Game {
     this.teach();
   }
   rangeShot() {
+    this.did('range');
     const s = this.sim, f = s.firstLand || s, y = toYards(Math.hypot(f.x - this.prev.x, f.z - this.prev.z));
     this.lastCarry = Math.round(y);
     if (this.rang === this.shot) {
@@ -2494,6 +2515,8 @@ class Game {
     if (this.ahead) this.ahead.tick(dt);
     if (this.town) this.town.tick(dt);
     if (this.story) this.story.tick(dt);
+    if (this.errand) this.errand.tick(dt);
+    this.errandStep();
     if (this.finds) this.finds.tick(dt);
     if (this.temper) this.temper.tick(dt);
     if (this.wild) this.wild.tick(dt);
@@ -2799,7 +2822,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

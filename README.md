@@ -49,6 +49,8 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Breakfast ball.** In a match or skins against the regulars, a bad first tee shot gets you one more from the starter. The round stays off the record board.
 - **Hole in one.** $500 times what the course is worth, less a drink for everybody in the bar, and your name in brass on the wall. Put $5 a round in the ace pot at the starter's page and you win that too. Everybody who is logged in shares one pot.
 - **The stake.** On the longest hole of every course a stake stands where the longest drive finished, with the holder's name on it.
+- **Favors.** From your fourth nine on there is a cork board by every first tee. Three cards a day from the starter and the regulars, 72 written ones and then small everyday ones: rake three bunkers, find Duck's ball on 8 (look for the little orange flag), beat Lupe and say how it felt. Carry three at a time. Each pays a little.
+- **Who knows you.** Favors, repairs and nines played build your standing at that course; hitting into people costs it. A familiar face gets a full tee time held, then a tab at the drink cart, then a free lesson from the pro every five nines, then half off green fees and your name in brass on the bench by the first tee.
 - **The range cart** picks up the balls. Hitting it pays five times a day.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
@@ -112,6 +114,8 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/temper.js` | Fore, the mood of the group in front, and the marshal |
 | `src/unruly.js` | The cart rolling away, the reverse beeper, puddles and the sprinkler |
 | `src/customs.js` | Breakfast balls, holes in one, the ace pot and the longest-drive stake |
+| `src/favors.js` | What everybody wants done, what it pays, and how well each course knows you |
+| `src/errand.js` | The cork board by the first tee, the little orange flags, the counting, and the Favors page |
 | `src/picker.js` | The cart on the range |
 | `src/beasts.js`, `src/wild.js` | The animals, and what they do |
 | `src/bag.js`, `src/finds.js` | Your balls, everybody else's, the shelf, the wrong ball, and things people leave behind |
@@ -155,7 +159,8 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/audio.py all.wav tools/audio_index.txt assets/audio` cuts a joined recording into the effects and voice sprites and the loops. It rewrites `index.json`, so run the next one after it.
 - `tools/voices.py locals.wav index.txt more.wav more.txt assets/audio` cuts the regulars' lines into one file a course.
 - `tools/bets.py folder assets/audio` cuts what the regulars say when there is a bet on. Run it after the voices.
-- `tools/events.py folder assets/audio` cuts everything heard out on the course: the regulars' extra lines, the marshal, the kid, Beau, the swing calls and the animals. Run it last.
+- `tools/events.py folder assets/audio` cuts everything heard out on the course: the regulars' extra lines, the marshal, the kid, Beau, the swing calls and the animals. Run it after the ones above.
+- `tools/asks.py folder lines.json assets/audio` cuts the favors, as read out by whoever wrote the card, and the dog. Run it last.
 - `tools/calls.py folder assets/audio` cuts the phone calls and Penny. The words come from `src/lines.js`.
 - `tools/weather.py folder assets/audio` adds the rain, the crickets and the thunder. Run it after the voices.
 - `tools/horns.py folder assets/audio` trims the four cart horns you can earn.

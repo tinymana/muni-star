@@ -105,6 +105,7 @@ export class Picker {
     G.doneT = -2.2;
     G.rang = G.shot;
     C.g.pick = (C.g.pick || 0) + 1;
+    G.did('pick');
     if (v) C.g.money += v, C.g.won += v;
     C.save();
     this.stun = 2.6;

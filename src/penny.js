@@ -10,7 +10,7 @@ import { S, courseInfo } from './course.js';
 import { staffOf } from './staff.js';
 import { FAB, FAB_LOOK, FAB_CART, NEED } from './fab.js';
 
-const LOOK = { sex: 'female', build: -0.2, face: 1, age: 0, skin: '#d29a74', hair: 'tail', hairColor: '#7a4d26', eyes: '#4f7a4a', beard: 0, hat: 'visor', hatColor: '#f4efe2', shirt: '#0f8f86', shirt2: '#f4efe2', pattern: 'solid', bottom: 'shorts', bottomColor: '#f4efe2', shoes: '#f4efe2', height: 0.98 };
+export const LOOK = { sex: 'female', build: -0.2, face: 1, age: 0, skin: '#d29a74', hair: 'tail', hairColor: '#7a4d26', eyes: '#4f7a4a', beard: 0, hat: 'visor', hatColor: '#f4efe2', shirt: '#0f8f86', shirt2: '#f4efe2', pattern: 'solid', bottom: 'shorts', bottomColor: '#f4efe2', shoes: '#f4efe2', height: 0.98 };
 const BEAU = { sex: 'male', build: 0.15, face: 2, age: 0, skin: '#b97f5a', hair: 'curly', hairColor: '#2b1a10', eyes: '#4f7a4a', beard: 0.35, hat: 'none', hatColor: '#f4efe2', shirt: '#0f8f86', shirt2: '#f4efe2', pattern: 'solid', bottom: 'shorts', bottomColor: '#f4efe2', shoes: '#f4efe2', height: 1.05 };
 const CART = { ...STOCK, body: '#0f8f86', body2: '#f4efe2', roof: '#f4efe2', seat: '#f4efe2', bag: '#ee6c1f', pat: 'stripe', rim: 'white', fringe: 1, string: 1, flag: 1 };
 const PAINT = { coyote: '#b8502c', harbor: '#24506e', quarry: '#e0a21f', lagoon: '#d9486c', moon: '#6f5fc0' };
@@ -213,7 +213,7 @@ export class Penny {
     this.open = true;
     G.unchat();
     const off = this.off, kept = off === 1, cost = (b) => Math.max(1, Math.round(b * this.k * (1 - off)));
-    G.chat(this.name, kept ? 'Your money is no good here' : off ? `${off === 0.5 ? 'Half price' : 'A quarter off'}, for you` : `You have $${g.money}`, [...MENU.map(([k, b]) => [k, staffOf(this.id).menu[k], cost(b)]).map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${this.tipOf}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], this.plea(), ['Nothing today', () => { this.says('none'); this.close(); }, 'no']].filter(Boolean), 'penny');
+    G.chat(this.name, kept ? 'Your money is no good here' : off ? `${off === 0.5 ? 'Half price' : 'A quarter off'}, for you` : `You have $${g.money}${G.career.tab ? `. Your tab is $${G.career.tab}` : ''}`, [...MENU.map(([k, b]) => [k, staffOf(this.id).menu[k], cost(b)]).map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${this.tipOf}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], this.plea(), ['Nothing today', () => { this.says('none'); this.close(); }, 'no']].filter(Boolean), 'penny');
   }
   // the petition goes round the drink cart too
   plea() {
@@ -282,7 +282,14 @@ export class Penny {
     const G = this.G, g = G.career.g, r = this.r;
     this.close();
     if (k === 'beer' && r.beer >= 3) [k, v] = ['water', Math.min(v, Math.round(2 * this.k))];
-    if (g.money < v) {
+    const C = G.career, owe = g.money < v && C.credit(this.id) >= v;
+    if (owe) {
+      // you are good for it
+      C.runTab(v);
+      if (k === 'beer') r.beer++;
+      this.says(k === 'beer' && r.beer === 3 ? 'cut' : k);
+      setTimeout(() => G.round && G.say(`On your tab. You owe $${C.tab}.`, 2800), 2600);
+    } else if (g.money < v) {
       if (r.tab) return void this.says('none');
       r.tab = 1; // the first one is on her
       this.says('broke');
@@ -295,6 +302,11 @@ export class Penny {
       this.says(k === 'beer' && r.beer === 3 ? 'cut' : k);
     }
     g.snacks = (g.snacks || 0) + 1;
+    if (k === 'dog' && C.carrying.some((f) => f.kind === 'drop') && !C.fav.bun) {
+      C.fav.bun = 1;
+      G.tell({ t: 'You wrap that one up and keep it for later.' });
+    }
+    if (k === 'dog' || k === 'water') G.did(k);
     r.fed = 1; // somebody with nothing left in the tank can keep going now
     if (k === 'dog' && !r.lift && G.career.has('belly')) {
       const up = (r.lift = pick(STATS)[0]);

@@ -103,6 +103,12 @@ export const Life = {
     const L = this.life;
     const T = L && dayOf(L, COURSES.filter((c) => this.isOpen(c)).map((c) => c.id));
     if (T && this.muni.ch > 5 && T.t.mulligan) T.t.mulligan.forEach((s) => (s.fee = 0)); // you saved the place
+    // the starter keeps one back for people he knows, and once you are one of the regulars you pay half
+    if (T) for (const c in T.t) {
+      const k = this.known(c), s = k > 0 && !(T.ev && (T.ev.shut || T.ev.only)) && T.t[c].find((q) => q.full && !q.busy && !q.work);
+      if (s) [s.full, s.kept] = [false, 1];
+      if (k > 3) T.t[c].forEach((q) => (q.fee = Math.round(q.fee / 2)));
+    }
     if (T && this.has('guy')) Object.values(T.t).flat().forEach((s) => (s.fee = Math.round(s.fee * 0.75)));
     return T;
   },
