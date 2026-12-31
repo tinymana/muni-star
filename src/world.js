@@ -21,7 +21,7 @@ const DEFAULT = {
   rough: [1, 1, 1], dry: 0.75, regolith: 0, fair: [1, 1, 1], sand: [0.7, 0.585, 0.415], blade: [1, 1, 1], bladeH: 1, rock: [0.42, 0.36, 0.3], rockK: 0, woods: 1500, woodsMix: [0.5, 0.36, 0.14], sea: 0,
   shore: [0.115, 0.092, 0.058], shoreW: 1.5, shallow: [0.085, 0.095, 0.055], deep: [0.018, 0.042, 0.046], surf: 0, exp: 1, space: 0, path: [0.4, 0.385, 0.355],
 };
-const theme = { uHzA: { value: share(V3(0, 0, 0)) }, uHzB: { value: share(V3(0, 0, 0)) }, uSunC: V([0, 0, 0]), uAmbS: V([0, 0, 0]), uAmbG: V([0, 0, 0]), uBackC: V([0, 0, 0]), uFog: { value: 5200 }, uZen: V([0, 0, 0]), uRoughC: V([1, 1, 1]), uDry: { value: 0 }, uReg: { value: 0 }, uFairC: V([1, 1, 1]), uSandC: V([1, 1, 1]), uBladeC: V([1, 1, 1]), uBladeH: { value: 1 }, uRock: V([1, 1, 1]), uRockK: { value: 0 }, uShore: V([1, 1, 1]), uShoreW: { value: 1 }, uShal: V([1, 1, 1]), uDeep: V([1, 1, 1]), uSurf: { value: 0 }, uPathC: V([1, 1, 1]) };
+const theme = { uHzA: { value: share(V3(0, 0, 0)) }, uHzB: { value: share(V3(0, 0, 0)) }, uSunC: V([0, 0, 0]), uAmbS: V([0, 0, 0]), uAmbG: V([0, 0, 0]), uBackC: V([0, 0, 0]), uFog: { value: 5200 }, uZen: V([0, 0, 0]), uRoughC: V([1, 1, 1]), uDry: { value: 0 }, uReg: { value: 0 }, uPlug: { value: 0 }, uFairC: V([1, 1, 1]), uSandC: V([1, 1, 1]), uBladeC: V([1, 1, 1]), uBladeH: { value: 1 }, uRock: V([1, 1, 1]), uRockK: { value: 0 }, uShore: V([1, 1, 1]), uShoreW: { value: 1 }, uShal: V([1, 1, 1]), uDeep: V([1, 1, 1]), uSurf: { value: 0 }, uPathC: V([1, 1, 1]) };
 function applyTheme(t) {
   const set = (k, a, m = 1) => theme[k].value.set(a[0] * m, a[1] * m, a[2] * m);
   set('uHzA', t.hz[0]);
@@ -718,7 +718,7 @@ export class World {
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vNw;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW = position; vNw = normal;');
       sh.fragmentShader = sh.fragmentShader
         .replace('#include <common>', `#include <common>
-          varying vec3 vW; uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D uShade; uniform sampler2D uRC; uniform sampler2D uRN; uniform sampler2D uFC; uniform sampler2D uFN; uniform sampler2D uSN; uniform vec4 uBox; uniform vec3 uSunDir; varying vec3 vNw; uniform vec3 uBackC; uniform vec3 uSunC; uniform vec3 uRoughC; uniform float uDry; uniform float uReg; uniform vec3 uFairC; uniform vec3 uSandC; uniform vec3 uRock; uniform float uRockK; uniform vec3 uShore; uniform float uShoreW; uniform vec3 uPathC; ${outer ? '' : BLOB} uniform vec2 uSunXZ; uniform sampler2D uH; uniform vec4 uHBox; float hgt(vec2 p){ return texture2D(uH, (p - uHBox.xy) * uHBox.zw).r; }
+          varying vec3 vW; uniform sampler2D uA; uniform sampler2D uB; uniform sampler2D uShade; uniform sampler2D uRC; uniform sampler2D uRN; uniform sampler2D uFC; uniform sampler2D uFN; uniform sampler2D uSN; uniform vec4 uBox; uniform vec3 uSunDir; varying vec3 vNw; uniform vec3 uBackC; uniform vec3 uSunC; uniform vec3 uRoughC; uniform float uDry; uniform float uReg; uniform float uPlug; uniform vec3 uFairC; uniform vec3 uSandC; uniform vec3 uRock; uniform float uRockK; uniform vec3 uShore; uniform float uShoreW; uniform vec3 uPathC; ${outer ? '' : BLOB} uniform vec2 uSunXZ; uniform sampler2D uH; uniform vec4 uHBox; float hgt(vec2 p){ return texture2D(uH, (p - uHBox.xy) * uHBox.zw).r; }
           float hh(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); } float ns(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hh(i), hh(i + vec2(1, 0)), f.x), mix(hh(i + vec2(0, 1)), hh(i + vec2(1, 1)), f.x), f.y); }`)
         .replace('#include <map_fragment>', `
           vec2 q = vW.xz; float dist = length(vViewPosition); vec2 uvm = (q - uBox.xy) * uBox.zw; vec4 A = texture2D(uA, uvm), B = texture2D(uB, uvm); vec4 sd = (A - 0.5) * 16.0; float dP = (B.r - 0.5) * 16.0, dT = (B.b - 0.5) * 16.0, litter = B.g;
@@ -737,6 +737,8 @@ export class World {
           vec3 fb = ft * mix(vec3(0.90, 0.95, 0.88), vec3(1.06, 1.04, 0.86), n1); float ft2 = dot(texture2D(uFC, mat2(0.8, -0.6, 0.6, 0.8) * q * 0.27).rgb, vec3(0.33)), tired = smoothstep(0.60, 0.88, n1 * 0.62 + n2 * 0.42) * uDry;
           vec3 fair = fb * (1.10 + 0.235 * mow) * (0.92 + 0.16 * n2) * (0.78 + 1.7 * ft2) * mix(vec3(1.0), vec3(1.26, 1.06, 0.72), tired * 0.62) * 1.12 * uFairC;
           vec2 s3 = vec2(0.4229, 0.9062); float gs = smoothstep(-ew * 1.4, ew * 1.4, sin(dot(q, s3) * 2.6)) * 2.0 - 1.0; gs *= 0.82 + 0.55 * dot(eye, vec2(-s3.y, s3.x)); vec3 gt = texture2D(uFC, q * 3.7).rgb; vec3 green = mix(vec3(0.165, 0.275, 0.095), gt * vec3(1.45, 1.58, 1.20), 0.52) * (1.01 + 0.095 * gs) * (0.95 + 0.10 * n2);
+          // plugs pulled and the holes filled: rows of sandy dots up close, and a pale, tired green from further off
+          if (uPlug > 0.5) { vec2 pg = mat2(0.906, -0.423, 0.423, 0.906) * q * 15.5, pc = fract(pg) - 0.5; float dk = smoothstep(0.185 + dist * 0.008, 0.135 - dist * 0.008, length(pc + (vec2(hh(floor(pg)), hh(floor(pg) + 9.0)) - 0.5) * 0.12)), fr = smoothstep(4.0, 10.0, dist); green = mix(green, uSandC * (0.80 + 0.2 * n3), mix(dk * 0.70, 0.13 + 0.05 * gs, fr)); }
           vec3 sand = uSandC * (0.90 + 0.16 * n3) * (0.95 + 0.1 * n2);
           vec3 c = rough; vec3 semi = mix(rough, fair, 0.55); c = mix(c, semi, smoothstep(2.1 + aa, 2.1 - aa, sd.x)); float isF = smoothstep(aa, -aa, sd.x); c = mix(c, fair, isF);
           float isC = smoothstep(1.4 + aa, 1.4 - aa, sd.y); c = mix(c, fair * 1.05, isC); float isG = smoothstep(aa, -aa, sd.y); c = mix(c, green, isG); float isT = smoothstep(aa, -aa, dT); c = mix(c, fair * 1.02, isT);
@@ -761,6 +763,11 @@ export class World {
             if (uDark.y > 0.0) { float pud = isP * smoothstep(0.40, 0.62, ns(q * 0.7 + 3.0)) + isG * 0.10 + (1.0 - max(isP, isG)) * 0.05; float fr = 0.05 + 0.95 * pow(1.0 - max(dot(vv, normalize(vNormal)), 0.0), 4.0); reflectedLight.indirectSpecular += (mix(uHzA, uHzB, 0.5) * 0.85 + uLampC * 0.06 * lampLit(vW, vec3(0.0, 1.0, 0.0)) * uDark.x) * fr * clamp(pud + isP * 0.22, 0.0, 1.0); } }`);
     };
     return m;
+  }
+
+  // holes in the greens, or not
+  punch(on) {
+    theme.uPlug.value = on ? 1 : 0;
   }
 
   buildTerrain() {

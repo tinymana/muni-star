@@ -2,6 +2,7 @@
 // Every nine you tee off uses up a day. So does going to work instead, and so does looking for a job.
 import { makeRng } from './util.js';
 import { COURSES } from './course.js';
+import { punched } from './day.js';
 
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const SLOTS = [
@@ -110,6 +111,7 @@ export const Life = {
       if (s) [s.full, s.kept] = [false, 1];
       if (k > 3) T.t[c].forEach((q) => (q.fee = Math.round(q.fee / 2)));
     }
+    if (T) for (const c in T.t) if (punched(c)) T.t[c].forEach((q) => (q.fee = Math.round(q.fee / 2)));
     if (T && this.has('guy')) Object.values(T.t).flat().forEach((s) => (s.fee = Math.round(s.fee * 0.75)));
     return T;
   },

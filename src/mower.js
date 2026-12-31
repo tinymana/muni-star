@@ -11,17 +11,18 @@ const PAINT = { mulligan: '#d8571f', coyote: '#c9952b', harbor: '#2f6f8f' };
 const LOOK = { sex: 'male', build: 0.35, face: 3, age: 0.85, skin: '#c98d6c', hair: 'short', hairColor: '#d9d6cf', eyes: '#5d7f94', beard: 0.8, hat: 'cap', hatColor: '#4f6b3a', shirt: '#7d8a5c', shirt2: '#f4efe2', pattern: 'solid', pants: '#4a4438', shoes: '#5a4632', glove: false, height: 0.97 };
 // what he says. The recordings are in call_merle, in this order
 export const MERLE = {
-  hi0: 'Morning! Or afternoon. I have been out here a while.',
-  hi1: 'You play! I will go around you!',
-  hi2: 'The grass does not stop, so I do not stop.',
-  sorry0: 'Oh! Did not see you there! Go ahead!',
-  sorry1: 'Go ahead, go ahead! I will shut her down!',
-  duck0: 'Hey! I have a hard hat, but I do not like to use it!',
-  duck1: 'Close! The last fella got the windshield. I used to have a windshield.',
-  chop: 'Uh. Was that yours? I got most of it.',
-  horn: 'I cannot hear you! I am on a mower!',
+  hi0: "Morning! Or afternoon. I've been out here a while.",
+  hi1: "You play on through! I'll go around you!",
+  hi2: "The grass don't stop, so I don't stop.",
+  sorry0: "Oh! Didn't see you there! Go ahead!",
+  sorry1: "Go ahead, go ahead! I'll shut her down!",
+  duck0: 'Hey! I got a hard hat, but I do not like to use it!',
+  duck1: 'Close one! The last fella got the windshield. I used to have a windshield.',
+  chop: 'Uh oh. Was that yours? I got most of it.',
+  horn: "I can't hear you! I'm on a mower!",
   bye0: 'Fix your divots! I count them!',
-  bye1: 'Four is wet. The sprinkler guy fell asleep again. I am the sprinkler guy.',
+  bye1: "Watch your feet, it's wet. The sprinkler guy fell asleep again. I'm the sprinkler guy.",
+  bye2: 'Thirty five years, one mower. We do not talk about the other mower.',
 };
 const FRONT = 0.265, BACK = 0.21, AX = 0.52, REAR = -0.92, WIDE = 0.6;
 
@@ -440,7 +441,7 @@ export class Mower {
     if (!golf && w.live && near < 15 && !this.met && ['walk', 'drive'].includes(st) && !G.callOn && !G.sfx.talking && G.t > (G.sayEnd || 0)) {
       this.met = true;
       this.hat = 2;
-      this.say(this.r.hi++ ? pick(['bye0', 'bye1']) : pick(['hi0', 'hi1', 'hi2']));
+      this.say(this.r.hi++ ? pick(['bye0', 'bye1', 'bye2']) : pick(['hi0', 'hi1', 'hi2']));
     }
     this.landed(st);
     this.chop();

@@ -8,6 +8,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The road to scratch.** The main quest is your own handicap. Nine steps from Hacker to Muni Star, and each one opens something: better clubs, harder courses, the last two to be proved on all six. The number top left on the home page opens it. It says what to shoot next and which regular is just ahead of you.
 - **Getting better takes a career.** What you use gets better a little every round, and after each nine you see what cost you strokes and pick one thing to practise. Every point costs more than the last. Six rounds is a year, and power starts to go after forty. Good hands always show: the golfer makes you more or less forgiving, the swing is yours.
 - **No numbers.** A yardage watch gives front, middle and back, and it stays down until you check it: tap the wrist button, or press Tab. Your golfer looks at the wrist too. Tap the raised watch for the hole map. On the ground there is a red disc at 100, a white one at 150, a blue one at 200, and every sprinkler head has a number on it: stand on one and read it.
+- **The grounds crew.** Merle has had the city's one mower since 1991. You hear him a hole away, then he is on your fairway. He gets out of the way once he sees you, and now and then he does not see your ball. Every other week one course has its greens punched, Monday to Friday: slow, bumpy and half price (`punched` in `src/day.js`).
 - **The range** fills in your yardage book. So do full swings from the tee and the fairway while you play, with the hill and the wind taken out. Until you hit a club, it says "not dialed in". Wedges have marks on the pad for a half and a three-quarter swing; hit one three times and it goes in the book too.
 - **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
 - **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.
@@ -144,6 +145,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/notes.js` | Hole notes measured off the course, the pin sheet, the regulars' advice |
 | `src/ahead.js` | The group in front of you |
 | `src/sky.js` | Night and rain: light, sky, floodlights, wet ground |
+| `src/mower.js` | Merle, the mower, and what happens to your ball |
 | `src/yards.js` | Yardage discs, 150 stakes and numbered sprinkler heads |
 | `src/league.js` | League night: when, where, who is winning, and the envelopes |
 | `src/duty.js` | The greens crew, the caddie, and the holes other people cut |
@@ -164,6 +166,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/staff.py` cuts the recordings of each course's staff. Their looks and words are in `src/staff.js`.
 - `tools/shift.py folder assets/audio` cuts the second woman on each drink cart (`src/shift.js`).
 - `tools/fab.py folder assets/audio` cuts Fabrizio. Run it after the staff.
+- `tools/merle.py folder assets/audio` cuts Merle (`src/mower.js`).
 - `tools/chip.py folder assets/audio` cuts Chip Pemberton (`src/cause.js`).
 - `tools/careers/` plays thousands of rounds with made-up golfers, to set course ratings, how good each regular is, and how long it takes to get to scratch.
 - `tools/blender/props.py <out>` and `plants.py <out>` build the cart, clubs, buildings and plants.

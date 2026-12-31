@@ -10,7 +10,7 @@ export const CUP_R = 0.058;
 const G = 9.81;
 const KAIR = 0.01872; // air density * ball area / (2 * mass)
 // where we are playing. The clubs are calibrated on Earth; other places change what happens after impact
-const env = { g: G, air: KAIR, gk: 1 };
+const env = { g: G, air: KAIR, gk: 1, plug: 0 };
 const DT = 1 / 180;
 
 // Bounce and roll behaviour per surface.
@@ -29,15 +29,18 @@ const GREEN_MU = SURF[S.GREEN].mu, DRY = SURF.map((q) => ({ ...q }));
 // a soaked course: soft landings, little run
 const SOAK = { [S.ROUGH]: { e: 0.13, mu: 0.6 }, [S.FAIRWAY]: { e: 0.23, tf: 0.54, mu: 0.4 }, [S.FRINGE]: { e: 0.2, mu: 0.17 }, [S.GREEN]: { e: 0.17 }, [S.PATH]: { e: 0.57 } };
 export const GREEN_DECEL = GREEN_MU * G;
+export const PLUGGED = 0.88; // sand in a thousand little holes
 export const GREENS = (rain, night) => (rain ? 0.85 : 1) * (night ? 0.95 : 1); // how much of their speed the greens keep
-export function setPlace({ g = 1, air = 1 } = {}, stimp = 8.5, rain = 0, night = 0) {
+export function setPlace({ g = 1, air = 1 } = {}, stimp = 8.5, rain = 0, night = 0, plug = 0) {
+  env.plug = plug ? 1 : 0;
   env.gk = g;
   env.g = G * g;
   env.air = KAIR * air * (rain ? 1.05 : 1) * (night ? 1.02 : 1);
   for (const k in SOAK) Object.assign(SURF[k], DRY[k], rain ? SOAK[k] : null);
-  SURF[S.GREEN].mu = (GREEN_MU * 8.5) / (stimp * GREENS(rain, night));
+  SURF[S.GREEN].mu = (GREEN_MU * 8.5) / (stimp * GREENS(rain, night) * (plug ? PLUGGED : 1));
 }
 
+const BUMP = 0.17; // how hard one of those holes can push, in metres a second a second
 const y2m = (y) => y * YD;
 export const CLUBS = [
   { id: 'DR', name: 'DRIVER', short: 'DR', carry: y2m(260), launch: 12.5, spin: 2700, len: 1.12, head: 'wood' },
@@ -203,6 +206,13 @@ export function makeLaunch({ club, power, dev = 0, heading, lie = S.FAIRWAY, put
 
 const grad = { x: 0, z: 0 };
 
+// which way a green full of holes nudges a ball here. The same holes for everybody
+const nub = (i, j) => { const s = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+function bobble(x, z, k) {
+  x *= 9; z *= 9;
+  const i = Math.floor(x), j = Math.floor(z), u = x - i, v = z - j;
+  return lerp(lerp(nub(i + k, j), nub(i + 1 + k, j), u), lerp(nub(i + k, j + 1), nub(i + 1 + k, j + 1), u), v);
+}
 export class BallSim {
   constructor(hole, wind, opts = {}) {
     this.hole = hole;
@@ -509,6 +519,10 @@ export class BallSim {
     hole.gradAt(this.x, this.z, grad);
     let ax = -env.g * grad.x;
     let az = -env.g * grad.z;
+    if (env.plug && this.surface === S.GREEN && this.vx * this.vx + this.vz * this.vz > 0.01) {
+      ax += bobble(this.x, this.z, 0) * BUMP * env.gk;
+      az += bobble(this.x, this.z, 57) * BUMP * env.gk;
+    }
     const sp = Math.hypot(this.vx, this.vz);
     const fr = sv.mu * env.g;
     if (sp < fr * DT * 1.5 + 0.02) {

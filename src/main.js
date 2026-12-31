@@ -223,7 +223,8 @@ class Game {
     const c = this.course;
     if (this.world.theme.space) n = r = 0; // nothing up there to rain, and it is always dark
     this.sky = { n: n ? 1 : 0, r: r ? 1 : 0 };
-    setPlace(c.data.phys, c.data.stimp, this.sky.r, this.sky.n);
+    setPlace(c.data.phys, c.data.stimp, this.sky.r, this.sky.n, this.u && this.u.punch);
+    this.world.punch(this.u && this.u.punch);
     this.sfx.setSky(this.sky.n, this.sky.r);
     if (this.world.setSky(this.sky.n, this.sky.r)) this.repaint();
     this.breeze();
@@ -1229,6 +1230,7 @@ class Game {
       if (this.strokes) this.hint('mind', 'Tap the brain when you want something other than a normal swing.', 5000, aim);
     }
     this.routine();
+    if (this.club.head === 'putter' && this.u && this.u.punch && this.round) this.hint('plug', 'They punched the greens. Every hole is full of sand, so hit it a bit harder, and forgive it.', 5600, () => this.state === 'aim');
     if (this.leather()) this.hint('leather', 'Inside three feet. Pick it up, or putt it out to keep this round on the record board.', 5600, () => this.state === 'aim');
     this.card();
     this.keep();
