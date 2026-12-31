@@ -32,17 +32,28 @@ Object.assign(Menus.prototype, {
     const L = [...(ok.length ? ok : sick)].sort((a, b) => a.fee - b.fee), low = L[0].fee, cost = low ? `$${low}` : 'Free';
     return ok.length ? { shut: false, text: `${cost}${L.some((s) => s.fee !== low) ? ' and up' : ''}` } : { shut: false, text: `${cost} at ${SLOTS[S.indexOf(L[0])].at}`, sub: 'if you call in sick' };
   },
-  // dawn, midday or twilight. pick hears which one, and what it costs
-  slots(id, pick) {
-    const C = this.g.career, T = C.wake(), S = T && T.t[id];
-    if (!S) return void pick(1, 0);
-    const rake = C.raking(T) === id, box = h('div', { class: 'tee' }), tip = h('p', { class: 'tip' }), can = (s) => free(s) && s.fee <= C.g.money;
+  // dawn, midday or twilight, and whether you ride. pick hears which one, what it costs, and if walking it is all you can cover
+  slots(id, pick, foot) {
+    const G = this.g, C = G.career, T = C.wake(), S = T && T.t[id], way = foot && C.nines > 0;
+    G.afoot = !!way && !!C.d.afoot;
+    if (!S && !way) return void pick(1, 0);
+    // two ways around: the cart, or your own two feet
+    const ways = (short, save, draw) => way && h('div', { class: 'tabs two', style: 'margin-top:8px' }, [[0, C.mine ? 'Your cart' : 'Cart'], [1, save ? `Walk, $${save} less` : 'Walk']].map(([k, t]) => h('button', { type: 'button', disabled: (!k && short) || null, 'aria-pressed': String(!!k === !!G.afoot), onclick: () => { C.d.afoot = k; C.save(); G.sfx.tick(); draw(); } }, t)));
+    const WALK = 'You carry your own bag. Good for your legs, once they stop hurting.';
+    if (!S) {
+      const box = h('div', { class: 'tee' }), draw = () => { G.afoot = !!C.d.afoot; box.replaceChildren(ways(0, 0, draw), h('p', { class: 'tip' }, G.afoot ? WALK : '')); };
+      pick(1, 0);
+      draw();
+      return box;
+    }
+    const rake = C.raking(T) === id, box = h('div', { class: 'tee' }), tip = h('p', { class: 'tip' }), can = (s) => free(s) && s.fee - (way ? s.cart : 0) <= C.g.money;
     let at = rake ? 'rake' : (S.filter((s) => can(s) && !s.work).sort((a, b) => a.fee - b.fee)[0] || S.filter(can)[0] || {}).i;
     const draw = () => {
-      const s = S[at];
-      box.replaceChildren(...[h('div', { class: 'tabs' }, S.map((q, i) => h('button', { type: 'button', disabled: !can(q), 'aria-pressed': String(at === i), onclick: () => { at = i; this.g.sfx.tick(); draw(); } }, h('b', {}, SLOTS[i].name), h('small', {}, q.full ? 'Full' : q.busy ? 'Busy' : q.fee ? `$${q.fee}` : 'Free')))), rake ? h('button', { type: 'button', class: 'btn wide', 'aria-pressed': 'true' }, 'Rake bunkers for an hour, play free') : null, tip].filter(Boolean));
-      tip.textContent = rake ? 'You cannot cover a green fee today. The starter knows. He has a rake.' : !s ? (S.some(free) ? 'You cannot cover this one today.' : 'Nothing open here today.') : s.work ? 'You are supposed to be at work then. Tee off and you are calling in sick.' : `${s.kept ? `${staffOf(id).starter.name} kept this one back for you. ` : ''}Tee time ${SLOTS[at].at}${at === 0 ? ' in the morning' : at === 2 ? ', after everybody else' : ''}.`;
-      pick(at, s ? s.fee : 0);
+      const s = S[at], short = !!s && s.fee > C.g.money, cost = (q) => q.fee - (G.afoot || q.fee > C.g.money ? (way ? q.cart : 0) : 0);
+      G.afoot = !!way && (short || !!C.d.afoot);
+      box.replaceChildren(...[h('div', { class: 'tabs' }, S.map((q, i) => h('button', { type: 'button', disabled: !can(q), 'aria-pressed': String(at === i), onclick: () => { at = i; this.g.sfx.tick(); draw(); } }, h('b', {}, SLOTS[i].name), h('small', {}, q.full ? 'Full' : q.busy ? 'Busy' : cost(q) ? `$${cost(q)}` : 'Free')))), rake ? h('button', { type: 'button', class: 'btn wide', 'aria-pressed': 'true' }, 'Rake bunkers for an hour, play free') : null, ways(short, s ? s.cart : 0, draw), tip].filter(Boolean));
+      tip.textContent = rake ? 'You cannot cover a green fee today. The starter knows. He has a rake.' : !s ? (S.some(free) ? 'You cannot cover this one today.' : 'Nothing open here today.') : s.work ? 'You are supposed to be at work then. Tee off and you are calling in sick.' : `${s.kept ? `${staffOf(id).starter.name} kept this one back for you. ` : ''}Tee time ${SLOTS[at].at}${at === 0 ? ' in the morning' : at === 2 ? ', after everybody else' : ''}.${G.afoot ? ` ${WALK}` : ''}`;
+      pick(at, s ? s.fee : 0, short);
     };
     draw();
     return box;

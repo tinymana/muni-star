@@ -22,6 +22,7 @@ import { Muni, Story } from './muni.js';
 import { MATES } from './cause.js';
 import { Plans } from './plan.js';
 import { Temper, Fuss } from './temper.js';
+import { Manners } from './manners.js';
 import { Wild } from './wild.js';
 import { Unruly } from './unruly.js';
 import { Mower } from './mower.js';
@@ -58,6 +59,7 @@ import { Practice } from './practice.js';
 import { Duty } from './duty.js';
 import { League } from './league.js';
 import { RecCenter } from './rec.js';
+import { Afoot } from './foot.js';
 import { Yards } from './yards.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
@@ -462,7 +464,7 @@ class Game {
     if (this.stake) this.stake.dispose();
     if (this.picker) this.picker.dispose();
     this.stake = this.egg = this.picker = null;
-    this.errand = this.rogue = this.wild = this.town = this.story = this.finds = this.wrong = this.temper = this.stuck_ = null;
+    this.errand = this.rogue = this.wild = this.town = this.story = this.finds = this.wrong = this.temper = this.mind = this.stuck_ = null;
     if (this.ring) this.hangUp();
     this.unchat();
     this.crew = this.ahead = this.penny = this.host = this.alive = null;
@@ -732,7 +734,8 @@ class Game {
     this.handOut();
     if (mode === 'match') this.round.bet = this.makeBet(o.game || 'low', this.round.wager);
     if (mode === 'open') C.g.money -= 100 * k;
-    if (['casual', 'skins', 'match', 'open'].includes(mode) && !this.round.league) C.teeOff(this.course.id, this.slot ?? 1, mode === 'open');
+    if (mode === 'casual' && !o.live && !o.ghost && !this.round.league && this.afoot) this.round.foot = 1;
+    if (['casual', 'skins', 'match', 'open'].includes(mode) && !this.round.league) C.teeOff(this.course.id, this.slot ?? 1, mode === 'open', !!this.round.foot);
     this.potIn();
     C.g.rounds++;
     C.wane();
@@ -797,6 +800,7 @@ class Game {
     this.finds = r && !r.cup && ['casual', 'open', 'skins', 'match'].includes(r.mode) ? new Finds(this) : null;
     if (this.temper) this.temper.dispose();
     this.temper = this.ahead ? new Temper(this) : null;
+    this.mind = r ? new Manners(this) : null;
     if (this.wild) this.wild.dispose();
     this.wild = r && this.finds && !LITE && r.plan.wild >= 0 ? new Wild(this) : null;
     if (this.rogue) this.rogue.dispose();
@@ -867,6 +871,7 @@ class Game {
     this.prevN = 99; // nothing here to take back yet
     const c = this.course, q = (this.hole = c.holes[i]);
     this.round.i = i;
+    if (this.foot) this.trudge(i);
     c.setPin(this.pins[i]);
     this.strokes = 0;
     this.hs = { f: null, g: 0, p: 0 };
@@ -889,6 +894,7 @@ class Game {
     if (this.finds) this.finds.hole(i);
     if (this.errand) this.errand.hole(i);
     if (this.temper) this.temper.hole(i);
+    if (this.mind) this.mind.hole();
     if (this.wild) this.wild.hole(i);
     if (this.rogue) this.rogue.hole(i);
     if (this.mower) this.mower.hole(i);
@@ -1001,7 +1007,7 @@ class Game {
   }
   wayToGo() {
     const p = this.me, c = this.course, q = this.hole, near = (x, z, r) => Math.hypot(p.x - x, p.z - z) < r;
-    if (near(this.cart.x, this.cart.z, 6) || c.surfaceAt(p.x, p.z) === S.GREEN) return false;
+    if ((!this.foot && near(this.cart.x, this.cart.z, 6)) || c.surfaceAt(p.x, p.z) === S.GREEN) return false;
     return this.teed ? !(this.ball && near(this.ball.x, this.ball.z, 6)) : !near(q.tee[0], q.tee[1], 6);
   }
   // stop on a sprinkler head and it tells you how far. That is how everybody did it before watches
@@ -1053,7 +1059,7 @@ class Game {
         if (d < r) [nx, nz] = [t.x + (dx / d) * r, t.z + (dz / d) * r];
       }
       const k = this.cart, lx = (nx - k.x) * Math.cos(k.yaw) - (nz - k.z) * Math.sin(k.yaw), lz = (nx - k.x) * Math.sin(k.yaw) + (nz - k.z) * Math.cos(k.yaw);
-      if (Math.abs(lx) < 0.85 && Math.abs(lz) < 1.4) {
+      if (!this.foot && Math.abs(lx) < 0.85 && Math.abs(lz) < 1.4) {
         // slide along whichever side of the cart is nearer
         const side = 0.85 - Math.abs(lx) < 1.4 - Math.abs(lz), ax = side ? Math.sign(lx || 1) * 0.86 : lx + Math.sign(lx || 1) * this.vel * dt * 0.8, az = side ? lz : Math.sign(lz || 1) * 1.41;
         nx = k.x + ax * Math.cos(k.yaw) + az * Math.sin(k.yaw);
@@ -1082,6 +1088,7 @@ class Game {
   // how far to the cart. Nobody gets a club out of one that is rolling, and nobody drives one that is in the lake
   cartGap(p, still) {
     const k = this.cart;
+    if (this.foot) return 0;
     return k.gone || this.mode === 'green' || this.duty || (k.loose && !still) ? 1e9 : Math.hypot(p.x - k.x, p.z - k.z);
   }
   // stand on the brake, then step out
@@ -1113,9 +1120,14 @@ class Game {
         const other = !putt && this.finds && this.finds.trap(p, have);
         if (other) [a, fa] = ['Play it', have ? () => this.playWrong(other) : no];
         if (a && this.wild && this.wild.blocked) a = fa = null;
+        // somebody else is up, and your ball is lying there
+        if (this.mind && this.mind.canMark(p)) [b, fb, a, fa] = [a, fa, 'Mark it', () => this.mind.mark()];
       }
     }
-    if (st === 'walk' && this.cartGap(p, 1) < (this.cart.loose ? 3.4 : 22)) [b, fb] = [this.cart.loose ? 'Grab it' : 'Drive', () => this.getIn()];
+    const way = this.stroll();
+    if (way && !a) [a, fa] = ['Walk to it', () => this.walkTo()];
+    if (st === 'walk' && this.foot && !way && this.held === null && !this.canPutt()) [a, fa] = ['Take a club', () => this.openBag()];
+    if (st === 'walk' && !this.foot && this.cartGap(p, 1) < (this.cart.loose ? 3.4 : 22)) [b, fb] = [this.cart.loose ? 'Grab it' : 'Drive', () => this.getIn()];
     else if (st === 'drive' && Math.abs(this.cart.v) < 2.2) [b, fb] = ['Get out', () => this.getOut()];
     const p2 = this.penny && this.penny.near(p, st) && (st === 'walk' || Math.abs(this.cart.v) < 2.2) ? () => this.penny.menu() : null;
     this.dFn = st === 'drive' ? p2 : null;
@@ -1129,7 +1141,7 @@ class Game {
     // on a keyboard, E takes the next step: a club if you still need one, then the ball, then the cart
     const bag = st === 'walk' && this.wantClub() && this.cartGap(p) < 8;
     this.eFn = bag ? () => this.openBag() : fa;
-    badge(bag);
+    badge(bag && !this.foot);
     if (st === 'drive' && c.surfaceAt(this.cart.x, this.cart.z) === S.GREEN && !this.scold) {
       this.scold = true;
       this.talk('carts');
@@ -1330,6 +1342,7 @@ class Game {
   }
   // ---------- the bag on the back of the cart ----------
   bagAt(o = V()) {
+    if (this.foot) return this.sackAt(o);
     const k = this.cart, d = -1.12;
     return o.set(k.x + Math.sin(k.yaw) * d, this.course.heightAt(k.x, k.z) + 1.32, k.z + Math.cos(k.yaw) * d);
   }
@@ -1386,6 +1399,7 @@ class Game {
     if (L.length > 40) L.shift();
     this.career.save();
     this.world.scars(L);
+    if (this.mind) this.mind.made(L.at(-1));
   }
   nearScar(x, z, r) {
     let best = null, bd = r;
@@ -1563,7 +1577,7 @@ class Game {
       q.set(thing.x, this.course.heightAt(thing.x, thing.z), thing.z);
       got = at(E, 14);
     }
-    B.hidden = !(on && this.cartGap(p) < 8);
+    B.hidden = !(on && this.cartGap(p) < 8 && !(this.foot && (this.held === null || this.stroll())));
     if (!B.hidden) {
       this.bagAt(q);
       bag = at(B, 10);
@@ -1627,7 +1641,13 @@ class Game {
   }
 
   mods() {
-    return this.career.mods(this.club);
+    const M = this.career.mods(this.club);
+    if (this.foot) M.power *= 1 - 0.035 * this.weary();
+    return M;
+  }
+  // no cart today
+  get foot() {
+    return !!(this.round && this.round.foot);
   }
   // what this stroke asked of you. It decides what the round teaches
   used(putt) {
@@ -2119,7 +2139,7 @@ class Game {
     const r = this.round;
     if (r.i < 8) {
       this.beginHole(r.i + 1);
-      const K = this.cart, far = Math.hypot(K.x - this.me.x, K.z - this.me.z) > 20;
+      const t = this.hole.tee, K = this.foot ? { x: t[0], z: t[1] } : this.cart, far = !this.foot && Math.hypot(K.x - this.me.x, K.z - this.me.z) > 20;
       if (far) this.fetchCart();
       this.me.yaw = Math.atan2(K.x - this.me.x, K.z - this.me.z);
       this.toWalk();
@@ -2130,8 +2150,9 @@ class Game {
       return;
     }
     if (r.kind === 'scramble') return this.teamOver();
+    if (this.foot) this.career.workOut(0.3); // all nine of them
     const C = this.career, tot = r.me.reduce((a, b) => a + b, 0), pars = this.course.holes.map((q) => q.par), par = pars.reduce((a, b) => a + b, 0);
-    const lines = [...r.news], old = this.brokeIt(tot, lines);
+    const lines = [...r.news, ...(this.mind ? this.mind.done() : [])], old = this.brokeIt(tot, lines);
     if (old) lines.unshift(old.who === 'You' ? `Course record. You had it at ${old.v} yourself.` : `Course record. ${old.who} had it at ${old.v}.`);
     const nth = C.nines + 1;
     const clean = !r.gimme && !r.redo;
@@ -2193,7 +2214,7 @@ class Game {
     this.mower = null;
     if (this.stake) this.stake.dispose();
     this.stake = null;
-    this.errand = this.rogue = this.wild = this.temper = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
+    this.errand = this.rogue = this.wild = this.temper = this.mind = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
     this.state = 'card';
     this.hud(false);
     this.sfx.setScene('menu');
@@ -2622,6 +2643,7 @@ class Game {
     this.errandStep();
     if (this.finds) this.finds.tick(dt);
     if (this.temper) this.temper.tick(dt);
+    if (this.mind) this.mind.tick(dt);
     if (this.wild) this.wild.tick(dt);
     if (this.rogue) this.rogue.tick(dt);
     if (this.mower) this.mower.tick(dt);
@@ -2663,6 +2685,7 @@ class Game {
       const K = this.cart, b = this.ball || this.me, cx = this.cp.x - b.x, cz = this.cp.z - b.z, L = Math.hypot(cx, cz) || 1, w = clamp(((K.x - b.x) * cx + (K.z - b.z) * cz) / L, 0.8, L + 0.9);
       K.g.visible = Math.hypot(b.x + (cx / L) * w - K.x, b.z + (cz / L) * w - K.z) > 1.5;
     } else if (st !== 'garage') this.cart.g.visible = true;
+    this.bagStep();
     // the ball is its true size; past a few dozen paces you will not see it
     const B = this.world.ball, bd = B.position.distanceTo(this.cam.position), flying = st === 'fly' || st === 'done';
     this.world.minBall = flying ? 2.6 : st === 'walk' || st === 'drive' ? clamp(1.5 - bd / 45, 0, 1.2) : 1;
@@ -2675,7 +2698,7 @@ class Game {
     this.world.shadowBox(face ? 1.5 : st === 'garage' ? 4.2 : this.pose === 'drive' || st === 'walk' || st === 'menu' || st === 'title' ? 6.5 : 3.4);
     sunShade.value = damp(sunShade.value, this.course.sunAt(f.x, f.y + 1, f.z, this.world.sun), 8, dt || 1);
     this.trace(dt);
-    this.world.headlights(this.cart, this.pose === 'drive' || st === 'garage' ? 1 : 0.6);
+    this.world.headlights(this.cart, this.foot ? 0 : this.pose === 'drive' || st === 'garage' ? 1 : 0.6);
     if (this.sky.r && dt && st !== 'title') {
       // a storm that stays on the far side of town
       this.boom = (this.boom ?? 14) - dt;
@@ -2751,7 +2774,7 @@ class Game {
       fov = wide ? 40 : 46;
       k = kl = 9;
     } else if (st === 'bag') {
-      const b = this.bagAt(), a = this.cart.yaw + 0.42 + Math.sin(this.t * 0.4) * 0.05;
+      const b = this.bagAt(), a = (this.foot ? this.me.yaw : this.cart.yaw) + 0.42 + Math.sin(this.t * 0.4) * 0.05;
       pos.set(b.x - Math.sin(a) * 2.35, b.y + 0.7, b.z - Math.cos(a) * 2.35);
       look.set(b.x, b.y - lerp(0.1, 0.78, T), b.z);
       fov = lerp(44, 56, T);
@@ -2937,7 +2960,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

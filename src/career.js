@@ -327,7 +327,20 @@ export class Career {
     const g = this.g;
     if (!g) return STOCK;
     if (!g.cart) g.cart = { own: {}, on: {} };
-    return { ...STOCK, ...g.cart.on };
+    return { ...STOCK, ...(this.mine ? null : { plate: 'SHED 9' }), ...g.cart.on };
+  }
+  // yours, not the shed's. Anybody who ever put a dollar into one drove it home
+  get mine() {
+    const g = this.g;
+    return !!(g && g.cart && (g.cart.deed || Object.keys(g.cart.own).length));
+  }
+  buyCart(v) {
+    const g = this.g;
+    if (this.mine || !this.cart || g.money < v) return false;
+    g.money -= v;
+    g.cart.deed = 1;
+    this.save();
+    return true;
   }
   owns(k, v) {
     return this.cart && (!lockOf(k, v) || this.opened(lockOf(k, v))) && (!priceOf(k, v) || !!this.g.cart.own[idOf(k, v)]);

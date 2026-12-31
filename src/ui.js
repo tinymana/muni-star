@@ -8,6 +8,7 @@ import { STATS, SKILLS, GEAR, Career, poss } from './career.js';
 import { GAMES, nassau, strokes, holesOf } from './bets.js';
 import { forecast } from './day.js';
 import { SHOP, EXTRAS, PACKS, COLORS, STOCK, priceOf, nameOf, lockOf, PLACES, PAINTED, mount } from './garage.js';
+import { OWN } from './foot.js';
 import { TOP, MOST, PERKS, GOLD, TRACERS, need, whereOf } from './level.js';
 import { crestUrl } from './merch.js';
 import { SKINS, HAIRCOL, EYES, FABRIC, DEFAULT_LOOK } from './human.js';
@@ -473,12 +474,12 @@ export class Menus {
   games() {
     const G = this.g, m = G.career.g.money, c = courseInfo(G.course.id), go = (mode) => G.startRound(mode), skin = 20 * c.k, fee = 100 * c.k, u = G.today(c.id);
     G.weather(); // back to today, whatever the last round was played in
-    const acts = h('div', { class: 'stack' }), slot = this.slots(c.id, (at, cost) => { G.slot = at; const no = at === undefined, left = m - cost; acts.replaceChildren(
+    const acts = h('div', { class: 'stack' }), slot = this.slots(c.id, (at, cost, short) => { G.slot = at; const no = at === undefined, left = m - cost; acts.replaceChildren(
         h('button', { class: 'btn go', disabled: no, onclick: () => go('casual') }, 'Play for the record'),
-        h('div', { class: 'cols' }, h('button', { class: 'btn', disabled: no, onclick: () => this.locals() }, 'Play a local'), h('button', { class: 'btn', onclick: () => this.ghosts() }, 'Play a ghost')),
+        h('div', { class: 'cols' }, h('button', { class: 'btn', disabled: no || short || null, onclick: () => this.locals() }, 'Play a local'), h('button', { class: 'btn', onclick: () => this.ghosts() }, 'Play a ghost')),
         h('button', { class: 'btn', disabled: no || left < skin, onclick: () => go('skins') }, `Skins with two locals, $${skin} a hole`),
         h('button', { class: 'btn', disabled: no || m < fee, onclick: () => go('open') }, `City Open, $${fee} entry${G.career.life ? ', green fee included' : ''}, $${600 * c.k} to win`),
-        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => G.toGreen() }, 'Practice green'), h('button', { class: 'btn', style: 'grid-column:1/-1', onclick: () => this.play(), 'data-back': true }, 'Other courses'))); });
+        h('div', { class: 'cols' }, h('button', { class: 'btn', onclick: () => G.toRange() }, 'Range'), h('button', { class: 'btn', onclick: () => G.toGreen() }, 'Practice green'), h('button', { class: 'btn', style: 'grid-column:1/-1', onclick: () => this.play(), 'data-back': true }, 'Other courses'))); }, true);
     this.put(h('div', { class: 'sheet' }, h('h1', {}, c.name), h('p', {}, c.about), h('p', { class: 'cast' }, `${forecast(c.id, u, G.course.data.wind)} Everyone gets the same pins and wind until midnight.`), c.id === 'moon' ? null : this.skyPick({ ...G.sky }, (k) => { G.skyMine = { n: k.n, r: k.r }; G.weather(k.n, k.r); }), slot, acts, this.potRow(),
       (slot || m < fee) && h('p', { style: 'margin:12px 0 0' }, `You have $${m}.`)));
   }
@@ -514,6 +515,13 @@ export class Menus {
   // ---------- the cart shop. Tap to try it on, pay to keep it ----------
   garage() {
     const G = this.g, C = G.career;
+    if (!C.mine) {
+      const m = C.g.money, p = C.price(OWN);
+      return this.put(h('div', { class: 'sheet mk' }, h('div', { class: 'wallet' }, h('h2', {}, 'This one is a rental'), h('b', {}, `$${m.toLocaleString('en-US')}`)),
+        h('p', {}, 'It belongs to the shed, and so does the smell. Buy it and you can do what you want to it, and you never pay for a cart again.'),
+        h('button', { class: 'btn go wide', style: 'margin-top:16px', disabled: m < p || null, onclick: () => { if (C.buyCart(p)) { G.sfx.cash(); G.dress(); this.garage(); } } }, m < p ? `$${p}. You are $${p - m} short` : `Buy it, $${p}`),
+        h('button', { class: 'btn wide quiet', style: 'margin-top:4px', 'data-back': true, onclick: () => this.home() }, 'Back to the clubhouse')));
+    }
     let tab = 'Paint', trial = null;
     const box = h('div', {}), cash = h('b', {}), go = h('button', { class: 'btn go wide pin', style: 'margin-top:18px' });
     const on = () => (trial ? mount(C.cart, trial.k, trial.v) : { ...C.cart });

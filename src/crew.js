@@ -150,7 +150,7 @@ export class Match {
     const pin = G.course.pin, me = st === 'holed' ? -1 : G.teed && G.strokes ? dist(G.ball, pin) : null, tee = { x: G.hole.tee[0], z: G.hole.tee[1] };
     // the one farthest out plays; on the tee, whoever won the last hole
     const up = this.P.filter((p) => !p.done).filter((p) => (p.n ? me !== null && dist(p.ball, pin) >= me - 0.5 : me !== null || (p.honor && dist(G.me, tee) < 26 && !G.teed))).sort((a, b) => (a.n ? dist(a.ball, pin) : 1e4 + (a.honor ? 1 : 0)) - (b.n ? dist(b.ball, pin) : 1e4 + (b.honor ? 1 : 0))).pop();
-    if (up) this.play(up);
+    if (up && !(G.mind && G.mind.blocks(up, dt))) this.play(up);
   }
   play(p) {
     const G = this.G, m = p.mate, first = p.n === 0, b = p.ball || this.teeSpot(p);

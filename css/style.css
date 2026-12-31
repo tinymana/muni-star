@@ -850,3 +850,9 @@ body.room :is(#hud, #screen, #tags, #pick) { visibility: hidden !important; }
 .recfoot.on { opacity: 1; }
 .recfoot.next { background: var(--lime); }
 @media (max-height: 480px) { .rec .lkfoot { width: min(420px, 48vw); } .reccap { top: calc(env(safe-area-inset-top, 0px) + 60px); } .recfoot { height: 76px; width: 42px; bottom: 26px; } }
+
+/* a long walk, skipped */
+.dip { position: fixed; inset: 0; z-index: 30; background: #04170c; opacity: 0; animation: dip 0.5s 0.35s forwards; pointer-events: none; }
+.dip.out { animation: none; opacity: 1; animation: undip 0.45s forwards; }
+@keyframes dip { to { opacity: 1; } }
+@keyframes undip { from { opacity: 1; } to { opacity: 0; } }

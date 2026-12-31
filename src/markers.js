@@ -237,8 +237,9 @@ export const Marking = {
           if (g) g.removeFromParent(), g.dispose();
           this.world.scene.add((g = this.mk = build(id, this.world.env)));
         }
-        if (g) g.visible = green;
-        if (green) {
+        const seen = green && !(this.mind && this.mind.manual && this.mind.up !== key); // among people you put it down yourself
+        if (g) g.visible = seen;
+        if (seen) {
           put(g, beside(c, b));
           g.userData.v = 5;
         }

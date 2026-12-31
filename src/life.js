@@ -4,6 +4,9 @@ import { makeRng } from './util.js';
 import { COURSES } from './course.js';
 import { punched } from './day.js';
 
+// about a quarter of a green fee is the cart. Walk, or bring your own, and you do not pay it
+const shed = (fee) => (fee > 3 ? Math.max(2, Math.round(fee / 4)) : 0);
+
 export const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 export const SLOTS = [
   { k: 'dawn', name: 'Dawn', at: '6:10', fee: 24 },
@@ -113,6 +116,10 @@ export const Life = {
     }
     if (T) for (const c in T.t) if (punched(c)) T.t[c].forEach((q) => (q.fee = Math.round(q.fee / 2)));
     if (T && this.has('guy')) Object.values(T.t).flat().forEach((s) => (s.fee = Math.round(s.fee * 0.75)));
+    if (T) Object.values(T.t).flat().forEach((s) => {
+      s.cart = shed(s.fee);
+      if (this.mine) [s.fee, s.cart] = [s.fee - s.cart, 0];
+    });
     return T;
   },
   cash(v) {
@@ -158,14 +165,14 @@ export const Life = {
   raking(T = this.today_()) {
     if (!T) return null;
     const ok = Object.values(T.t).flat().filter((s) => !s.full && !s.work && !s.busy);
-    return ok.length && ok.every((s) => s.fee > this.g.money) ? T.open[0] : null;
+    return ok.length && ok.every((s) => s.fee - s.cart > this.g.money) ? T.open[0] : null;
   },
   // teeing off: the fee, and what it does to your day. slot is 0, 1 or 2
-  teeOff(id, slot, paid) {
+  teeOff(id, slot, paid, walk) {
     const L = this.life;
     if (!L) return null;
     if (L.out) this.home_();
-    const T = this.today_(), s = slot === 'rake' ? { fee: 0, work: false } : T.t[id][slot], fee = paid ? 0 : s.fee;
+    const T = this.today_(), s = slot === 'rake' ? { fee: 0, work: false } : T.t[id][slot], fee = paid ? 0 : s.fee - (walk ? s.cart || 0 : 0);
     this.cash(-fee);
     L.out = { id, slot, fee, sick: s.work ? 1 : 0 };
     this.save();

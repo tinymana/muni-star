@@ -8,6 +8,8 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The road to scratch.** The main quest is your own handicap. Nine steps from Hacker to Muni Star, and each one opens something: better clubs, harder courses, the last two to be proved on all six. The number top left on the home page opens it. It says what to shoot next and which regular is just ahead of you.
 - **Getting better takes a career.** What you use gets better a little every round, and after each nine you see what cost you strokes and pick one thing to practise. Every point costs more than the last. Six rounds is a year, and power starts to go after forty. Good hands always show: the golfer makes you more or less forgiving, the swing is yours.
 - **No numbers.** A yardage watch gives front, middle and back, and it stays down until you check it: tap the wrist button, or press Tab. Your golfer looks at the wrist too. Tap the raised watch for the hole map. On the ground there is a red disc at 100, a white one at 150, a blue one at 200, and every sprinkler head has a number on it: stand on one and read it.
+- **Cart or walk.** Pick it on the tee sheet. A cart is about a quarter of your green fee. Walk and you save it, your bag goes on your back with your name on it, and it is good for your legs, though older legs lose a little power on the last few holes. "Walk to it" skips the long part. Or buy the rental for $300 in the cart shop, paint it, and never pay for a cart again.
+- **Manners.** Walk away from a divot, a footprint or a ball mark and somebody says something, and the better the course the less it takes. Mulligan lets nearly everything go. The Lagoon and the moon count from the first one, and the marshal has a ticket book. Go back and fix it and all is forgiven. When somebody else is putting first, mark your ball. A clean nine earns you standing.
 - **The rec center.** Your golfer ages a year every six nines, and after 40 the power starts to go. For $3, once between nines, Coach Renfro has a treadmill, a medicine ball and Mrs. Pak. None of it teaches golf: it takes years off your legs, which keeps your power and lets you run further. When your legs turn 65 you get one more nine, a place on the wall, and one thing to teach the next golfer.
 - **The grounds crew.** Merle has had the city's one mower since 1991. You hear him a hole away, then he is on your fairway. He gets out of the way once he sees you, and now and then he does not see your ball. Every other week one course has its greens punched, Monday to Friday: slow, bumpy and half price (`punched` in `src/day.js`).
 - **The range** fills in your yardage book. So do full swings from the tee and the fairway while you play, with the hill and the wind taken out. Until you hit a club, it says "not dialed in". Wedges have marks on the pad for a half and a three-quarter swing; hit one three times and it goes in the book too.
@@ -148,6 +150,8 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/sky.js` | Night and rain: light, sky, floodlights, wet ground |
 | `src/rec.js` | The Mulligan Rec Center, three workouts, and the last nine at 65 |
 | `src/mower.js` | Merle, the mower, and what happens to your ball |
+| `src/foot.js` | Walking: the bag on your back, tired legs, "Walk to it" |
+| `src/manners.js` | Who minds your divots at each course, what it costs, and marking your ball |
 | `src/yards.js` | Yardage discs, 150 stakes and numbered sprinkler heads |
 | `src/league.js` | League night: when, where, who is winning, and the envelopes |
 | `src/duty.js` | The greens crew, the caddie, and the holes other people cut |
@@ -169,6 +173,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/shift.py folder assets/audio` cuts the second woman on each drink cart (`src/shift.js`).
 - `tools/fab.py folder assets/audio` cuts Fabrizio. Run it after the staff.
 - `tools/rec.py folder assets/audio` cuts Coach Renfro and Mrs. Pak at the rec center (`src/rec.js`).
+- `tools/manners.py folder assets/audio` cuts what the regulars say about your manners (`src/manners.js`).
 - `tools/merle.py folder assets/audio` cuts Merle (`src/mower.js`).
 - `tools/chip.py folder assets/audio` cuts Chip Pemberton (`src/cause.js`).
 - `tools/careers/` plays thousands of rounds with made-up golfers, to set course ratings, how good each regular is, and how long it takes to get to scratch.

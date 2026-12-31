@@ -206,7 +206,7 @@ export class Finds {
     G.me.z = q.z - Math.cos(a) * d;
     G.me.yaw = a;
     G.stand();
-    G.fixing = { s: { x: q.x, z: q.z, k: 'find' }, t: 0, yaw: a, then: () => (q.mine ? this.mine() : this.hold(q)) };
+    G.fixing = { s: { x: q.x, z: q.z, k: 'find' }, t: 0, yaw: a, then: q.then || (() => (q.mine ? this.mine() : this.hold(q))) };
     G.state = 'fix';
     G.pose = 'fix';
     G.clubMesh.visible = false;
