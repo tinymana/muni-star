@@ -75,7 +75,7 @@ export class Wild {
   }
 
   hole(i) {
-    const fed = this.r.fed === i - 1;
+    const fed = i > 0 && this.r.done && this.r.fed === i - 1;
     this.dispose();
     this.i = i;
     if (this.kind !== 'ducks') return;

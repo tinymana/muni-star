@@ -231,21 +231,47 @@ const col = (c) => new THREE.Color(c);
 // set a hair further back than it is, so the layer on top always wins
 const back = (m, k) => Object.assign(m, { polygonOffset: true, polygonOffsetFactor: k, polygonOffsetUnits: 2 * k });
 // a visor band holds the hair down: nothing under or just above it may stand proud of it
-function band(P0, low = 1, top = 2, hat = false) {
+function band(P0, low = 1, top = 2, hat = false, scalp = 1.3) {
   const n = 72, ring = (j, i) => V(P0[(j * n + i) * 3], P0[(j * n + i) * 3 + 1], P0[(j * n + i) * 3 + 2]), mid = V();
   for (let i = 0; i < n; i++) mid.addScaledVector(ring(low, i), 1 / n);
   return (P, under, still) => {
     for (let i = 0; i < P.length; i += 3) {
       const x = P[i] - mid.x, z = P[i + 2] - mid.z, t = ((Math.atan2(x, z) / (2 * Math.PI)) * n + n) % n, a = Math.floor(t) % n, b = (a + 1) % n, f = t - Math.floor(t);
-      const lo = ring(low, a).lerp(ring(low, b), f), hi = ring(top, a).lerp(ring(top, b), f), h = (P[i + 1] - lo.y) / (hi.y - lo.y), r = Math.hypot(x, z);
+      const lo = ring(low, a).lerp(ring(low, b), f), hi = ring(top, a).lerp(ring(top, b), f), r = Math.hypot(x, z);
+      let h = (P[i + 1] - lo.y) / (hi.y - lo.y);
       if (h < -0.7 || (h > 1.9 && !hat)) continue;
-      if (hat && h > (still ? 1.3 : 0.95)) under[i / 3] = 1;
+      if (hat && h > (still ? scalp : 0.95)) under[i / 3] = 1;
       if (still) continue;
+      // a strand that starts under the hat and ends above it folds over instead of coming out of the top
+      if (hat && h > 0.95) {
+        h = 0.95;
+        P[i + 1] = lerp(lo.y, hi.y, h);
+      }
       const u = clamp(h, 0, 1), R = lerp(Math.hypot(lo.x - mid.x, lo.z - mid.z), Math.hypot(hi.x - mid.x, hi.z - mid.z), u) - (hat ? 0.003 + 0.005 * u : 0.0045) + 0.012 * Math.max(0, h > 0.5 ? (hat ? 0 : h - 1) : -h) ** 1.2 - (hat && h > 1 ? 0.02 * (h - 1) : 0);
       if (r > R) {
         P[i] = mid.x + (x * R) / r;
         P[i + 2] = mid.z + (z * R) / r;
       }
+    }
+  };
+}
+// Under a hat or behind glasses the front of the hair stops at the eyebrows, and hangs longer the further round the side it goes.
+// Otherwise a long fringe comes out under the brim and straight down over the lenses. eye: how high, how far forward
+function fringe([, y, z]) {
+  const line = y + 0.026, knee = 0.016, mid = z - 0.085;
+  return (P) => {
+    for (let i = 0; i < P.length; i += 3) {
+      if (P[i + 1] > line + knee || P[i + 2] < mid) continue;
+      const x = P[i], f = P[i + 2] - mid, k = 1 - smoothstep(0.74, 1.12, Math.abs(Math.atan2(x, f)));
+      if (k <= 0) continue;
+      // what is left lies on the forehead, not out in front of it like a shelf
+      const out = Math.hypot(x / 0.078, f / 0.107), low = clamp((line + knee - P[i + 1]) / knee, 0, 1);
+      if (out > 1) {
+        const q = lerp(1, 1 / out, k * low);
+        P[i] = x * q;
+        P[i + 2] = mid + f * q;
+      }
+      P[i + 1] = lerp(P[i + 1], line + knee * Math.exp((P[i + 1] - line - knee) / knee), k);
     }
   };
 }
@@ -713,10 +739,12 @@ export class Human {
     const nm = d.tex.normals, more = d.all, R = d.rest;
     const hat = (P[L.hat] || L.hat === 'none') ? L.hat : { capB: 'cap', beanie: 'cap', straw: 'bucket', flat: 'cap', hard: 'cap', headband: 'none' }[L.hat] || 'none';
     const covered = ['cap', 'bucket', 'capB', 'beanie', 'straw', 'flat', 'hard'].includes(hat), odd = L.head && L.head !== 'none' ? L.head : null;
-    const press = hat === 'none' ? null : hat === 'visor' ? band(shaped(P.visor, d.morphs, shape)) : hat === 'headband' ? band(shaped(P.headband, d.morphs, shape), 1, 3) : band(shaped(P[hat], d.morphs, shape), 0, 3, true);
+    const press = hat === 'none' ? null : hat === 'visor' ? band(shaped(P.visor, d.morphs, shape)) : hat === 'headband' ? band(shaped(P.headband, d.morphs, shape), 1, 3) : band(shaped(P[hat], d.morphs, shape), 0, 3, true, hat === 'straw' ? 0.6 : 1.3);
+    let trim = null;
+    const hairs = (p, under, still) => { if (trim) trim(p); if (press) press(p, under, still); };
     const add = (n, m, part = P[n]) => {
       if (!part) return null;
-      const mesh = new THREE.SkinnedMesh(buildGeometry(part, d.morphs, shape, n === 'hair' || n === 'hairLong' ? press : n === 'head' && covered ? press : null, n === 'head'), m);
+      const mesh = new THREE.SkinnedMesh(buildGeometry(part, d.morphs, shape, n === 'hair' || n === 'hairLong' ? hairs : n === 'head' && covered ? press : null, n === 'head'), m);
       mesh.bind(this.skeleton, new THREE.Matrix4());
       mesh.frustumCulled = false;
       mesh.castShadow = true;
@@ -732,6 +760,7 @@ export class Human {
     for (let i = 0; i < eyes.length; i += 3) if (eyes[i] > 0) { eye[0] += eyes[i]; eye[1] += eyes[i + 1]; eye[2] = Math.max(eye[2], eyes[i + 2]); en++; }
     eye[0] /= en;
     eye[1] /= en;
+    if (hat !== 'none' || L.shades || L.specs) trim = fringe(eye);
     // ---- the body
     const top = more || L.top !== 'hoodie' ? L.top || 'polo' : 'polo', out = more && (L.out || L.top === 'hoodie'), wear = top === 'hoodie' ? 'hoodie' : out ? 'shirtOut' : 'polo';
     const arm = V().subVectors(R.wrist, R.elbow), cuff = R.elbow.clone().addScaledVector(arm, 0.93);

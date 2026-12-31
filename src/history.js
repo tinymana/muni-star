@@ -47,10 +47,15 @@ const work = (d) => {
 };
 
 export const Memory = {
-  // has this phone ever finished nine? Some doors in the clubhouse wait for that
-  get seasoned() {
+  // how many nines this phone has finished. The game opens up a little at a time, and this is what it counts.
+  // Anybody who was here before it counted has seen it all already
+  get nines() {
     const d = this.d;
-    return !!(d.nine || d.retired.length || d.crew || (d.golfer && (d.golfer.best || (d.golfer.log || []).length)) || Object.keys(d.cups || {}).length);
+    if (d.nine === undefined && d.golfer && (d.golfer.best || (d.golfer.log || []).length)) return 9;
+    return Math.max(d.nine || 0, d.retired.length ? 9 : 0);
+  },
+  get seasoned() {
+    return this.nines > 0;
   },
   get log() {
     return (this.g && this.g.log) || [];

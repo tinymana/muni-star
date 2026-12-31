@@ -66,6 +66,8 @@ const LEN = { driver: 1.02, wood: 0.97, iron: 0.85, wedge: 0.82, putter: 0.736 }
 // shorter swings with a wedge: where they sit on the pad, and how far back counts
 const WEDGES = ['PW', 'GW', 'SW', 'LW'], PARTS = [{ k: 'q', t: '\u00be', n: 'Three-quarter', at: 0.75, from: 0.63 }, { k: 'h', t: '\u00bd', n: 'Half', at: 0.5, from: 0.38 }];
 const BOOK = { normal: '', punch: 'p', flop: 'f' }; // where each kind of shot is kept in the yardage book
+// flat ground and still air for ever, to find out how far a shot really was
+const PLAIN = { heightAt: () => 0, surfaceAt: () => S.FAIRWAY, gradAt: (x, z, g) => { g.x = g.z = 0; return g; }, inBounds: () => true, isWater: () => false, hasWater: false, waterLevel: -99, treesNear: () => [], pin: { x: 1e6, z: 1e6 } };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
@@ -1652,6 +1654,11 @@ class Game {
     if (this.crew) this.crew.shot(told);
     if (this.town) this.town.shot(told);
     const p = simulate(c, b, l, w, { trees: true, shotId: this.shot, every: 30, cup: false }), slip = clamp(Math.abs(dev) - 0.035, 0, 0.7) * Math.sign(dev) * (putt ? 1 : this.mods().dev);
+    // a full swing from a clean lie goes in the book, less whatever the hill and the wind did to it
+    if (!putt && this.round && this.sw.top > 0.9 && !this.buried && (this.lie === S.TEE || this.lie === S.FAIRWAY)) {
+      const f = simulate(PLAIN, { x: 0, z: 0 }, l, { x: 0, z: 0 }, { cup: false, every: 90 }).land;
+      this.career.logRange(this.club.id + BOOK[this.shape], toYards(Math.hypot(f.x, f.z)) / clamp(this.sw.top, 0.9, 1.12));
+    }
     if (!putt && !auto && this.sw.top > 0.8) this.career.swung([+tempo.toFixed(2), +slip.toFixed(2), +this.sw.top.toFixed(2)]);
     this.fly = { how: { tempo, slip, top: this.sw.top, jump, strike }, t: 0, putt, fromTee: this.lie === S.TEE, first: this.strokes === 1, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex, path: [[b.x, c.heightAt(b.x, b.z) + 0.03, b.z]] };
     this.fly.at = { surf: this.lie, d: this.toPin, tee: this.lie === S.TEE };
@@ -2006,7 +2013,7 @@ class Game {
     const C = this.career, tot = r.me.reduce((a, b) => a + b, 0), pars = this.course.holes.map((q) => q.par), par = pars.reduce((a, b) => a + b, 0);
     const lines = [...r.news], old = this.brokeIt(tot, lines);
     if (old) lines.unshift(old.who === 'You' ? `Course record. You had it at ${old.v} yourself.` : `Course record. ${old.who} had it at ${old.v}.`);
-    const first = !C.seasoned;
+    const nth = C.nines + 1;
     const clean = !r.gimme && !r.redo;
     if (clean && (!C.g.best || tot < C.g.best)) C.g.best = tot;
     const info = courseInfo(this.course.id), post = C.post(info.id, tot, !clean, r.target), hWas = C.handicap;
@@ -2024,7 +2031,8 @@ class Game {
       C.g.money += v;
       lines.push(`You found $${v} ${pick(['in the cup holder', 'in your shoe', 'behind the ball washer', 'in the seventh cup'])}. Of course you did.`);
     }
-    if (first) lines.unshift(`The rest of the clubhouse is open: seasons, crews${this.net.me ? '' : ', tournaments'} and the cart shop.`);
+    if (nth === 1) lines.unshift('Two more doors are open in the clubhouse: the season and the cart shop.');
+    if (nth === 3) lines.unshift(this.net.me ? 'Crews are open in the clubhouse.' : 'Two more doors are open in the clubhouse: crews and tournaments.');
     if (r.gimme || r.redo) lines.push(`You ${r.gimme ? 'picked one up' : 'used your mulligan'}, so this round stays off the record board.`);
     let text = `${tot === par ? 'Even par' : toPar(tot - par)} at ${info.name}.`, head = `You shot ${tot}`;
     if (r.mode === 'skins') text = `${r.skins} skin${r.skins === 1 ? '' : 's'}. You ${r.net >= 0 ? 'won' : 'lost'} $${Math.abs(r.net)}.`;

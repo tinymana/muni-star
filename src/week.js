@@ -28,8 +28,8 @@ Object.assign(Menus.prototype, {
   tag(id, T) {
     const S = T.t[id], ok = S.filter(legal), sick = S.filter(free);
     if (!sick.length) return { shut: true, text: 'Full today' };
-    const L = ok.length ? ok : sick, low = Math.min(...L.map((s) => s.fee));
-    return { shut: false, text: ok.length ? (low ? `$${low}${L.length > 1 && L.some((s) => s.fee !== low) ? ' and up' : ''}` : 'Free') : 'Call in sick' };
+    const L = [...(ok.length ? ok : sick)].sort((a, b) => a.fee - b.fee), low = L[0].fee, cost = low ? `$${low}` : 'Free';
+    return ok.length ? { shut: false, text: `${cost}${L.some((s) => s.fee !== low) ? ' and up' : ''}` } : { shut: false, text: `${cost} at ${SLOTS[S.indexOf(L[0])].at}`, sub: 'if you call in sick' };
   },
   // dawn, midday or twilight. pick hears which one, and what it costs
   slots(id, pick) {

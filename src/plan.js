@@ -31,7 +31,7 @@ export function plan(G) {
   if (old && !G.crew) P.slow.push(put(long(span(1, 8))));
   if (CALLERS[G.caller][1]) P.call = put(span(3, 6));
   for (let k = 0; k < balls; k++) P.ball.push(put(long(span(old ? 1 : 4, 8))));
-  if (old && !LITE) {
+  if (C.nines > 1 && !LITE) {
     if (Math.random() < 0.5) P.left = put(span(1, 7));
     P.wrong = Math.random() < 0.5 ? 1 : 0;
     // a second slow hole, only when there is one nobody wants

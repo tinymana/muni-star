@@ -93,10 +93,10 @@ export function dayOf(L, open) {
 
 // ---------- the week ----------
 export const Life = {
-  // on once your first nine is behind you, unless you said golf is all you came for
+  // on once two nines are behind you, unless you said golf is all you came for. If you already have a job you keep it
   get life() {
     const g = this.g;
-    if (!g || this.d.free || !this.seasoned) return null;
+    if (!g || this.d.free || (this.nines < 2 && !(g.life && g.life.job))) return null;
     return g.life || (g.life = { seed: (Math.random() * 1e9) | 0, day: 0, job: null, shifts: 0, bad: 0, out: null, new: 1 });
   },
   today_() {

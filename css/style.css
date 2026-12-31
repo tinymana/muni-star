@@ -537,7 +537,9 @@ i.chip { display: inline-block; width: 15px; height: 15px; border-radius: 4px; m
 .score td.dot { position: relative; }
 .score td.dot::after { content: ''; position: absolute; right: 2px; top: 3px; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
 .score td.dot.two::before { content: ''; position: absolute; right: 2px; top: 11px; width: 6px; height: 6px; border-radius: 50%; background: var(--lime); }
-body:has(#call.trouble:not([hidden])) :is(#club, #mind, #act, #act2) { visibility: hidden; }
+/* the panels that come up from the bottom have the bottom to themselves: no stick, no club and no buttons showing through */
+body:has(#call:is(.penny, .trouble, .held, .law):not([hidden])) :is(#club, #mind, #act, #act2, #stick, #horn, #tags, #hud .tag) { visibility: hidden; }
+#call:is(.penny, .trouble, .held, .law) { background: rgba(4, 23, 12, 0.95); }
 #call.trouble button { display: block; }
 #call.trouble button small { display: block; font: 600 16px/1.2 var(--ui); opacity: 0.8; margin-top: 2px; }
 #pad { box-shadow: inset 0 0 calc(var(--beat, 0) * 60px) rgba(255, 84, 40, calc(var(--beat, 0) * 0.95)); }
@@ -549,7 +551,6 @@ body:has(#call.trouble:not([hidden])) :is(#club, #mind, #act, #act2) { visibilit
 @media (prefers-reduced-motion: reduce) { #call, #watch.ringing { animation: none; } }
 @media (max-height: 480px) { #call { bottom: calc(var(--b) + 10px); } #call .ans:not(.two) { grid-template-columns: 1fr 1fr; }
   #call.penny { left: auto; right: calc(var(--r, 16px) + 8px); transform: none; animation: none; } }
-body:has(#call.penny:not([hidden])) #tags { visibility: hidden; }
 @media (max-height: 480px) { #hud.shot #act, .lefty #hud.shot #act { top: calc(var(--t) + 96px); right: calc(var(--r) + 180px); } }
 
 /* nothing on top of anything else, whatever the screen */
@@ -605,6 +606,7 @@ button.tile:active { transform: scale(0.98); }
 .tile em i { display: block; width: fit-content; margin: 6px 0 0 auto; padding: 5px 9px 6px; border-radius: 9px; background: rgba(4, 23, 12, 0.82); font: 700 17px/1 'Barlow Condensed', 'Arial Narrow', sans-serif; color: var(--lime); text-shadow: none; }
 .tile.full_ .art { filter: grayscale(0.85) brightness(0.55); }
 .tile.full_ em i { color: var(--cream); }
+.tile em i small { margin: 3px 0 0; font: 600 16px/1 inherit; font-family: inherit; color: var(--cream); }
 .tile:disabled { opacity: 1; }
 .tee { margin: 10px 0 2px; }
 .tee .tabs button { height: auto; min-height: 56px; display: grid; align-content: center; gap: 3px; background: rgba(248, 237, 208, 0.07); }

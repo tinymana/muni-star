@@ -108,7 +108,7 @@ def coil(c, R, r, turns, n=56, m=9):
         for j in range(m - 1): f = [i*m + j, i*m + j + 1, i*m + m + j + 1, i*m + m + j]; F.append(f); U.append(f)
     P = np.array(P); R_, w = at(P); m_ = c + ax*r; N = P - m_; N /= np.linalg.norm(N, axis=1)[:, None]; return {'P': P, 'F': F, 'U': U, 'uv': np.array(uv), 'R': R_, 'w': w, 'N': N}
 write('bun', [('hair', capped, .4, 'tail'), ('hairBun', coil(tie + [0, -.006, .012], .027, .0165, 2.1), .0, 'long')])
-a = load('hair', 'afro01'); c = a['P'].mean(0); x = np.deg2rad(-62); M_ = np.array([[1, 0, 0], [0, np.cos(x), -np.sin(x)], [0, np.sin(x), np.cos(x)]]); P = (a['P'] - c) @ M_.T*.60 + tie + [0, .030, .040]; R_, w = at(P); N = P - P.mean(0); N /= np.linalg.norm(N, axis=1)[:, None]
+a = load('hair', 'afro01'); c = a['P'].mean(0); x = np.deg2rad(-2); M_ = np.array([[1, 0, 0], [0, np.cos(x), -np.sin(x)], [0, np.sin(x), np.cos(x)]]); P = (a['P'] - c) @ M_.T*.60 + tie + [0, .016, .032]; R_, w = at(P); N = P - P.mean(0); N /= np.linalg.norm(N, axis=1)[:, None]
 write('puff', [('hair', capped, .4, 'tail'), ('hairPuff', {**a, 'P': P, 'R': R_, 'w': w, 'N': N}, .8, 'afro')])
 if FEM: save(picture('hair', 'long01'), 'long'); save(picture('hair', 'ponytail01'), 'tail')
 # ---- eyebrows, eight pairs on one picture. Ours sit where the brow is, which is higher than on the head they were drawn for
