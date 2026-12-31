@@ -6,6 +6,7 @@ import { S } from './course.js';
 import { hcpAt } from './history.js';
 import { h, $ } from './ui.js';
 import { heard } from './unruly.js';
+import { dogOf, tagAlong } from './pup.js';
 import { toPar, toYards } from './util.js';
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -29,7 +30,7 @@ export class Live {
     this.i = this.card.length;
     const host = v.players.find((p) => p.seat === v.host);
     this.dotted = !this.scr && !!(host && host.kit && host.kit.net);
-    this.F = v.players.filter((p) => p.seat !== v.me).map((p) => ({ hcp: hcpAt((p.kit || {}).hcp, G.course.id), seat: p.seat, name: p.name, short: p.name, team: p.team, scores: [...p.card], gone: p.gone, heard: performance.now(), mate: new Mate(G, { name: p.name, look: (p.kit || {}).look, cart: (p.kit || {}).cart || {}, orb: (p.kit || {}).ball, mark: (p.kit || {}).mark, mk: (p.kit || {}).mk, seat: p.seat, color: BALLS[p.seat] }) }));
+    this.F = v.players.filter((p) => p.seat !== v.me).map((p) => ({ hcp: hcpAt((p.kit || {}).hcp, G.course.id), seat: p.seat, dg: dogOf((p.kit || {}).dg), name: p.name, short: p.name, team: p.team, scores: [...p.card], gone: p.gone, heard: performance.now(), mate: new Mate(G, { name: p.name, look: (p.kit || {}).look, cart: (p.kit || {}).cart || {}, orb: (p.kit || {}).ball, mark: (p.kit || {}).mark, mk: (p.kit || {}).mk, seat: p.seat, color: BALLS[p.seat] }) }));
     this.F.forEach((p) => p.mate.load().then((m) => { if (m.live && G.hole) this.park(p); }));
     this.ver = v.ver;
     this.S = v.live && v.live.i === this.i ? v.live : null;
@@ -62,7 +63,7 @@ export class Live {
   dispose() {
     clearInterval(this.poll);
     this.line_.close();
-    this.F.forEach((p) => p.mate.dispose());
+    this.F.forEach((p) => { if (p.pet) p.pet.dispose(); p.pet = null; p.mate.dispose(); });
     this.sheet(null);
     if (!this.over) this.G.net.mine('group', { p_code: this.code, p_do: 'leave' }).catch(() => {});
   }
@@ -113,7 +114,7 @@ export class Live {
   // ---------- telling the others ----------
   tick(dt) {
     const G = this.G, st = G.state;
-    this.F.forEach((p) => p.mate.step(dt));
+    this.F.forEach((p) => { p.mate.step(dt); tagAlong(this.G, p, dt); });
     this.sent += dt;
     const drive = st === 'drive', q = drive ? G.cart : G.me, m = drive ? 'd' : ['aim', 'back', 'down', 'fly', 'done'].includes(st) ? 'a' : 'w', was = this.was || {};
     if (q && this.sent > 0.5 && (was.m !== m || Math.hypot(q.x - was.x, q.z - was.z) > (drive ? 0.8 : 0.5) || (drive && Math.abs(q.v) < 0.1 && was.v) || this.sent > 12)) {

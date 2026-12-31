@@ -780,3 +780,8 @@ button.tile:active { transform: scale(0.98); }
 .item.stand .then { opacity: 0.75; }
 @media (max-width: 480px) { .item.favor { grid-template-columns: 52px 1fr; } .item.favor .face { width: 52px; height: 52px; } .item.favor .v { grid-column: 2; grid-auto-flow: column; justify-content: space-between; justify-items: start; align-items: center; } }
 @media (max-height: 480px) { #call.slip img { display: none; } #call.slip img ~ .who { padding-right: 0; } #call.slip { left: auto; right: calc(var(--r, 16px) + 8px); transform: none; animation: none; } #call.slip .ans { grid-template-columns: 1fr 1fr; } }
+/* the dog */
+#call.name .ans { grid-template-columns: 1fr 1fr !important; }
+#call.name input { width: 100%; margin-top: 10px; }
+img.mutt { display: block; width: min(300px, 78vw); aspect-ratio: 1; margin: 4px auto 14px; border-radius: 22px; background: radial-gradient(circle at 50% 35%, #4d8a57, #1b3d29); opacity: 0; transition: opacity 0.3s; }
+img.mutt.on { opacity: 1; }

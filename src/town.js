@@ -6,6 +6,7 @@ import { shown } from './history.js';
 import { S } from './course.js';
 import { toPar } from './util.js';
 import { heard } from './unruly.js';
+import { Pup, dogOf, tagAlong } from './pup.js';
 
 const FULL = 14, NEAR = 230, FAR = 300, GONE = 50; // people on one line, metres to appear and to disappear, seconds of silence
 const r2 = (v) => Math.round(v * 100) / 100, r4 = (v) => Math.round(v * 1e5) / 1e5, num = (v, a, b) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : 0);
@@ -64,8 +65,9 @@ export class Town {
     this.shut = true;
   }
   drop(p) {
+    if (p.pet) p.pet.dispose();
     if (p.mate) p.mate.dispose();
-    p.mate = null;
+    p.pet = p.mate = null;
     this.F.delete(p.id);
   }
   say(m) {
@@ -81,7 +83,7 @@ export class Town {
   // who you are, as far as everybody else needs to know
   card() {
     const G = this.G, C = G.career, { back, ...look } = C.look || {}, me = this.here || { x: 0, z: 0, yaw: 0 };
-    return { n: G.net.me ? G.net.me.name : '', L: look, c: { ...(C.g.cart ? C.g.cart.on : {}) }, o: C.skin[0], mk: G.markerOf(), h: C.handicap, i: G.round ? G.round.i : 0, t: this.score, x: r2(me.x), z: r2(me.z), y: r2(me.yaw), m: G.state === 'drive' ? 'd' : 'w', v: 0 };
+    return { n: G.net.me ? G.net.me.name : '', L: look, c: { ...(C.g.cart ? C.g.cart.on : {}) }, o: C.skin[0], mk: G.markerOf(), h: C.handicap, dg: Pup.card(C.d.dog), i: G.round ? G.round.i : 0, t: this.score, x: r2(me.x), z: r2(me.z), y: r2(me.yaw), m: G.state === 'drive' ? 'd' : 'w', v: 0 };
   }
 
   // ---------- hearing ----------
@@ -95,7 +97,7 @@ export class Town {
         if (this.F.size >= 30) return;
         this.F.set(m.s, (p = { id: m.s, x: 0, z: 0, y: 0, m: 'w', v: 0, i: 0, t: 0 }));
       }
-      Object.assign(p, { name: called(m.n), look: neat(m.L), cart: neat(m.c), orb: typeof m.o === 'string' && PLAIN.test(m.o) ? m.o : null, mk: typeof m.mk === 'string' ? m.mk : null, hcp: Number.isFinite(m.h) ? num(m.h, -20, 60) : null });
+      Object.assign(p, { name: called(m.n), look: neat(m.L), cart: neat(m.c), orb: typeof m.o === 'string' && PLAIN.test(m.o) ? m.o : null, mk: typeof m.mk === 'string' ? m.mk : null, hcp: Number.isFinite(m.h) ? num(m.h, -20, 60) : null, dg: dogOf(m.dg) });
       this.where(p, m);
       if (m.k === 'hi' && !this.reply) this.reply = setTimeout(() => { this.reply = 0; this.say({ k: 'me', ...this.card() }); }, 150 + Math.random() * 1100);
       if (m.k === 'me' && this.F.size >= FULL && this.t - this.upAt < 3 && this.n < 6) this.full = true;
@@ -252,6 +254,7 @@ export class Town {
         this.space(p.mate);
         p.mate.step(dt);
       }
+      tagAlong(G, p, dt);
     });
     if ((this.look_ += dt) > 0.7) this.look();
     this.talk();

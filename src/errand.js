@@ -79,6 +79,7 @@ export const Errands = {
   did(kind, n = 1, arg) {
     const r = this.round, L = r && r.cup ? [] : this.career.did(kind, this.course.id, n, arg);
     for (const q of L) {
+      if (q.f.dog && kind === 'rake' && (q.got === 1 || q.done)) setTimeout(() => this.round && this.watched(), 900);
       if (q.done) this.tell({ f: q.f, up: q.up });
       else if (TALLY[kind] && (kind !== 'range' || q.got % 5 === 0)) this.tell({ t: `${q.got} of ${q.want}${kind === 'fix' ? ' fixed' : ` ${TALLY[kind]}`} for ${nick(q.f.from)}.`, f: q.f, n: 1 });
     }
@@ -219,6 +220,7 @@ export class Errand {
     if (this.flag) this.flag.removeFromParent();
     this.flag = this.spot = null;
     this.i = i;
+    if (i === 0) G.await_();
     if (!F) return;
     const f = C.carrying.find((q) => q.c === G.course.id && ['ball', 'drop'].includes(q.kind) && q.n === i + 1);
     if (!f) return;
@@ -265,6 +267,8 @@ export class Errand {
     const G = this.G, B = G.works && G.works.pins, C = G.career;
     if (this.open) return null;
     if (B && C.asked && hyp(p.x - B.position.x, p.z - B.position.z) < 3.4 && G.round.mode !== 'live') return ['Read the board', () => this.read()];
+    const s = G.strayed;
+    if (s && s.kind === 'wait' && hyp(p.x - s.dog.x, p.z - s.dog.z) < 2.8) return ['Sit with him', () => G.sitWith()];
     if (this.spot && this.spot.f.kind === 'drop' && C.fav.bun && hyp(p.x - this.spot.x, p.z - this.spot.z) < 3.4) return ['Leave the hot dog', () => this.leave()];
     return null;
   }
@@ -274,8 +278,9 @@ export class Errand {
     this.spot = null;
     if (this.flag) this.flag.removeFromParent();
     this.flag = null;
-    G.did('drop', 1, at.f.n);
-    if (G.stray) G.stray(at);
+    // Penny hears about it once he has eaten
+    G.stray({ x: at.x, z: at.z, then: () => G.did('drop', 1, at.f.n) });
+    G.keep();
   }
   read(k = 0) {
     const G = this.G, C = G.career, L = C.pinned(G.course.id), B = G.works.pins.position;
@@ -309,6 +314,7 @@ export class Errand {
     G.say(w ? `${w}` : n, 4600);
     this.quiet = this.t + 6;
     if (this.i === f.n - 1) this.hole(this.i);
+    if (f.kind === 'sit') G.await_();
   }
   tick(dt) {
     const G = this.G, C = G.career;

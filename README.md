@@ -51,6 +51,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The stake.** On the longest hole of every course a stake stands where the longest drive finished, with the holder's name on it.
 - **Favors.** From your fourth nine on there is a cork board by every first tee. Three cards a day from the starter and the regulars, 72 written ones and then small everyday ones: rake three bunkers, find Duck's ball on 8 (look for the little orange flag), beat Lupe and say how it felt. Carry three at a time. Each pays a little.
 - **Who knows you.** Favors, repairs and nines played build your standing at that course; hitting into people costs it. A familiar face gets a full tee time held, then a tab at the drink cart, then a free lesson from the pro every five nines, then half off green fees and your name in brass on the bench by the first tee.
+- **The dog.** Something out on 4 at Mulligan has been chewing on golf balls. Do a couple of favors, follow it through five more, and he is yours: a mutt nobody else has, named by you. He rides in the cart, sits while you swing, runs ahead to your ball in the rough and barks, digs up other people's, brings back one you lost now and then, sees off Brenda and does not care for Chip Pemberton. Pet him and your heart goes easier on that hole. He outlives a retired golfer, and other players see him.
 - **The range cart** picks up the balls. Hitting it pays five times a day.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
@@ -116,6 +117,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/customs.js` | Breakfast balls, holes in one, the ace pot and the longest-drive stake |
 | `src/favors.js` | What everybody wants done, what it pays, and how well each course knows you |
 | `src/errand.js` | The cork board by the first tee, the little orange flags, the counting, and the Favors page |
+| `src/hound.js`, `src/pup.js`, `src/which.js` | What the dog is made of, what he does, and which one is yours |
 | `src/picker.js` | The cart on the range |
 | `src/beasts.js`, `src/wild.js` | The animals, and what they do |
 | `src/bag.js`, `src/finds.js` | Your balls, everybody else's, the shelf, the wrong ball, and things people leave behind |

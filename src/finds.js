@@ -437,7 +437,7 @@ export const Wrong = {
   },
   // reach for whatever is lying there
   grab() {
-    const q = this.state === 'walk' && ((this.finds && this.finds.tag(this.me)) || (this.wild && this.wild.tag(this.me)));
+    const q = this.state === 'walk' && ((this.finds && this.finds.tag(this.me)) || (this.wild && this.wild.tag(this.me)) || (this.pup && this.pup.tag(this.me)));
     if (q) q.go();
     return !!q;
   },

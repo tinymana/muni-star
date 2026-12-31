@@ -33,6 +33,7 @@ import { $, h, Pad, Stick, Watch, Menus, firstLook } from './ui.js';
 import { Sfx } from './audio.js';
 import { Desk, Starter, FIX } from './desk.js';
 import { Errands, Errand } from './errand.js';
+import { Kennel } from './pup.js';
 import { Alive } from './alive.js';
 import { Routine, TAUGHT } from './routine.js';
 import { Marking, MARKERS } from './markers.js';
@@ -759,6 +760,8 @@ class Game {
   lookAhead() {
     const r = this.round;
     if (r) this.planned();
+    // he only eats what comes off the cart, so it had better come round before 4
+    if (r && !r.i && !r.girl && r.plan.cart.length && !this.career.fav.bun && this.career.carrying.some((f) => f.kind === 'drop' && f.c === this.course.id) && !r.plan.cart.some((i) => i < 3)) r.plan.cart[0] = 1 + Math.floor(Math.random() * 2);
     if (this.penny) this.penny.dispose();
     this.penny = r && !LITE ? new Penny(this) : null;
     if (this.host) this.host.dispose();
@@ -1444,6 +1447,7 @@ class Game {
   fixStep(dt) {
     const f = this.fixing;
     if (f.s.k === 'find') return this.pickStep(dt);
+    if (f.s.k === 'pet') return this.petStep(dt);
     f.t += dt;
     if (f.s.k === 'sand') return this.rakeStep(dt);
     // a green gets worked in from the edges with a divot tool, then tapped flat. Fairway turf is just pressed back
@@ -1485,7 +1489,7 @@ class Game {
       t.e.style.setProperty('--ax', `${clamp(t.on - t.x, 22 - t.half, t.half - 22)}px`);
     };
     let bag = null, fix = null, got = null;
-    const thing = st === 'walk' ? (this.finds && this.finds.tag(this.me)) || (this.wild && this.wild.tag(this.me)) : null, E = $('#tagFind');
+    const thing = st === 'walk' ? (this.finds && this.finds.tag(this.me)) || (this.wild && this.wild.tag(this.me)) || (this.pup && this.pup.tag(this.me)) : null, E = $('#tagFind');
     E.hidden = !thing;
     if (thing) {
       if (E.textContent !== thing.t) E.textContent = thing.t;
@@ -1906,6 +1910,7 @@ class Game {
     const r = this.round;
     if (!r || r.cup) return '';
     if (this.finds) this.finds.r.gone = (this.finds.r.gone || 0) + 1;
+    if (this.pup) this.pup.gone(this.sim && this.sim.mode === 'water');
     const was = this.career.stray, t = this.career.loseBall();
     if (was !== this.career.stray) this.repaint();
     return t;
@@ -2521,6 +2526,7 @@ class Game {
     if (this.temper) this.temper.tick(dt);
     if (this.wild) this.wild.tick(dt);
     if (this.rogue) this.rogue.tick(dt);
+    this.dogStep(dt);
     if (this.picker) this.picker.tick(dt);
     this.feltStep();
     this.eggStep(dt);
@@ -2553,6 +2559,11 @@ class Game {
     this.betStep(dt);
     this.nerveStep(dt);
     if (!$('#hud').hidden) this.tags();
+    // parked right behind the ball, the cart would be all you could see
+    if (golf) {
+      const K = this.cart, b = this.ball || this.me, cx = this.cp.x - b.x, cz = this.cp.z - b.z, L = Math.hypot(cx, cz) || 1, w = clamp(((K.x - b.x) * cx + (K.z - b.z) * cz) / L, 0.8, L + 0.9);
+      K.g.visible = Math.hypot(b.x + (cx / L) * w - K.x, b.z + (cz / L) * w - K.z) > 1.5;
+    } else if (st !== 'garage') this.cart.g.visible = true;
     // the ball is its true size; past a few dozen paces you will not see it
     const B = this.world.ball, bd = B.position.distanceTo(this.cam.position), flying = st === 'fly' || st === 'done';
     this.world.minBall = flying ? 2.6 : st === 'walk' || st === 'drive' ? clamp(1.5 - bd / 45, 0, 1.2) : 1;
@@ -2646,9 +2657,9 @@ class Game {
       look.set(b.x, b.y - lerp(0.1, 0.78, T), b.z);
       fov = lerp(44, 56, T);
     } else if (st === 'fix') {
-      const sand = this.fixing.s.k === 'sand', a = this.me.yaw + (this.fixing.s.k === 'mark' ? 0.8 : 1.1) * -this.man.side, y = c.heightAt(this.me.x, this.me.z), r = lerp(2.1, 2.7, T) + (sand ? 1.9 : 0), mid = sand ? 0.32 : 0.5;
+      const sand = this.fixing.s.k === 'sand', pet = this.fixing.s.k === 'pet', a = this.me.yaw + (this.fixing.s.k === 'mark' ? 0.8 : 1.1) * -this.man.side, y = c.heightAt(this.me.x, this.me.z), r = lerp(2.1, 2.7, T) + (sand ? 1.9 : pet ? lerp(0.3, 1.0, T) : 0), mid = sand ? 0.32 : 0.5;
       pos.set(this.me.x + Math.sin(a) * r, y + (sand ? 1.6 : 1.05), this.me.z + Math.cos(a) * r);
-      look.set(lerp(this.me.x, this.fixing.s.x, mid), y + lerp(0.34, 0.2, T) + (sand ? 0.35 : 0), lerp(this.me.z, this.fixing.s.z, mid));
+      look.set(lerp(this.me.x, this.fixing.s.x, mid), y + lerp(0.34, 0.2, T) + (sand ? 0.35 : pet ? 0.2 : 0), lerp(this.me.z, this.fixing.s.z, mid));
       k = kl = 4;
     } else if (st === 'walk' || st === 'drive') {
       this.orbitT += dt;
@@ -2822,7 +2833,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

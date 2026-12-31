@@ -1336,12 +1336,12 @@ export class Human {
   }
 
   // down to mend the ground. k 0 standing, 1 all the way down. dip pushes the hand in, (ax, az) moves it around the mark
-  kneel(k, dip = 0, ax = 0, az = 0) {
+  kneel(k, dip = 0, ax = 0, az = 0, ay = 0) {
     this.relaxed({
       px: 0, py: lerp(0.985, 0.55, k), pz: -0.16 * k, pyaw: 0, pbend: lerp(3, 46, k), cyaw: 14 * k, cbend: lerp(4, 62, k), cside: 0,
       footL: { x: 0.12, z: 0.1 * k, y: 0, yaw: 8, pitch: 0 }, footR: { x: -0.13, z: -0.26 * k, y: 0, yaw: -8, pitch: 38 * k },
-      hands: { l: [lerp(0.27, 0.15, k), lerp(0.86, 0.42, k), lerp(0.06, 0.34, k)], r: [lerp(-0.27, -0.03 + ax, k), lerp(0.86, 0.15 - dip * 0.05, k), lerp(0.06, 0.36 + az, k)] },
-      look: V(0, lerp(1.45, 0, k), lerp(14, 0.5, k)), curl: 0.3,
+      hands: { l: [lerp(0.27, 0.15, k), lerp(0.86, 0.42, k), lerp(0.06, 0.34, k)], r: [lerp(-0.27, -0.03 + ax, k), lerp(0.86, 0.15 + ay - dip * 0.05, k), lerp(0.06, 0.36 + az, k)] },
+      look: V(0, lerp(1.45, ay, k), lerp(14, 0.5, k)), curl: 0.3,
     });
   }
 

@@ -16,6 +16,7 @@ import { Climb } from './climb.js';
 import { Cause } from './cause.js';
 import { Bag, ROCK } from './bag.js';
 import { Favors } from './favors.js';
+import { Which } from './which.js';
 export { SKILLS };
 
 const KEY = 'munistar.v2';
@@ -405,7 +406,7 @@ export class Career {
   }
 }
 
-Object.defineProperties(Career.prototype, { ...Object.getOwnPropertyDescriptors(Levels), ...Object.getOwnPropertyDescriptors(Memory), ...Object.getOwnPropertyDescriptors(Life), ...Object.getOwnPropertyDescriptors(Growth), ...Object.getOwnPropertyDescriptors(Cause), ...Object.getOwnPropertyDescriptors(Bag), ...Object.getOwnPropertyDescriptors(Favors), ...Object.getOwnPropertyDescriptors(Climb) });
+Object.defineProperties(Career.prototype, { ...Object.getOwnPropertyDescriptors(Levels), ...Object.getOwnPropertyDescriptors(Memory), ...Object.getOwnPropertyDescriptors(Life), ...Object.getOwnPropertyDescriptors(Growth), ...Object.getOwnPropertyDescriptors(Cause), ...Object.getOwnPropertyDescriptors(Bag), ...Object.getOwnPropertyDescriptors(Favors), ...Object.getOwnPropertyDescriptors(Which), ...Object.getOwnPropertyDescriptors(Climb) });
 
 // a local plays a hole
 export function localScore(par, skill, r = Math.random) {

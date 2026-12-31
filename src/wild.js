@@ -375,7 +375,7 @@ export class Wild {
     a.mind = 1;
     const t0 = this.t;
     yield [() => this.guard.go || this.t - t0 > 28, 1e9];
-    const fed = this.guard.snack;
+    const fed = this.guard.snack, dog = this.guard.dog;
     this.guard = null;
     if (fed) {
       a.bite = 0.9;
@@ -383,7 +383,7 @@ export class Wild {
       this.sound('croc', a.x, a.z, 1.2);
       yield 0.6;
       G.say('Brenda accepts. Brenda is leaving.', 3000);
-    } else G.say(this.t - t0 > 28 ? 'Brenda has somewhere to be.' : 'Brenda does not like the horn. Brenda is leaving.', 3000);
+    } else G.say(this.t - t0 > 28 ? 'Brenda has somewhere to be.' : dog ? 'Brenda does not like dogs. Brenda is leaving.' : 'Brenda does not like the horn. Brenda is leaving.', 3000);
     yield* this.run(a, W, 1.15);
     const t1 = this.t;
     let wet = false;
