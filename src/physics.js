@@ -557,6 +557,9 @@ export class BallSim {
   }
 }
 
+// A green with more than one hole in it: a ball only ever cares about the nearest
+export const manyCups = (c, cups, s) => Object.create(c, { pin: { get: () => cups.reduce((a, q) => (Math.hypot(q.x - s.x, q.z - s.z) < Math.hypot(a.x - s.x, a.z - s.z) ? q : a)) } });
+
 // Run a whole shot with nobody watching. Returns the path and where it ends up.
 export function simulate(hole, start, launch, wind, opts = {}) {
   const sim = new BallSim(hole, wind, { trees: !!opts.trees, cup: opts.cup !== false });

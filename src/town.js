@@ -33,16 +33,22 @@ export class Town {
     this.line = null;
     this.join(0);
   }
+  get where_() {
+    return 'town';
+  }
   // one line for each course. When it is full, the next one along
   join(n) {
     if (this.line) this.line.close();
     this.n = n;
     this.F.forEach((p) => this.drop(p));
-    this.line = new Line(`muni-town-${this.G.course.id}-${n}`, (m) => this.hear(m), () => {
+    this.line = new Line(`muni-${this.where_}-${this.G.course.id}-${n}`, (m) => this.hear(m), () => {
       this.say({ k: 'hi', ...this.card() });
       this.upAt = this.t;
       this.full = false;
     });
+  }
+  cut() {
+    this.dispose();
   }
   dispose() {
     this.say({ k: 'bye' });
@@ -63,6 +69,9 @@ export class Town {
   get here() {
     return this.G.state === 'drive' ? this.G.cart : this.G.me;
   }
+  get on() {
+    return this.G.round ? this.G.round.i : 0;
+  }
   get score() {
     const r = this.G.round;
     return r ? r.me.reduce((a, b) => a + b, 0) - this.G.course.holes.slice(0, r.me.length).reduce((a, q) => a + q.par, 0) : 0;
@@ -70,7 +79,7 @@ export class Town {
   // who you are, as far as everybody else needs to know
   card() {
     const G = this.G, C = G.career, { back, ...look } = C.look || {}, me = this.here || { x: 0, z: 0, yaw: 0 };
-    return { n: G.net.me ? G.net.me.name : '', L: look, c: { ...(C.g.cart ? C.g.cart.on : {}) }, o: C.skin[0], mk: G.markerOf(), h: C.handicap, dg: Pup.card(C.d.dog), i: G.round ? G.round.i : 0, t: this.score, x: r2(me.x), z: r2(me.z), y: r2(me.yaw), m: G.state === 'drive' ? 'd' : 'w', v: 0 };
+    return { n: G.net.me ? G.net.me.name : '', L: look, c: { ...(C.g.cart ? C.g.cart.on : {}) }, o: C.skin[0], mk: G.markerOf(), h: C.handicap, dg: Pup.card(C.d.dog), i: this.on, t: this.score, x: r2(me.x), z: r2(me.z), y: r2(me.yaw), m: G.state === 'drive' ? 'd' : 'w', v: 0 };
   }
 
   // ---------- hearing ----------
@@ -233,8 +242,8 @@ export class Town {
   tick(dt) {
     const G = this.G, st = G.state, L = this.line;
     this.t += dt;
-    if (this.shut || !G.round) return;
-    if (!L.on && L.tries > 5) return this.dispose(); // no signal out here
+    if (this.shut || (!G.round && !this.yard)) return;
+    if (!L.on && L.tries > 5) return this.cut(); // no signal out here
     if (this.full) return this.join(this.n + 1);
     this.F.forEach((p) => {
       if (this.t - p.heard > GONE) this.left(p);
@@ -252,7 +261,7 @@ export class Town {
     if (q && this.sent > gap && (was.m !== m || Math.hypot(q.x - was.x, q.z - was.z) > (drive ? 0.8 : 0.5) || (drive && Math.abs(q.v) < 0.1 && was.v) || this.sent > 16)) {
       this.sent = 0;
       this.was = { x: q.x, z: q.z, m, v: drive ? r2(q.v) : 0 };
-      this.say({ k: 'p', x: r2(q.x), z: r2(q.z), y: r2(q.yaw), m, v: this.was.v, i: G.round.i, t: this.score });
+      this.say({ k: 'p', x: r2(q.x), z: r2(q.z), y: r2(q.yaw), m, v: this.was.v, i: this.on, t: this.score });
     }
   }
   // everybody starts from the same spot on the tee. Nobody stands inside you, and no cart is parked inside yours
@@ -279,8 +288,11 @@ export class Town {
     }
   }
   // the few nearest you get a body. The rest are just out there somewhere
+  get bodies() {
+    return (this.G.world.quality > 0.6 ? 3 : 2) - (this.G.crew ? 1 : 0);
+  }
   look() {
-    const G = this.G, me = this.here, max = (G.world.quality > 0.6 ? 3 : 2) - (G.crew ? 1 : 0);
+    const G = this.G, me = this.here, max = this.bodies;
     this.look_ = 0;
     this.near = 1e9;
     if (!me) return;
@@ -293,15 +305,15 @@ export class Town {
         if (p.mate) p.mate.dispose();
         p.mate = null;
       } else if (!p.mate && p.look) this.body(p, n);
-      if (p.mate) p.mate.near = this.pal === p.id ? 320 : 90;
+      if (p.mate) p.mate.near = this.yard ? 13 : this.pal === p.id ? 320 : 90;
     });
     const on = !!this.close || (this.pal && this.F.has(this.pal));
-    if (on !== this.emo) {
+    if (on !== this.emo && !this.yard) {
       this.emo = on;
       G.reactBar();
     }
     // somebody else is standing on the first tee on their own too
-    if (!this.paired && !this.pal && G.round.i === 0 && !G.round.me.length && G.strokes === 0 && this.t > 7) {
+    if (!this.yard && !this.paired && !this.pal && G.round.i === 0 && !G.round.me.length && G.strokes === 0 && this.t > 7) {
       const p = L.find((q) => q.i === 0 && q.mate && q.mate.live && q.id > this.id && Math.hypot(q.x - G.hole.tee[0], q.z - G.hole.tee[1]) < 30);
       if (p) {
         this.paired = true;
@@ -310,7 +322,7 @@ export class Town {
     }
   }
   body(p, n) {
-    const G = this.G, used = [...this.F.values()].map((q) => q.color), color = BALLS.slice(1).find((c) => !used.includes(c)) || BALLS[1 + (n % 3)], M = (p.mate = new Mate(G, { name: p.name, look: { sex: 'male', ...p.look }, cart: p.cart || {}, orb: p.orb, mk: p.mk, seat: 1 + (n % 3), color }));
+    const G = this.G, used = [...this.F.values()].map((q) => q.color), color = BALLS.slice(1).find((c) => !used.includes(c)) || BALLS[1 + (n % 3)], M = (p.mate = new Mate(G, { name: p.name, look: { sex: 'male', ...p.look }, cart: this.yard ? null : p.cart || {}, orb: p.orb, mk: p.mk, seat: 1 + (n % 3), color }));
     p.color = color;
     M.load().then(() => {
       if (!M.live) return;

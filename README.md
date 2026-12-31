@@ -53,13 +53,14 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Who knows you.** Favors, repairs and nines played build your standing at that course; hitting into people costs it. A familiar face gets a full tee time held, then a tab at the drink cart, then a free lesson from the pro every five nines, then half off green fees and your name in brass on the bench by the first tee.
 - **The dog.** Something out on 4 at Mulligan has been chewing on golf balls. Do a couple of favors, follow it through five more, and he is yours: a mutt nobody else has, named by you. He rides in the cart, sits while you swing, runs ahead to your ball in the rough and barks, digs up other people's, brings back one you lost now and then, sees off Brenda and does not care for Chip Pemberton. Pet him and your heart goes easier on that hole. He outlives a retired golfer, and other players see him.
 - **Your locker.** A steel door with your name on it. Cups, holes in one, every ball you ever picked up, your markers, a polo for each course you beat, pictures taped inside the door. Tap anything to hear about it, and put three things up front. Tap a name on the season, record or crew lists, or a golfer on the course, and you can look in theirs and leave them a ball. The clubhouse gives you one after five nines.
+- **The practice green.** The town square. Six little holes with a flag each, and everybody at that course who came to putt is on it with you, live, along with a couple of the regulars. Putt or chip from wherever you are standing. Walk up to somebody and putt them for a dollar: one putt each, closest wins, double or nothing after that. Or ask them to go and play nine. The clubhouse tells you when somebody is out there, and Friends has a link that says meet me there.
 - **Ghosts.** Every nine you finish is written down swing by swing. Pick one from Play a ghost, on the course, and somebody you can see through plays it next to you: the same flags, the same wind, his ball in the air when yours is. Play your own best, anybody on the list, or a name you know. Your friends hear about it when you beat theirs, and they can come and get it back. Dare a friend from the end of a round to send yours.
 - **The range cart** picks up the balls. Hitting it pays five times a day.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
 - **The wall.** Every golfer you retire hangs there for good, with their final level and the courses they finished.
 
-Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and drive, mouse to aim and swing, and E for the obvious next thing (get a club, tee up, play it, drive, brake and get out). Q is the other button, C the clubs, X the kind of shot, F fixes a divot, Tab the watch.
+Rounds save after every shot, on the device. Desktop: WASD or arrows to walk and drive, Shift to run, mouse to aim and swing, and E for the obvious next thing (get a club, tee up, play it, drive, brake and get out). Q is the other button, C the clubs, X the kind of shot, F fixes a divot, Tab the watch.
 
 ## Courses
 
@@ -92,6 +93,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/ui.js` | Watch, swing pad, stick, menus |
 | `src/world.js` | Rendering: terrain, grass, trees, water, sky, props, post |
 | `src/human.js` | Golfer: looks, swing, walk, sit, kneel |
+| `src/steps.js` | The walk, the jog and the run, taken from the studio's own motion clips by `tools/steps.py` |
 | `src/grip.js` | Works out how each hand holds a club or a putter |
 | `src/ball.js`, `src/mark.js` | The ball: dimples, skins, your mark, how it rolls, and the pen |
 | `src/call.js`, `src/penny.js`, `src/lines.js` | The call from home, the drink cart, and everything they say |
@@ -140,10 +142,10 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/notes.js` | Hole notes measured off the course, the pin sheet, the regulars' advice |
 | `src/ahead.js` | The group in front of you |
 | `src/sky.js` | Night and rain: light, sky, floodlights, wet ground |
-| `src/practice.js` | Practice green |
+| `src/practice.js`, `src/yard.js` | The practice green, who is on it, and putting them for a dollar |
 | `src/react.js` | Emoji reactions |
 | `src/merch.js`, `src/studio.js` | Pro shop goods and their product pictures |
-| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql`, `db/fund.sql`, `db/ace.sql`, `db/locker.sql`, `db/ghost.sql` | The database, run in that order in the Supabase SQL editor |
+| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql`, `db/fund.sql`, `db/ace.sql`, `db/locker.sql`, `db/ghost.sql`, `db/green.sql` | The database, run in that order in the Supabase SQL editor |
 | `src/audio.js` | Effects, the starter's voice, ambience and music. `LINES` holds what he says |
 
 `dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.

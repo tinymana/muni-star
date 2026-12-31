@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { loadCourse, S, courseInfo } from './course.js';
 import { World, GFX } from './world.js';
 import { loadBody, Human, gait, sunShade } from './human.js';
-import { BallSim, setPlace, simulate, makeLaunch, CLUBS, BALL_R } from './physics.js';
+import { BallSim, setPlace, simulate, makeLaunch, manyCups, CLUBS, BALL_R } from './physics.js';
 import { Cart } from './cart.js';
 import { Career, fieldOf, localScore } from './career.js';
 import { Bets, strokes } from './bets.js';
@@ -502,7 +502,7 @@ class Game {
   }
 
   hudIs(k) {
-    $('#hud').classList.remove('range', 'shot', 'drill', 'chip');
+    $('#hud').classList.remove('range', 'shot', 'drill', 'chip', 'stroll');
     if (k) $('#hud').classList.add(...k.split(' '));
   }
   hud(on) {
@@ -905,7 +905,7 @@ class Game {
   // ---------- on foot and in the cart ----------
   toWalk() {
     this.state = 'walk';
-    this.hudIs('');
+    this.hudIs(this.mode === 'green' ? 'stroll' : '');
     if (this.man.root.parent !== this.world.scene) this.world.scene.add(this.man.root);
     this.man.root.scale.setScalar(this.man.look.height || 1);
     this.stand();
@@ -959,6 +959,7 @@ class Game {
     this.snap = false;
     if (this.crew && this.crew.P) this.crew.getOut();
     if (this.rogue) this.rogue.left(v, braked);
+    if (this.career.d.hints.bag) this.runHint();
     this.hint('bag', 'Tap the clubs on the cart to take one out.', 5000, () => this.state === 'walk' && this.held === null);
   }
 
@@ -976,17 +977,47 @@ class Game {
       this.sfx.lift();
     }
   }
+  // the first long walk of anybody's life here
+  runHint() {
+    const p = this.teed && this.ball ? this.ball : null, pc = document.body.classList.contains('pc');
+    if (p && Math.hypot(p.x - this.me.x, p.z - this.me.z) > 60) this.hint('run', pc ? 'Hold Shift to run.' : 'Push past the ring to run.', 4200, () => this.state === 'walk');
+  }
   wayToGo() {
     const p = this.me, c = this.course, q = this.hole, near = (x, z, r) => Math.hypot(p.x - x, p.z - z) < r;
     if (near(this.cart.x, this.cart.z, 6) || c.surfaceAt(p.x, p.z) === S.GREEN) return false;
     return this.teed ? !(this.ball && near(this.ball.x, this.ball.z, 6)) : !near(q.tee[0], q.tee[1], 6);
   }
+  // running, and what it takes out of you. A young golfer has about ten seconds of it; the bar is only there while it matters
+  legs(dt, want, m) {
+    if (this.gas === undefined) this.gas = 1;
+    const c = this.course, run = want && !this.spent && this.gas > 0 && c.surfaceAt(this.me.x, this.me.z) !== S.GREEN && !this.stuck_, tank = lerp(11, 5, clamp((this.career.age - 26) / 40, 0, 1));
+    if (run) {
+      this.gas = Math.max(0, this.gas - dt / tank);
+      this.rested = 0;
+      if (!this.gas) this.spent = true;
+    } else this.breathe(dt, m > 0.08 ? 0.7 : 1);
+    return run;
+  }
+  // getting it back, walking or standing
+  breathe(dt, k = 1) {
+    if (this.gas === undefined || this.gas >= 1) return;
+    this.rested = (this.rested || 0) + dt;
+    if (this.rested > 0.8) this.gas = Math.min(1, this.gas + (dt * k) / 13);
+    if (this.spent && this.gas > 0.4) this.spent = false;
+  }
+  gasBar() {
+    const e = $('#gas'), on = this.gas < 0.995 && this.state === 'walk' && !$('#hud').hidden;
+    e.classList.toggle('on', on);
+    if (!on) return;
+    e.classList.toggle('low', !!this.spent || this.gas < 0.25);
+    e.firstElementChild.style.transform = `scaleX(${this.gas.toFixed(3)})`;
+  }
   walkStep(dt) {
     const s = this.stuck_ ? { x: 0, y: 0 } : this.stick.read(), m = Math.min(1, Math.hypot(s.x, s.y)), c = this.course;
     // a golfer strolls. Hold the stick all the way over with a way to go and it becomes a jog, then a walk again for the last few steps
     this.hurry = m > 0.92 && this.wayToGo() ? (this.hurry || 0) + dt : 0;
-    const want = (m < 0.08 ? 0 : this.hurry > 1.1 ? 3.1 : lerp(0.7, 1.5, m)) * (this.career.has('stride') ? 1.2 : 1);
-    this.vel = damp(this.vel, want, want > 2 ? 1.6 : 5, dt);
+    const go = this.legs(dt, s.run && m > 0.6, m), want = (m < 0.08 ? 0 : go ? 5.1 : this.spent ? lerp(0.6, 1.1, m) : this.hurry > 1.1 ? 3.1 : lerp(0.7, 1.5, m)) * (this.career.has('stride') ? 1.2 : 1);
+    this.vel = damp(this.vel, want, want > 2 ? 1.9 : 5, dt);
     if (m > 0.08) {
       const a = this.camYaw + this.orbit + Math.atan2(-s.x, s.y);
       this.me.yaw += wrap(a - this.me.yaw) * (1 - Math.exp(-9 * dt));
@@ -1026,7 +1057,7 @@ class Game {
   // how far to the cart. Nobody gets a club out of one that is rolling, and nobody drives one that is in the lake
   cartGap(p, still) {
     const k = this.cart;
-    return k.gone || (k.loose && !still) ? 1e9 : Math.hypot(p.x - k.x, p.z - k.z);
+    return k.gone || this.mode === 'green' || (k.loose && !still) ? 1e9 : Math.hypot(p.x - k.x, p.z - k.z);
   }
   // stand on the brake, then step out
   hopOut() {
@@ -1036,6 +1067,7 @@ class Game {
   prompts() {
     const st = this.state, c = this.course;
     if (st !== 'walk' && st !== 'drive') return;
+    if (this.mode === 'green') return this.strolling();
     if (this.stuck_) {
       this.eFn = this.dFn = null;
       return this.action();
@@ -1183,7 +1215,7 @@ class Game {
     const read = this.mode !== 'range' && this.club.head === 'putter' && this.toPin > 1.5;
     if (this.mode === 'range') return this.action(null, null, 'Done', () => this.leaveRange());
     if (this.ahead && this.ahead.blocked && !(this.temper && this.temper.cross)) return this.action('Play through', () => this.ahead.through(), 'Step away', () => this.stepAway());
-    if (this.mode === 'green') return this.action(read ? ['Read it', 'Other side', 'Stand up'][this.crouch] : null, () => this.stoop(), 'Done', () => this.leaveGreen());
+    if (this.mode === 'green') return this.action(read ? ['Read it', 'Other side', 'Stand up'][this.crouch] : null, () => this.stoop(), this.town && this.town.duel ? null : 'Step away', () => this.stepAway());
     if (this.leather()) return this.action('Pick it up', () => this.gimme(), 'Step away', () => this.stepAway());
     if (this.stuck()) return this.action('Take a drop', () => this.unplayable(), 'Step away', () => this.stepAway());
     this.action(read ? ['Read it', 'Other side', 'Stand up'][this.crouch] : null, () => this.stoop(), 'Step away', () => this.stepAway());
@@ -1508,7 +1540,7 @@ class Game {
       this.bagAt(q);
       bag = at(B, 10);
     }
-    const s = st === 'walk' ? this.nearScar(this.me.x, this.me.z, 2.6) : null;
+    const s = st === 'walk' && this.round ? this.nearScar(this.me.x, this.me.z, 2.6) : null;
     F.hidden = !s;
     if (s) {
       const t = s.k === 'mark' ? 'Fix ball mark' : s.k === 'sand' ? 'Rake it' : 'Fix divot';
@@ -1686,6 +1718,7 @@ class Game {
     const w = this.windVec(this.mods().wind);
     this.sim = new BallSim(c, w, { onEvent: (t, d) => this.onBall(t, d), cupMul: this.career.cup(this.toPin) });
     if (this.mode === 'range') this.sim.cup = false;
+    if (this.drill) this.sim.hole = manyCups(c, this.drill.cups, this.sim);
     this.sim.place(b.x, b.z);
     this.sim.launch(l, this.shot);
     const told = { ci: this.ci, aim: this.aim, top: this.sw.top, l, id: this.shot, w, tee: this.lie === S.TEE, cup: this.career.cup(this.toPin), from: { ...b } };
@@ -2507,6 +2540,7 @@ class Game {
     else if (this.demoT > 0) this.demoStep(dt);
     else m.idle(this.t);
 
+    if (st !== 'walk') this.breathe(dt);
     if (st === 'walk') this.walkStep(dt);
     else if (st === 'drive') {
       const s = this.stick.read(), v = this.cart.v;
@@ -2520,6 +2554,7 @@ class Game {
       } else this.sfx.motor(this.cart.v, true, this.cart.surface === S.PATH ? 0.5 : 1);
     } else if (st === 'create' || st === 'menu' || st === 'title') this.stand();
     if (st !== 'drive') this.cart.skin.tick(dt, 0, 0, 0);
+    this.gasBar();
     $('#horn').hidden = $('#radio').hidden = st !== 'drive';
     if (this.radio.on) this.radio.frame(st === 'drive', Math.hypot(this.me.x - this.cart.x, this.me.z - this.cart.z), this.cart.skin.on.sub);
     if (st === 'fly') this.flight(dt);
@@ -2535,7 +2570,7 @@ class Game {
       if (this.holdT > 3.6 && ok && !this.mv && !((this.handing || (W && this.sfx.talking)) && this.holdT < 9) && this.doneFor > (this.round.mode === 'skins' || this.round.kind === 'skins' ? 3.8 : W ? 2 : 0)) this.after();
     }
     // flag comes out for short putts
-    if (this.round || this.drill) this.world.pinFlags[this.round ? this.round.i : this.drill.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
+    if (this.round) this.world.pinFlags[this.round.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
     this.markStep(dt);
     if (this.crew) this.crew.tick(dt);
     if (this.ahead) this.ahead.tick(dt);
@@ -2708,7 +2743,7 @@ class Game {
       pos.set(px.x - Math.sin(a) * r + (st === 'walk' ? -Math.cos(a) * 0.35 : 0), y + up + this.over * 2.5, pos.z);
       pos.z = px.z - Math.cos(a) * r + (st === 'walk' ? Math.sin(a) * 0.35 : 0);
       look.set(px.x + Math.sin(a) * 6, y - this.over * 1.5 + (st === 'walk' ? 1.05 : 1.0) - this.tilt * 2.6 - T * 0.35, px.z + Math.cos(a) * 6);
-      fov = lerp(52, 62, T) + (st === 'drive' ? clamp(this.cart.v, 0, 11) * 0.8 : 0);
+      fov = lerp(52, 62, T) + (st === 'drive' ? clamp(this.cart.v, 0, 11) * 0.8 : clamp(this.vel - 3.2, 0, 2.4) * 2.6);
       k = st === 'walk' ? 9 : 11;
       kl = 11;
       // something is up to something over there. Standing still, you look at it past your own shoulder. Walk, and you are back behind yourself

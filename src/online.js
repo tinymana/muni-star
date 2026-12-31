@@ -121,7 +121,8 @@ Object.assign(Menus.prototype, {
     dots();
     draw();
     dress();
-    this.page('Play with friends', h('p', { class: 'note', role: 'alert' }), h('h2', {}, 'Got a code?'), form, h('h2', { style: 'margin-top:22px' }, 'Start one'), sel, skies, modes, hc, make);
+    this.page('Play with friends', h('p', { class: 'note', role: 'alert' }), h('h2', {}, 'Got a code?'), form, h('h2', { style: 'margin-top:22px' }, 'Start one'), sel, skies, modes, hc, make,
+      h('h2', { style: 'margin-top:22px' }, 'Or just hang out'), h('button', { class: 'btn wide', onclick: async () => { await this.invite(`I am on the practice green at ${courseInfo(course).name}. Come putt me for a dollar.`, `${HOME}?green=${course}`); G.meetAt(course); } }, 'Meet on the practice green'));
     if (code) join();
     else {
       const v = await G.net.mine('group_mine').catch(() => null);
@@ -241,13 +242,17 @@ Object.assign(Menus.prototype, {
 
   // somebody sent you a link
   door() {
-    const q = new URLSearchParams(location.search), g = q.get('g'), cup = q.get('cup'), crew = q.get('crew'), ghost = q.get('ghost');
-    if (!g && !cup && !crew && !ghost) return false;
+    const q = new URLSearchParams(location.search), g = q.get('g'), cup = q.get('cup'), crew = q.get('crew'), ghost = q.get('ghost'), green = q.get('green');
+    if (!g && !cup && !crew && !ghost && !green) return false;
     history.replaceState(null, '', location.pathname);
     if (g) this.friends(g.slice(0, 5));
     else if (cup) this.cups(cup.slice(0, 5));
     else if (ghost) this.ghostDoor(ghost.slice(0, 16), COURSES.some((c) => c.id === q.get('at')) ? q.get('at') : 'mulligan');
-    else this.clan(crew.slice(0, 5));
+    else if (green) {
+      const c = COURSES.find((q) => q.id === green) || COURSES[0];
+      if (this.g.career.isOpen(c)) this.g.meetAt(c.id);
+      else this.page('Practice green', h('p', {}, `Somebody is waiting for you on the practice green at ${c.name}, but that course is not open to you yet.`));
+    } else this.clan(crew.slice(0, 5));
     return true;
   },
 });

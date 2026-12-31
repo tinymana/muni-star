@@ -39,7 +39,10 @@ export const Nerve = {
     if (this.nerve) this.hint('nerve', 'There is something on this one. That thump is your heart. Swing between the beats.', 5600, () => this.state === 'aim' && this.nerve > 0);
   },
   nerveStep(dt) {
-    const n = this.nerve || 0, on = n > 0 && ['aim', 'back'].includes(this.state) && !this.asking, e = $('#pad');
+    // you ran to it. The bar comes back faster than your breath does
+    this.gasp = this.round && !this.mode && this.gas < 0.55 ? clamp((0.6 - this.gas) * 1.15, 0.18, 0.7) : 0;
+    if (this.gasp && this.state === 'aim') this.hint('gasp', 'You ran up here. Let your breath settle, or swing between the beats.', 5200, () => this.state === 'aim' && this.gasp > 0);
+    const n = Math.max(this.nerve || 0, this.gasp), on = n > 0 && ['aim', 'back'].includes(this.state) && !this.asking, e = $('#pad');
     if (!on) {
       if (this.shaken) {
         e.style.translate = '';
@@ -64,6 +67,6 @@ export const Nerve = {
   },
   // where the beat has you right now, -1 to 1. Gone in a third of a second
   kick() {
-    return (this.nerve || 0) * (this.jolt || 0) * Math.exp(-(this.joltT ?? 9) / 0.11);
+    return Math.max(this.nerve || 0, this.gasp || 0) * (this.jolt || 0) * Math.exp(-(this.joltT ?? 9) / 0.11);
   },
 };

@@ -144,19 +144,20 @@ export class Stick {
   }
   move(e) {
     const dx = e.clientX - this.cx, dy = e.clientY - this.cy, l = Math.hypot(dx, dy), k = Math.min(1, l / 52);
+    this.far = l;
     this.x = l ? (dx / l) * k : 0;
     this.y = l ? (-dy / l) * k : 0;
     this.b.style.transform = `translate(${this.x * 44}px, ${-this.y * 44}px)`;
   }
   up() {
     this.id = null;
-    this.x = this.y = 0;
+    this.x = this.y = this.far = 0;
     this.b.style.transform = '';
     this.el.style.left = this.el.style.right = this.el.style.bottom = '';
   }
   read() {
     const k = this.keys, x = (k.d || k.arrowright ? 1 : 0) - (k.a || k.arrowleft ? 1 : 0), y = (k.w || k.arrowup ? 1 : 0) - (k.s || k.arrowdown ? 1 : 0);
-    return { x: clamp(this.x + x, -1, 1), y: clamp(this.y + y, -1, 1) };
+    return { x: clamp(this.x + x, -1, 1), y: clamp(this.y + y, -1, 1), run: !!k.shift || this.far > 96 };
   }
 }
 
@@ -419,7 +420,7 @@ export class Menus {
         h('button', { class: 'btn quiet', onclick: (e) => { const m = (G.career.d.muted = !G.career.d.muted); G.sfx.setMuted(m); G.career.save(); e.currentTarget.textContent = m ? 'Sound is off' : 'Sound is on'; } }, G.career.d.muted ? 'Sound is off' : 'Sound is on'),
         h('button', { class: 'btn quiet', onclick: (e) => { const on = (G.career.d.town = G.career.d.town === 0 ? 1 : 0); G.career.save(); e.currentTarget.textContent = on ? 'Other golfers: on' : 'Other golfers: off'; } }, G.career.d.town === 0 ? 'Other golfers: off' : 'Other golfers: on'),
         this.gfxButton())));
-    G.pull().then(() => { if (el.isConnected) { G.fetchNews(el); G.fetchGhosts(el); this.payday(el); } });
+    G.pull().then(() => { if (el.isConnected) { G.fetchNews(el); G.fetchGhosts(el); G.fetchGreen(el); this.payday(el); } });
   }
 
   page(title, ...k) {

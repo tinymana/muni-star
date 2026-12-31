@@ -15,7 +15,7 @@ export function rollDog(seed) {
   for (let i = 0; i < 5; i++) r();
   const d = { seed, coat: odds([['patch', 26], ['saddle', 18], ['plain', 14], ['tux', 14], ['points', 11], ['spots', 6], ['merle', 6], ['brindle', 5]]), ears: odds([['flop', 38], ['half', 26], ['odd', 20], ['prick', 16]]), tail: odds([['curl', 34], ['plume', 34], ['whip', 22], ['stub', 10]]), fur: odds([['short', 36], ['soft', 36], ['scruff', 28]]) };
   d.size = 0.88 + r() * 0.26;
-  d.legs = r() < 0.2 ? 0.62 : 0.94 + r() * 0.1;
+  d.legs = r() < 0.2 ? 0.95 : 0.94 + r() * 0.1; // no short ones until there is a proper model of one
   d.snout = 0.84 + r() * 0.3;
   d.dark = one(DARK);
   d.gold = one(GOLD);

@@ -15,7 +15,7 @@ export const React = {
     return !!this.crew || !!(this.town && this.town.emo);
   },
   reactBar() {
-    const on = (this.among() || this.feelT > this.t) && !!this.round && !$('#hud').hidden;
+    const on = (this.among() || this.feelT > this.t) && !!(this.round || this.drill) && !$('#hud').hidden;
     $('#emo').hidden = !on;
     this.faces_(false);
   },
@@ -46,7 +46,7 @@ export const React = {
   react(i) {
     const now = performance.now();
     this.faces_(false);
-    if (!this.round || !FACES[i] || now - (this.reactAt || -1e9) < 900) return;
+    if (!(this.round || this.drill) || !FACES[i] || now - (this.reactAt || -1e9) < 900) return;
     this.reactAt = now;
     if (this.among()) this.showFace('You', i);
     else this.sfx.pop();
@@ -56,6 +56,7 @@ export const React = {
     this.mv.face = true;
     if (this.crew && this.crew.react) this.crew.react(i);
     if (this.town) this.town.say({ k: 'e', e: i });
+    if (this.drill && this.town) this.town.back(i);
   },
   // a pill down the side with their name, and one over their head if you can see them
   showFace(name, i, mate) {
@@ -75,6 +76,6 @@ export const React = {
   },
   replyTo(i, p) {
     const o = BACK[i] || BACK[0];
-    setTimeout(() => this.crew && p.mate.live && this.showFace(p.mate.name, o[Math.floor(Math.random() * o.length)], p.mate), 900 + Math.random() * 900);
+    setTimeout(() => (this.crew || this.drill) && p.mate.live && this.showFace(p.mate.name, o[Math.floor(Math.random() * o.length)], p.mate), 900 + Math.random() * 900);
   },
 };

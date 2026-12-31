@@ -7,9 +7,10 @@ import { clamp, lerp, smoothstep, fetchBin, loadImage } from './util.js';
 import { crest } from './merch.js';
 import { holdOf, HOLDS, SLIDE } from './grip.js';
 import { shapeOf, glasses, oddHead, backPrint, inkOn } from './wear.js';
+import { STEPS } from './steps.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
-const Q = () => new THREE.Quaternion();
+const Q = (x = 0, y = 0, z = 0, w = 1) => new THREE.Quaternion(x, y, z, w), ID = Q();
 const X = V(1, 0, 0), Y = V(0, 1, 0), Z = V(0, 0, 1);
 const D = Math.PI / 180;
 
@@ -561,8 +562,20 @@ const euler = (bend, side, yaw, out) => out.setFromAxisAngle(X, bend * D).multip
 // how a body covers the ground at v metres a second: length of a full stride (two steps), share of it each foot spends on the
 // ground, and how much of it is a jog. rate is how fast the phase of walk() has to turn so no foot ever slides
 export function gait(v) {
-  const jog = smoothstep(2.05, 2.75, v), len = lerp(0.77 + 0.48 * v, 1.0 + 0.4 * v, jog);
-  return { jog, len, down: lerp(0.62, 0.39, jog), rate: (2 * Math.PI * v) / len };
+  const jog = smoothstep(1.75, 2.35, v), run = smoothstep(2.6, 4.3, v), len = lerp(0.77 + 0.48 * v, 1.0 + 0.43 * v, jog);
+  return { jog, run, len, rate: (2 * Math.PI * v) / len };
+}
+// the clips, unpacked the first time anybody takes a step
+const WALKS = ['walk', 'jog', 'run'];
+function clips() {
+  if (clips.L) return clips.L;
+  return (clips.L = WALKS.map((k) => {
+    const c = STEPS[k], b = atob(c.q), u = new Uint8Array(b.length);
+    for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i);
+    const f = Float32Array.from(new Int16Array(u.buffer), (x) => x / 16000), mean = new Float32Array(c.w);
+    for (let i = 0; i < f.length; i++) mean[i % c.w] += f[i] / c.n;
+    return { ...c, f, mean };
+  }));
 }
 
 // parts that live in the second file
@@ -1157,6 +1170,24 @@ export class Human {
     T['hand_' + s].q.copy(qHand);
   }
 
+  // which way a club points when it hangs from a loose hand: the wrist stays in line with the forearm and the shaft lies across the fingers,
+  // unless that would drag the head along the ground
+  toteAt(w, fore, side) {
+    const up = V().crossVectors(fore, side).normalize(), out = V(), a1 = HOLDS[this.putter ? 'putt' : 'full'].r.a, a0 = a1 - clamp(Math.asin(clamp(fore.clone().applyQuaternion(_q.copy(this.qChest).invert()).z, -1, 1)) / D, 0, 60) * 0.4; // as the arm comes forward the head stays down
+    if (up.z < 0) up.negate();
+    for (let a = a0; ; a += 3) {
+      out.copy(fore).multiplyScalar(Math.cos(a * D)).addScaledVector(up, Math.sin(a * D));
+      if (w.y + out.y * this.L > 0.11 || a > a0 + 75) return out.normalize();
+    }
+  }
+  // an arm by where its two halves point. Leaves the elbow's side in el for relaxed()
+  reach(s, A, B, el) {
+    const r = this.R[s], sg = s === 'l' ? 1 : -1, sh = this.T['upperarm_' + s].p, a = A.clone().normalize().multiplyScalar(r.up), w = sh.clone().add(a).addScaledVector(B.clone().normalize(), r.lo), line = V().subVectors(w, sh).normalize(), e = a.clone().addScaledVector(line, -a.dot(line));
+    if (e.length() < 0.03) e.lerp(V(sg * 0.02, 0, -0.06), 0.6);
+    el[s] = e.normalize().applyQuaternion(Q().copy(this.qChest).invert());
+    return w;
+  }
+
   // amt 1 = closed around a grip, 0 = relaxed
   fingers(s, amt) {
     const T = this.T, r = this.R[s], q = T['hand_' + s].q;
@@ -1168,7 +1199,8 @@ export class Human {
       C[f].forEach((a, i) => {
         sum += lerp([12, 22, 16][i] + { index: -5, middle: 0, ring: 4, pinky: 7 }[f], a, amt);
         const n = `${f}_0${i + 1}_${s}`;
-        T[n].q.copy(q).multiply(_q2.setFromAxisAngle(r.palm, r.fan[f] * 0.8 * (1 - amt))).multiply(_q.setFromAxisAngle(ax, sum * D));
+        // together first, then closed. The other way round the little finger sticks out
+        T[n].q.copy(q).multiply(_q.setFromAxisAngle(ax, sum * D)).multiply(_q2.setFromAxisAngle(r.palm, r.fan[f] * lerp(0.2, 0.86, smoothstep(0, 0.22, amt))));
         this.follow(n, par);
         par = n;
       });
@@ -1249,7 +1281,8 @@ export class Human {
   // ---------- everyday poses ----------
   relaxed(o) {
     // o: hands {l:[x,y,z], r:[...]} in model space, body as in body()
-    this.body(o);
+    if (o.frame) o.frame();
+    else this.body(o);
     // checking the watch: left forearm comes up across the chest and the eyes go to it
     const wk = smoothstep(0, 1, this.wrist || 0), wt = V(-0.13, -0.10, 0.29).applyQuaternion(this.qChest).add(this.T.upperarm_l.p), lk = o.look || V(0, 1.4, 20);
     if (wk > 0) {
@@ -1262,13 +1295,14 @@ export class Human {
       if (wr) w.lerp(wt, wr).add(V(0.1, 0, 0.12).multiplyScalar(Math.sin(wr * Math.PI)));
       const sk = s === 'r' ? this.sip || 0 : 0, hq = this.T.head.q, mouth = sk ? V(-0.02, 0.012, 0.13).applyQuaternion(hq).add(this.T.head.p) : null;
       const sh = this.T['upperarm_' + s].p, w0 = sk ? w.clone() : null, el = V(), q = Q();
-      const pole = V(...(o.pole || [0.25, -0.2, -1])).multiply(V(sg, 1, 1)).lerp(V(0.75, -0.75, -0.1), wr).lerp(V(-0.5, -1, 0.3), sk);
+      let fore = null;
+      const pole = (o.elbow ? o.elbow(s) : V(...(o.pole || [0.25, -0.2, -1])).multiply(V(sg, 1, 1))).lerp(V(0.75, -0.75, -0.1), wr).lerp(V(-0.5, -1, 0.3), sk);
       if (sk) w.lerp(mouth, sk);
       // with a drink in it the hand goes wherever it must for the drink to meet the lips
       for (let n = sk ? 4 : 1; n--; ) {
         const c = this.bend(sh, w, this.R[s].up, this.R[s].lo, pole.clone().applyQuaternion(this.qChest), el);
-        const fore = V().subVectors(c || w, el).normalize();
-        const thumb = o.thumbs ? V(...o.thumbs).multiply(V(sg, 1, 1)) : V(-sg * 0.35, 0.1, 1).applyQuaternion(this.qChest);
+        fore = V().subVectors(c || w, el).normalize();
+        const thumb = o.thumbs ? V(...o.thumbs).multiply(V(sg, 1, 1)) : o.palm ? o.palm(s) : V(-sg * 0.35, 0.1, 1).applyQuaternion(this.qChest);
         if (wr) thumb.lerp(V(0.1, 0.5, -0.86).applyQuaternion(this.qChest), wr);
         if (sk) thumb.lerp(V(0, 0.92, this.cup === 'dog' ? 0.1 : -0.36).applyQuaternion(this.qChest), sk);
         const m = sk ? fore.clone().lerp(V(0.86, 0.1, 0.42).applyQuaternion(this.qChest), sk * 0.8).normalize() : fore;
@@ -1278,7 +1312,7 @@ export class Human {
       }
       if (s === 'r' && (o.club || this.toting) && !sk) {
         // a club carried at the side: the head out in front and low, the hand closed round the grip. Or wherever the pose wants it
-        const c = o.club ? V(...o.club).normalize() : V(-0.1, -0.52, 0.85).applyQuaternion(this.qChest).normalize(), f = o.club ? V(...(o.face || [1, 0, 0])) : V(1, 0, 0).applyQuaternion(this.qChest);
+        const f = o.club ? V(...(o.face || [1, 0, 0])) : V(1, 0, 0).applyQuaternion(this.qChest), c = o.club ? V(...o.club).normalize() : this.toteAt(w, fore, f);
         f.addScaledVector(c, -f.dot(c)).normalize();
         const qc = Q().setFromRotationMatrix(_m.makeBasis(f, V().copy(c).negate(), V().crossVectors(c, f)));
         q.copy(qc).multiply(this.hold.r.q);
@@ -1290,49 +1324,127 @@ export class Human {
         continue;
       }
       this.arm(s, w, pole, q);
-      this.fingers(s, lerp(o.curl === undefined ? 0.25 : o.curl, 0.62, sk));
+      this.fingers(s, lerp(o.curls ? o.curls[s === 'l' ? 0 : 1] : o.curl === undefined ? 0.25 : o.curl, 0.62, sk));
     }
     this.commit();
   }
 
-  // One stride is phase 0 to 2 pi: left heel lands at 0, right heel at pi. A planted foot stays planted, because it travels
-  // back under the body at exactly the speed the body goes forward (see gait()).
+  // One stride is phase 0 to 2 pi: left heel lands at 0, right heel about pi. The motion is a real person's, three speeds of it blended,
+  // and the stride is stretched or shortened so that a planted foot goes back under the body exactly as fast as the body goes forward.
   walk(phase, speed) {
-    const v = speed / (this.root.scale.y || 1), G = gait(v), j = G.jog, k = smoothstep(0, 0.7, v), fem = this.data.sex === 'female' ? 1 : 0;
-    const p0 = (((phase / (2 * Math.PI)) % 1) + 1) % 1, a = p0 * 2 * Math.PI, Dt = G.down, tr = G.len * Dt, A = tr * lerp(0.47, 0.36, j), bump = (x, c, w) => Math.exp(-(((x - c) / w) ** 2));
-    const foot = (p) => {
-      let z, y = 0, pitch;
-      if (p < Dt) {
-        const u = p / Dt;
-        z = A - tr * u;
-        // heel, flat, then up on the toe
-        pitch = lerp(-20, -3, j) * (1 - smoothstep(0, 0.2, u)) + lerp(46, 40, j) * smoothstep(0.45, 1.02, u) ** 1.2;
-      } else {
-        const u = (p - Dt) / (1 - Dt), u2 = u * u, u3 = u2 * u, m = -tr * ((1 - Dt) / Dt);
-        z = (2 * u3 - 3 * u2 + 1) * (A - tr) + (u3 - 2 * u2 + u) * m + (3 * u2 - 2 * u3) * A + (u3 - u2) * m;
-        const n = Math.sin(Math.PI * Math.min(1, u * 1.04)) ** 1.2;
-        y = n * lerp(0.045, 0.1, j) + bump(u, 0.3, 0.24) * lerp(0.025, 0.2, j) * smoothstep(0, 0.12, u) * (1 - smoothstep(0.75, 1, u));
-        pitch = lerp(46, 40, j) + (lerp(58, 82, j) - lerp(46, 40, j)) * smoothstep(0, 0.22, u);
-        pitch = lerp(pitch, lerp(-20, -3, j), smoothstep(0.2, 0.92, u));
+    const v = speed / (this.root.scale.y || 1), G = gait(v), C = clips(), W = [1 - G.jog, G.jog * (1 - G.run), G.jog * G.run], p = (((phase / (2 * Math.PI)) % 1) + 1) % 1;
+    const a = this.st || (this.st = new Float32Array(C[0].w)), M = this.stM || (this.stM = new Float32Array(C[0].w)), fit = this.fitSteps(C), fem = this.data.sex === 'female' ? 1 : 0, leg = this.legLen;
+    a.fill(0);
+    M.fill(0);
+    let len = 0, dy = 0, up = 0;
+    W.forEach((w, n) => {
+      if (w < 0.001) return;
+      const c = C[n], x = p * c.n, i = Math.floor(x) % c.n, u = x - Math.floor(x), i0 = i * c.w, i1 = ((i + 1) % c.n) * c.w;
+      for (let q = 0; q < c.w; q++) {
+        a[q] += w * (c.f[i0 + q] * (1 - u) + c.f[i1 + q] * u);
+        M[q] += w * c.mean[q];
       }
-      // toes up means the heel is what touches
-      y += Math.sin(Math.max(0, -pitch) * D) * 0.19;
-      return { z: z * k, y: y * k, pitch: pitch * k };
+      len += w * c.len;
+      up += w * fit[n].up;
+    });
+    // k: from standing to under way. s: how long this stride is, next to the one in the clip
+    const k = smoothstep(0, 0.65, v), s1 = G.len / (len * leg), s = s1 * k, q4 = (i, o) => o.set(a[i + 1], a[i + 2], a[i + 3], a[i]).normalize(), hush = lerp(1, k, 1 - G.jog), sway = lerp(0.8, 1.35, fem);
+    const g = clamp((s1 - 0.4) / 0.2, 0, 3.999), g0 = Math.floor(g);
+    W.forEach((w, n) => (dy += w * lerp(fit[n].dy[g0], fit[n].dy[g0 + 1], g - g0)));
+    const T = this.T, sw = clamp(lerp(0.35, 1, s), 0, 1.05) * k, frame = () => {
+      const qp = q4(3, T.pelvis.q);
+      qp.slerpQuaternions(ID, qp.clone(), hush * lerp(sway, 1, G.jog));
+      T.pelvis.p.set(a[0] * leg * k, lerp(0.985 * leg, a[1] * leg + dy, hush), 0);
+      const qc = this.qChest || (this.qChest = Q());
+      q4(7, qc);
+      qc.slerpQuaternions(ID, qc.clone(), hush);
+      let par = 'pelvis';
+      ['spine_01', 'spine_02', 'spine_03'].forEach((n, i) => {
+        T[n].q.slerpQuaternions(qp, qc, [0.3, 0.66, 1][i]);
+        this.follow(n, par);
+        par = n;
+      });
+      for (const sd of ['l', 'r']) {
+        T['clavicle_' + sd].q.copy(qc);
+        this.follow('clavicle_' + sd, 'spine_03');
+        T['upperarm_' + sd].q.copy(qc);
+        this.follow('upperarm_' + sd, 'clavicle_' + sd);
+        this.stepLeg(sd, a, sd === 'l' ? 41 : 55, { leg, k, s, up, fem, qp });
+      }
     };
-    const L = foot(p0), Rr = foot((p0 + 0.5) % 1), cs = Math.cos(a), sn = Math.sin(a), c2 = Math.cos(2 * (a - lerp(0.2, 1.05, j)));
-    const wide = lerp(0.1, lerp(0.07, 0.052, fem), k), hip = lerp(3.2, 5, fem) * k, tw = lerp(6, 9, j) * k;
-    // over the standing leg: the body is highest, and the free hip drops
-    const py = 0.985 - (lerp(0.0195, 0.05, j) + lerp(0.021, 0.026, j) * c2) * k;
-    // arms hang from the shoulder and swing against the legs, a beat behind
-    const reach = (s) => {
-      const w = (s === 'l' ? -1 : 1) * Math.cos(a - 0.35);
-      return this.hang(s, lerp(3, -15, j) + w * lerp(w > 0 ? 21 : 19, 25, j) * k, lerp(13, 88, j) + w * lerp(w > 0 ? 15 : 3, 12, j) * k, lerp(8, 13, j), lerp(0.35, -0.9, j));
+    const el = {}, limb = (sd) => {
+      const i = sd === 'l' ? 23 : 32, sg = sd === 'l' ? 1 : -1, still = lerp(1, 0.55, sd === 'r' && this.toting ? 1 : 0) * sw, d = (o, w) => V(...[0, 1, 2].map((n) => M[i + o + n] + (a[i + o + n] - M[i + o + n]) * w)).normalize();
+      // a little off the ribs, which come in more sizes than the man who did the walking
+      const A = d(0, still), B = d(3, still);
+      A.x += sg * 0.07;
+      B.x += sg * 0.03;
+      const rest = V(sg * 0.15, -1, 0.05).normalize(), low = V(sg * 0.06, -1, 0.3).normalize();
+      return this.reach(sd, A.lerp(rest, 1 - k), B.lerp(low, 1 - k), el);
     };
     this.relaxed({
-      px: (0.018 + 0.006 * fem) * Math.sin(a - 0.25) * k * (1 - 0.5 * j), py, pz: 0, pyaw: -tw * 0.8 * cs, pbend: lerp(1, 7, j) * k + 1, pside: hip * Math.sin(a - 0.1), cyaw: tw * cs, cbend: lerp(3.5, 11, j), cside: -hip * 0.45 * Math.sin(a - 0.1),
-      footL: { x: wide, z: L.z, y: L.y, yaw: 7, pitch: L.pitch }, footR: { x: -wide, z: Rr.z, y: Rr.y, yaw: -7, pitch: Rr.pitch },
-      hands: reach, look: V(0, 1.35, 14), curl: lerp(0.32, 0.72, j),
+      frame, hands: limb, elbow: (sd) => el[sd].clone(), palm: (sd) => { const i = sd === 'l' ? 29 : 38, sg = sd === 'l' ? 1 : -1; return V(a[i], a[i + 1], a[i + 2]).normalize().lerp(V(-sg * 0.35, 0.1, 1).applyQuaternion(this.qChest), 0.55); },
+      look: V(0, 1.35, 14), curl: lerp(0.32, 0.72, G.jog),
     });
+  }
+  stepLeg(sd, a, i, { leg, k, s, up, fem, qp }) {
+    const T = this.T, r = this.R[sd], sg = sd === 'l' ? 1 : -1, yaw0 = 7 * D * sg, ank = V(lerp(sg * 0.1, a[i] * leg * lerp(1, 0.8, fem), k), 0, a[i + 2] * leg * s);
+    ank.y = r.ankleH + (a[i + 1] - STEPS.walk.ank) * leg * k + up * k;
+    this.follow('thigh_' + sd, 'pelvis');
+    // the way the foot pitches and rolls, on a foot that points a touch outward
+    const qf = Q(a[i + 7], a[i + 8], a[i + 9], a[i + 6]).normalize(), qt = Q(a[i + 11], a[i + 12], a[i + 13], a[i + 10]).normalize(), qy = Q().setFromAxisAngle(Y, yaw0 - r.foot0);
+    qf.slerpQuaternions(ID, qf.clone(), k * clamp(lerp(0.5, 1, s), 0, 1)).multiply(qy);
+    qt.slerpQuaternions(ID, qt.clone(), k * clamp(lerp(0.5, 1, s), 0, 1)).multiply(qy);
+    // never through the grass
+    const low = this.soleLow(r, qf);
+    if (ank.y + low < 0) ank.y = -low;
+    const foot = T['foot_' + sd];
+    foot.q.copy(qf);
+    foot.p.copy(ank);
+    T['ball_' + sd].q.copy(qt);
+    this.follow('ball_' + sd, 'foot_' + sd);
+    const hip = T['thigh_' + sd].p, line = V().subVectors(ank, hip).normalize(), kn = V(a[i + 3] * leg, a[i + 4] * leg, a[i + 5] * leg * Math.max(s, 0.4)).sub(V(a[0] * leg + sg * 0.079 * leg, 0, 0)), fwd = V(Math.sin(yaw0), 0, Math.cos(yaw0)).applyQuaternion(qp), pole = V().subVectors(kn, V(0, a[1] * leg, 0));
+    pole.x *= 0.5;
+    pole.addScaledVector(line, -pole.dot(line)).multiplyScalar(6 * k).add(fwd);
+    pole.x = clamp(pole.x, -0.25, 0.25);
+    const knee = V(), d = this.bend(hip, ank, r.th, r.sh, pole.normalize(), knee);
+    if (d) {
+      foot.p.copy(d);
+      ank.copy(d);
+      this.follow('ball_' + sd, 'foot_' + sd);
+    }
+    const axis = V().crossVectors(Y, pole).normalize();
+    T['thigh_' + sd].q.copy(basisQ(V().subVectors(knee, hip), axis, Q())).multiply(r.qTh);
+    T['calf_' + sd].p.copy(knee);
+    T['calf_' + sd].q.copy(basisQ(V().subVectors(ank, knee), axis, Q())).multiply(r.qSh);
+  }
+  // how far under the ankle the lowest bit of shoe is
+  soleLow(r, qf) {
+    const f = V(r.ballOff.x, 0, r.ballOff.z).normalize(), heel = V(f.x * -0.055, -r.ankleH, f.z * -0.055).applyQuaternion(qf).y, ball = r.ballOff.clone();
+    ball.y = -r.ankleH;
+    return Math.min(heel, ball.applyQuaternion(qf).y);
+  }
+  // every skeleton has its own legs. How high to carry the hips so that they bend as much as they did in the clip, and the shoes just touch
+  fitSteps(C) {
+    if (this.data.steps) return this.data.steps;
+    const r = this.R.l, leg = this.legLen, hipY = this.rest.thigh_l.h.y - this.rest.pelvis.h.y, qf = Q(), qy = Q().setFromAxisAngle(Y, 7 * D - r.foot0);
+    return (this.data.steps = C.map((c) => {
+      let up = 1e9;
+      for (let n = 0; n < c.n; n++) {
+        const o = n * c.w + 41;
+        qf.set(c.f[o + 7], c.f[o + 8], c.f[o + 9], c.f[o + 6]).normalize().multiply(qy);
+        up = Math.min(up, r.ankleH + (c.f[o + 1] - c.ank) * leg + this.soleLow(r, qf));
+      }
+      // a short stride is walked taller than a long one
+      const dy = [0.4, 0.6, 0.8, 1, 1.2].map((k) => {
+        let low = 1e9;
+        for (let n = 0; n < c.n; n++) {
+          const o = n * c.w, max = (r.th + r.sh) * c.ext, x = (c.f[o + 41] - c.f[o] - 0.079) * leg, z = c.f[o + 43] * leg * k, ay = r.ankleH + (c.f[o + 42] - c.ank) * leg - up, h = Math.sqrt(Math.max(0.01, max * max - x * x - z * z));
+          low = Math.min(low, ay + h - (c.f[o + 1] * leg + hipY));
+        }
+        return low;
+      });
+      return { up: -up, dy };
+    }));
   }
 
   // down to mend the ground. k 0 standing, 1 all the way down. dip pushes the hand in, (ax, az) moves it around the mark
@@ -1376,16 +1488,24 @@ export class Human {
   }
 
   // a wave with the right hand
+  // hand up beside the head, palm out, and the forearm does the waving
   hello(t, k) {
-    const br = Math.sin(t * 1.55), w = Math.sin(t * 9) * 0.07;
+    const br = Math.sin(t * 1.55), w = Math.sin(t * 8.5) * 0.3, el = {}, still = (s) => { const sg = s === 'l' ? 1 : -1; return [V(sg * 0.15, -1, 0.05), V(sg * 0.06, -1, 0.3)]; };
     this.relaxed({
       px: 0.01, py: 0.994 + br * 0.0012, pz: 0, pyaw: 2, pbend: 1.5, pside: -2 * k, cyaw: 4 * k, cbend: 2, cside: 2 * k,
       footL: { x: 0.115, z: 0.03, yaw: 16 }, footR: { x: -0.115, z: -0.02, yaw: -17 },
       hands: (s) => {
-        const h = this.hang(s, 3, 15, 8.5);
-        return s === 'r' ? h.lerp(V(-0.36 + w, 1.52, 0.16).multiplyScalar(this.legLen / 0.95), k) : h;
+        const [A, B] = still(s);
+        if (s === 'l') return this.reach(s, A, B, el);
+        // out to the side first and then up, the way an arm goes
+        const a = smoothstep(0, 0.75, k), b = smoothstep(0.15, 1, k), up = V(-0.16 + w, 1, 0.16).normalize(), mid = V(-0.55, 0.1, 0.83);
+        A.normalize().lerp(V(-0.78, -0.55, 0.3).normalize(), a);
+        B.normalize().lerp(mid, Math.min(1, b * 2)).normalize().lerp(up, Math.max(0, b * 2 - 1));
+        return this.reach(s, A, B, el);
       },
-      look: V(0, 1.5, 6), curl: 0.22,
+      elbow: (s) => el[s].clone(),
+      palm: (s) => { const sg = s === 'l' ? 1 : -1, p = V(-sg * 0.35, 0.1, 1); return (s === 'r' ? p.lerp(V(1, 0, 0.05), k) : p).applyQuaternion(this.qChest); },
+      look: V(0, 1.5, 6), curls: [0.22, lerp(0.22, 0.03, k)],
     });
   }
   // something from the drink cart: up to the mouth, a sip or a bite, and down again

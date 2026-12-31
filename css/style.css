@@ -114,6 +114,10 @@ body.show:has(#shout.on) #hud #say:not(#x) { top: calc(var(--t) + 74px + var(--s
 .lefty #next { left: auto; right: calc(var(--r) + 12px); }
 .bag .held { border-color: var(--lime); background: rgba(223, 255, 0, 0.14); }
 #stick { width: 128px; height: 128px; border-radius: 50%; border: 1.5px solid rgba(248, 237, 208, 0.4); background: rgba(4, 23, 12, 0.3); opacity: 0.75; left: calc(var(--l) + 22px); bottom: calc(var(--b) + 34px); }
+#gas { left: 50%; bottom: calc(var(--b) + 26px); width: 132px; height: 6px; margin-left: -66px; border-radius: 3px; background: rgba(4, 23, 12, 0.55); overflow: hidden; opacity: 0; transition: opacity 0.5s; pointer-events: none; }
+#gas.on { opacity: 1; transition-duration: 0.12s; }
+#gas i { position: absolute; inset: 0; background: var(--lime); transform-origin: 0 50%; }
+#gas.low i { background: #ff7a3d; }
 #stick b { position: absolute; left: 50%; top: 50%; width: 56px; height: 56px; margin: -28px; border-radius: 50%; background: rgba(248, 237, 208, 0.85); }
 #act, #act2 { right: calc(var(--r) + 16px); min-width: 128px; font: italic 800 23px/1 var(--display); padding: 17px 22px 19px; border-radius: 16px; background: var(--lime); color: var(--ink); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4); }
 #act { bottom: calc(var(--b) + 42px); }
@@ -392,7 +396,7 @@ tr.me td, tr.me th { color: var(--lime); }
 /* ---- practice green ---- */
 #drill { display: none; }
 #hud.drill #drill { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; left: calc(var(--l) + 12px); top: calc(var(--t) + 12px); }
-#hud.drill #wrist, #hud.drill #watch { display: none; }
+#hud:is(.drill, .stroll) :is(#wrist, #watch), #hud.drill :is(#emo, #emos) { display: none; }
 #drill .seg { display: flex; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); background: var(--glass); }
 #drill button { min-height: 46px; padding: 0 15px; font-size: 19px; font-weight: 700; }
 #drill .seg button + button { border-left: 1px solid var(--line); }
@@ -410,6 +414,8 @@ body:has(#hud.drill) #hud #say:not(#x) { top: calc(var(--t) + 262px) !important;
 }
 
 /* ---- somebody took your record ---- */
+.btn.here { margin: 0 0 12px; font-weight: 600; border-color: var(--lime); }
+.btn.here b { color: var(--lime); }
 .beaten { margin: 0 0 14px; padding: 12px 14px 14px; border-radius: 16px; background: rgba(255, 138, 61, 0.16); border: 1px solid rgba(255, 138, 61, 0.6); }
 .beaten b { font: italic 800 22px/1.1 var(--display); }
 .beaten p { margin: 6px 0 0; }

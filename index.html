@@ -49,6 +49,7 @@
       <div id="spin"><i></i><b></b><span></span></div>
       <div id="pad"><i></i><u></u><b></b></div>
       <div id="stick"><b></b></div>
+      <div id="gas" aria-hidden="true"><i></i></div>
       <div id="call" hidden></div>
       <button id="act"></button>
       <button id="radio" data-k="R" aria-label="Next radio station"><b></b><span></span><em></em></button>
@@ -70,7 +71,7 @@
           if (sessionStorage.getItem('muni.fresh')) return;
           sessionStorage.setItem('muni.fresh', '1');
         } catch (x) { return; }
-        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch board practice react sky level season history memory notes ahead faces parts lines call penny stats grip day shots trouble nerve bets ball mark life week wear staff closet toss desk alive moves routine markers ability traits growth climb road fab shift town cause works muni plan bag finds wild temper beasts unruly customs picker favors errand which hound pup trust stow locker clay ghost'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
+        Promise.all('main util world human course physics cart career ui audio keys garage radio brag mates locals crew studio net live online merch board practice react sky level season history memory notes ahead faces parts lines call penny stats grip day shots trouble nerve bets ball mark life week wear staff closet toss desk alive moves routine markers ability traits growth climb road fab shift town cause works muni plan bag finds wild temper beasts unruly customs picker favors errand which hound pup trust stow locker clay ghost yard steps'.split(' ').map(function (n) { return fetch('src/' + n + '.js', { cache: 'reload' }); }))
           .then(function () { location.reload(); });
       });
     </script>

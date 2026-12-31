@@ -1,7 +1,7 @@
 // Somebody else out on the course: a local, or a friend on another phone. Same body, same clubs, same ball physics as you.
 import * as THREE from 'three';
 import { loadBody, Human, gait } from './human.js';
-import { BallSim, CLUBS, BALL_R } from './physics.js';
+import { BallSim, CLUBS, BALL_R, manyCups } from './physics.js';
 import { Cart } from './cart.js';
 import { S } from './course.js';
 import { h, $ } from './ui.js';
@@ -233,6 +233,7 @@ export class Mate {
   }
   simFor(q) {
     const G = this.G, s = new BallSim(G.course, q.w || { x: 0, z: 0 }, { onEvent: (t, d) => this.onBall(t, d), cupMul: q.cup || 1, trees: true });
+    if (G.drill) s.hole = manyCups(G.course, G.drill.cups, s);
     s.place(this.ball.x, this.ball.z);
     s.launch(q.l, q.id || 0);
     return s;
@@ -336,7 +337,7 @@ export class Mate {
       if (g.then) g.then();
       return;
     }
-    this.vel = damp(this.vel, d > 9 ? 3.1 : d > 1.6 ? 1.5 : 0.9, 3, dt);
+    this.vel = damp(this.vel, d > 15 ? 4.8 : d > 9 ? 3.1 : d > 1.6 ? 1.5 : 0.9, 3, dt);
     this.yaw += wrap(Math.atan2(dx, dz) - this.yaw) * (1 - Math.exp(-7 * dt));
     const k = Math.min(this.vel * dt, d);
     let nx = this.x + (dx / d) * k, nz = this.z + (dz / d) * k;
