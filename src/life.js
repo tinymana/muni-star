@@ -102,6 +102,7 @@ export const Life = {
   today_() {
     const L = this.life;
     const T = L && dayOf(L, COURSES.filter((c) => this.isOpen(c)).map((c) => c.id));
+    if (T && this.muni.ch > 5 && T.t.mulligan) T.t.mulligan.forEach((s) => (s.fee = 0)); // you saved the place
     if (T && this.has('guy')) Object.values(T.t).flat().forEach((s) => (s.fee = Math.round(s.fee * 0.75)));
     return T;
   },

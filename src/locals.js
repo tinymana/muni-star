@@ -7,6 +7,7 @@ import { slopeAt } from './shots.js';
 import { clamp, lerp, toYards } from './util.js';
 import { initials } from './ball.js';
 import { rollFace, hash } from './wear.js';
+import { CHIP } from './cause.js';
 
 const W = FABRIC;
 const man = (o) => ({ sex: 'male', hair: 'short', hat: 'cap', bottom: 'pants', ...o }), woman = (o) => ({ sex: 'female', hair: 'tail', hat: 'visor', bottom: 'pants', ...o });
@@ -95,6 +96,12 @@ for (const k in WAGER) [TALK[k].pin, TALK[k].long, TALK[k].press] = WAGER[k];
 export const STAKE = [40, 90, 200];
 export const localsOf = (id) => LOCALS_BY[id].map((q, i) => ({ ...q, line: TALK[q.id].hi, rung: i, hcp: hcpAt(INDEX18[q.id], id), eyes: EYES[i] }));
 export const CROWN = 300; // for beating all three
+// the developer's son. He turns up exactly as good as you are
+TALK.chip = CHIP;
+export const chipOf = (C) => {
+  const H = C.handicap ?? 24;
+  return { id: 'chip', name: 'Chip Pemberton', skill: clamp(0.62 - 0.036 * (H - 0.5), -0.4, 0.72), len: 1.03, tag: 'Owns a yacht. Has not been on it', rung: 2, line: CHIP.hi, hcp: C.courseHcp('mulligan'), eyes: '#3f7fb8', look: man({ build: -0.15, face: 0, age: 0.1, skin: SKINS[0], hair: 'pixie', hairColor: '#d9b45a', hat: 'none', shirt: '#f3b9c6', shirt2: '#26406f', pattern: 'vest', bottomColor: '#ffffff', shoes: '#ffffff', height: 1.03 }) };
+};
 
 const gauss = (r) => Math.sqrt(-2 * Math.log(1 - r())) * Math.cos(6.2832 * r());
 

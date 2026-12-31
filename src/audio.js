@@ -144,7 +144,7 @@ export class Sfx {
   }
   // how long the line runs, or 0 when there is nothing to play. Waits for the starter to finish
   local(id, k, gain = 1, when = 0) {
-    const key = `${id}_${k}`, o = this.crowd, n = o && this.map && !(this.map[o] || {})[key] ? o.replace('locals', 'bets') : o, b = n && this.buf[n], m = this.map && this.map[n] && this.map[n][key];
+    const key = `${id}_${k}`, o = this.crowd, n = id === 'chip' ? 'chip' : o && this.map && !(this.map[o] || {})[key] ? o.replace('locals', 'bets') : o, b = n && this.buf[n], m = this.map && this.map[n] && this.map[n][key];
     if (!b || !b.getChannelData || !m) return 0;
     const now = this.ctx.currentTime, at = Math.max(when, (this.voxEnd || 0) - now + 0.15, 0);
     this.vox = this.play(`${id}_${k}`, 0.95 * gain, { sheet: n, when: at });
@@ -495,6 +495,14 @@ export class Sfx {
   }
   applause(size = 1) {
     this.play(size > 0.8 ? 'roar' : 'clap', size > 0.8 ? 0.55 : 0.25 + size * 0.3);
+  }
+  // a firework, however far up it is
+  boom(far) {
+    const g = clamp(30 / Math.max(far, 20), 0.12, 0.7);
+    setTimeout(() => {
+      this.noise(0.9, { type: 'lowpass', f0: 420, f1: 60, q: 0.5, gain: g });
+      this.noise(1.3, { type: 'highpass', f0: 3800, f1: 6500, q: 0.4, gain: g * 0.09, attack: 0.25 });
+    }, Math.min(400, far * 2.9));
   }
   groan() {
     this.play('groan', 0.45);

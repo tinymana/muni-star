@@ -687,3 +687,35 @@ button.tile:active { transform: scale(0.98); }
 .grow em { margin-left: 5px; color: var(--lime); }
 .grow .tip { border-color: var(--lime); }
 
+/* saving the muni */
+.cols.three { grid-template-columns: 1fr 1fr 1fr; }
+.pot { display: grid; gap: 8px; }
+.pot b { font: italic 800 46px/1 var(--display); color: var(--lime); }
+.pot i { height: 14px; border-radius: 7px; background: linear-gradient(90deg, var(--lime) calc(var(--v) * 1%), rgba(248, 237, 208, 0.14) 0); }
+.pot span { font: 600 18px/1.25 var(--ui); color: var(--dim); }
+.works { margin: 14px 0; }
+.works > div { display: grid; grid-template-columns: 1fr auto; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font: 600 18px/1.25 var(--ui); color: var(--dim); }
+.works em { font: italic 800 18px/1.25 var(--display); }
+.works .on { color: var(--cream); }
+.works .on em { color: var(--lime); }
+.petition { margin: 14px 0; padding: 8px 18px 14px; border-radius: 6px; background: #fbf8ee; color: #26304f; }
+.petition > div { padding: 9px 0 6px; border-bottom: 1px solid #b9c4dd; }
+.petition b { display: inline-block; font: italic 800 25px/1.1 var(--display); transform: rotate(var(--a)); transform-origin: left; }
+.petition span { display: block; font: 500 17px/1.25 var(--ui); color: #55607e; }
+.tally { display: block; margin: 6px 0 12px; font: italic 800 52px/1 var(--display); color: var(--lime); }
+.votes > div { display: grid; grid-template-columns: 1fr 56px; gap: 0 12px; padding: 10px 0; border-bottom: 1px solid var(--line); animation: said 0.35s ease-out; }
+.votes b { font: 700 19px/1.2 var(--ui); }
+.votes span { grid-column: 1; font: 500 18px/1.25 var(--ui); color: var(--dim); }
+.votes em { grid-area: 1 / 2 / 3 / 3; align-self: center; text-align: right; font: italic 800 22px/1 var(--display); color: #ff7f5c; }
+.votes .keep em { color: var(--lime); }
+@keyframes said { from { opacity: 0; transform: translateY(8px); } }
+.cols.three > :last-child { grid-column: auto; }
+.road.cause > div { grid-template-columns: 84px 1fr; }
+.road.cause b { padding-right: 9px; }
+.road.cause > div::before { left: 89px; }
+.road.cause > div::after { left: 84px; }
+.rival.chip { margin-top: 0; }
+.rival.chip img { width: 96px; height: 96px; }
+#call.notice .who { display: block; }
+#call.notice .who span { display: block; margin-top: 4px; font-size: 19px; color: var(--cream); }
+#call .ans > :only-child, #call.penny .ans > :nth-last-child(2):nth-child(odd) { grid-column: 1 / -1; }

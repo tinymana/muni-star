@@ -18,6 +18,9 @@ import { faceOf } from './faces.js';
 import { Phone } from './call.js';
 import { Penny } from './penny.js';
 import { Town, together, folks } from './town.js';
+import { Muni, Story } from './muni.js';
+import { MATES } from './cause.js';
+import { chipOf } from './locals.js';
 import { Ahead } from './ahead.js';
 import { $, h, Pad, Stick, Watch, Menus, firstLook } from './ui.js';
 import { Sfx } from './audio.js';
@@ -162,6 +165,7 @@ class Game {
     this.resize();
     this.weather();
     this.newDay();
+    this.fixUp();
     this.sim = new BallSim(c, { x: 0, z: 0 });
     this.round = null;
     this.mode = null;
@@ -420,7 +424,8 @@ class Game {
     if (this.host) this.host.dispose();
     if (this.alive) this.alive.dispose();
     if (this.town) this.town.dispose();
-    this.town = null;
+    if (this.story) this.story.dispose();
+    this.town = this.story = null;
     if (this.ring) this.hangUp();
     this.unchat();
     this.crew = this.ahead = this.penny = this.host = this.alive = null;
@@ -741,6 +746,7 @@ class Game {
     // and some of them are real
     if (this.town) this.town.dispose();
     this.town = r && !r.cup && ['casual', 'open', 'skins', 'match'].includes(r.mode) && !LITE && this.career.d.town !== 0 && navigator.onLine !== false ? new Town(this) : null;
+    this.story = r && !r.cup && ['casual', 'open', 'skins', 'match'].includes(r.mode) ? new Story(this) : null;
   }
 
   // the round is saved after every shot, so a phone call does not cost you a record
@@ -775,7 +781,7 @@ class Game {
     d.r.stake = d.r.stake || 20;
     this.dropCrew();
     if (d.r.crew) {
-      const all = localsOf(this.course.id), who = d.r.crew.who.map((id) => all.find((q) => q.id === id));
+      const all = localsOf(this.course.id), who = d.r.crew.who.map((id) => (id === 'chip' ? chipOf(this.career) : all.find((q) => q.id === id)));
       if (who.every(Boolean)) this.crew = new Match(this, who, null);
     }
     if (d.r.mode === 'match' && !d.r.bet && this.crew) d.r.bet = this.makeBet('low', d.r.wager || 40);
@@ -992,6 +998,8 @@ class Game {
     if (p2 && !a) [a, fa] = ['Drink cart', p2];
     const met = st === 'walk' && !a && this.town && !this.town.open && this.town.close;
     if (met) [a, fa] = ['Say hi', () => this.town.menu(met)];
+    const told = st === 'walk' && !a && this.story && this.story.prompt(p);
+    if (told) [a, fa] = told;
     if (!a && b) [a, fa, b, fb] = [b, fb, null, null];
     this.action(a, fa, b, fb);
     // on a keyboard, E takes the next step: a club if you still need one, then the ball, then the cart
@@ -1368,6 +1376,9 @@ class Game {
     g.money += 2;
     this.career.save();
     this.world.scars(L);
+    const note = this.career.mended();
+    if (note && this.career.muni.ch === 3) this.sfx.win(), this.fixUp();
+    if (note) return this.say(note, 4600);
     this.sfx.voice('fixed');
     this.say(g.fixed === 1 ? 'Good as new. The superintendent slips you $2.' : `${k === 'sand' ? 'Smooth as you found it' : 'Good as new'}. $2 from the superintendent, ${g.fixed} jobs done.`);
   }
@@ -1827,6 +1838,7 @@ class Game {
       f.path.push([this.course.pin.x, this.course.pin.y, this.course.pin.z]);
       this.brag.holed(s, q.par);
       if (s <= q.par) this.sfx.applause(s < q.par ? 1 : 0.45);
+      if (s === 1 || s <= q.par - 2) this.fireworks(this.course.pin.x, this.course.pin.z, s === 1 ? 11 : 6);
       const vk = s === 1 ? 'ace' : ['eagle', 'birdie', 'par', 'bogey', 'double'][clamp(s - q.par, -2, 2) + 2];
       setTimeout(() => this.sfx.voice(vk), 500);
       if (f.putt) {
@@ -1969,6 +1981,12 @@ class Game {
     }
     if (C.bonus > 1) lines.push(`${this.sky.r ? (this.sky.n ? 'A wet night' : 'The rain') : 'Playing at night'} paid ${Math.round((C.bonus - 1) * 100)}% more.`);
     // and then there is the rest of the day
+    // the regulars you played with have seen the notice too, and so has work
+    if (C.muni.ch === 1) {
+      const L = C.life, got = [...(this.crew && this.crew.P && r.mode !== 'live' ? this.crew.P.map((p) => [p.w.id, p.w.name]) : []), L && L.job && pick(MATES.filter((q) => !C.muni.sig[q[0]]))].filter(Boolean).map((q) => C.signs(...q)).filter(Boolean);
+      got.forEach((q) => lines.push(q.t));
+      if (got.some((q) => q.done)) this.fixUp();
+    }
     if (['casual', 'skins', 'match', 'open'].includes(r.mode)) C.home_().forEach(([t, v]) => lines.push(v ? `${t}, $${v}.` : /[.?!]$/.test(t) ? t : `${t}.`));
     this.dropRound();
     if (this.ahead) this.ahead.dispose();
@@ -1976,7 +1994,8 @@ class Game {
     if (this.host) this.host.dispose();
     if (this.alive) this.alive.dispose();
     if (this.town) this.town.dispose();
-    this.ahead = this.penny = this.host = this.alive = this.town = null;
+    if (this.story) this.story.dispose();
+    this.ahead = this.penny = this.host = this.alive = this.town = this.story = null;
     this.state = 'card';
     this.hud(false);
     this.sfx.setScene('menu');
@@ -2009,6 +2028,8 @@ class Game {
         this.sfx.win();
       } else if (B.win < 0) rec.l++;
       this.betWon = B.win;
+      const vote = r.boss && C.settled(B.win);
+      if (vote) lines.unshift(vote), this.fixUp();
       C.save();
     }
     if (r.mode === 'open' && head === 'City champion') {
@@ -2028,6 +2049,7 @@ class Game {
     }
     if (post.pay) setTimeout(() => this.sfx.cash(), 900);
     if (old) {
+      this.fireworks(this.lobbyAt[0], this.lobbyAt[1], 8);
       this.sfx.applause(1);
       setTimeout(() => this.sfx.voice('record'), lag);
     }
@@ -2359,9 +2381,11 @@ class Game {
     if (this.crew) this.crew.tick(dt);
     if (this.ahead) this.ahead.tick(dt);
     if (this.town) this.town.tick(dt);
+    if (this.story) this.story.tick(dt);
     if (this.penny) this.penny.tick(dt);
     if (this.host) this.host.tick(dt);
     if (this.alive) this.alive.tick(dt);
+    if (this.works) this.works.step(dt, this.cam);
     if (this.toss.on || this.toss.mesh.parent) this.toss.step(dt, m.B.hand_l.getWorldPosition(this.handAt || (this.handAt = V())));
     this.phoneStep(dt);
     this.prompts();
@@ -2644,7 +2668,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

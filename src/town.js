@@ -232,7 +232,7 @@ export class Town {
     G.chat(p.name, sub, [
       !this.pal && p.i === G.round.i ? ['Play along', () => { done(); this.ask(p); }, 'yes'] : null,
       ['Wave', () => { done(); G.react(0); }],
-      ['Show a move', () => { done(); G.act(G.moveFor('make')); }],
+      G.career.muni.ch === 1 && G.story && !G.career.muni.sig[`@${p.name}`] ? ['Sign the petition?', () => { done(); G.story.sign(`@${p.name}`, p.name); }] : ['Show a move', () => { done(); G.act(G.moveFor('make')); }],
       ['See you out there', done, 'no'],
     ].filter(Boolean), 'penny');
   }

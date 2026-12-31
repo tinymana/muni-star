@@ -213,7 +213,12 @@ export class Penny {
     this.open = true;
     G.unchat();
     const off = this.off, kept = off === 1, cost = (b) => Math.max(1, Math.round(b * this.k * (1 - off)));
-    G.chat(this.name, kept ? 'Your money is no good here' : off ? `${off === 0.5 ? 'Half price' : 'A quarter off'}, for you` : `You have $${g.money}`, [...MENU.map(([k, b]) => [k, staffOf(this.id).menu[k], cost(b)]).map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${this.tipOf}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], ['Nothing today', () => { this.says('none'); this.close(); }, 'no']], 'penny');
+    G.chat(this.name, kept ? 'Your money is no good here' : off ? `${off === 0.5 ? 'Half price' : 'A quarter off'}, for you` : `You have $${g.money}`, [...MENU.map(([k, b]) => [k, staffOf(this.id).menu[k], cost(b)]).map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${this.tipOf}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], this.plea(), ['Nothing today', () => { this.says('none'); this.close(); }, 'no']].filter(Boolean), 'penny');
+  }
+  // the petition goes round the drink cart too
+  plea() {
+    const G = this.G, C = G.career, n = this.fab ? 'Fabrizio' : this.name;
+    return C.muni.ch === 1 && !C.muni.sig[n] ? ['Sign this?', () => { this.close(); this.mate.joy = 1.9; if (G.story) G.story.sign(n, n); }, 'yes'] : null;
   }
   // one try a visit
   flirt() {
@@ -346,7 +351,7 @@ export class Penny {
     const shirt = ['Love the shirt', () => this.shirt()], bar = ['Food and drinks', () => this.bar()];
     if (F.mad) return open('is not looking at you', [shirt, ['Lemonade  $4', () => this.buy('bill', 4)], ['Leave him be', () => { this.close(); this.says('grudge1'); }, 'no']]);
     if (!this.poured && !G.sfx.talking) this.says('ask');
-    open(this.poured ? 'is very proud of you' : 'made you something', [this.poured ? null : ['Go on, then', () => this.pour(), 'yes'], shirt, bar, ['Any news?', () => this.gossip()], this.poured ? [`Tip $${this.tipOf}`, () => this.tip()] : null, this.poured ? ['See you, Fabrizio', () => { this.met = false; this.close(); this.says(pick(['bye0', 'bye1'])); }, 'no'] : ['Get lost', () => this.rude(), 'no']]);
+    open(this.poured ? 'is very proud of you' : 'made you something', [this.poured ? null : ['Go on, then', () => this.pour(), 'yes'], shirt, bar, ['Any news?', () => this.gossip()], this.poured ? [`Tip $${this.tipOf}`, () => this.tip()] : null, this.plea(), this.poured ? ['See you, Fabrizio', () => { this.met = false; this.close(); this.says(pick(['bye0', 'bye1'])); }, 'no'] : ['Get lost', () => this.rude(), 'no']]);
   }
   bar() {
     const G = this.G, g = G.career.g, m = { ...staffOf(this.id).menu, lemon: 'Fabrizio Fizz', dog: 'Frankfurter Fabrizio' };

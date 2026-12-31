@@ -38,6 +38,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The handicap card.** You have a handicap from your first nine, and it settles after three. Every nine you finish is kept: how your handicap has moved, your last ten rounds, fairways, greens and putts, and your best and average on every hole. The hole you are standing on shows on the raised watch.
 - **The group ahead.** On your own, two of the regulars are out in front of you. Wait for them, or play through. Hit into them and you owe a hot dog.
 - **Real people.** When you play on your own, everybody else playing that course right now is out there with you. The three nearest you get a body, and you see them walk, drive and swing. Nobody waits and nobody can touch your ball. Walk up to say hi, or play along together: finish three holes or more with somebody and it pays. No chat, only faces, waves and moves. When their owners are away, golfers other people made can turn up as the group ahead. Turn it all off at the bottom of the home page.
+- **Save the muni.** The city wants to sell all six courses for condos. Read the sign by the first tee, get 15 names on a petition, fix the place up until the inspector gives it an A, put $1,000 in the pot, beat the developer's son at Mulligan, and go to the council meeting. The pot is shared: what everybody gives (game money, never real money, and $2 for every repair) buys flower boxes, new flags, string lights, a fountain and fireworks on every course, for everybody.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
 - **The wall.** Every golfer you retire hangs there for good, with their final level and the courses they finished.
@@ -96,6 +97,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/locals.js`, `src/crew.js` | The 18 regulars, what they say, and matches against them |
 | `src/mates.js`, `src/live.js` | Anybody else on the course, and live play with friends |
 | `src/town.js` | Real people on your course, and playing along with one |
+| `src/cause.js`, `src/muni.js`, `src/works.js` | Saving the muni: the story, how you play it, and the sign and improvements on the course |
 | `src/net.js`, `src/online.js` | Log-in, saving, tournaments, the live line between phones |
 | `src/board.js` | The record board every phone shares |
 | `src/fab.js` | Fabrizio: his lines and his wardrobe |
@@ -113,7 +115,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/practice.js` | Practice green |
 | `src/react.js` | Emoji reactions |
 | `src/merch.js`, `src/studio.js` | Pro shop goods and their product pictures |
-| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql` | The database, run in that order in the Supabase SQL editor |
+| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql`, `db/fund.sql` | The database, run in that order in the Supabase SQL editor |
 | `src/audio.js` | Effects, the starter's voice, ambience and music. `LINES` holds what he says |
 
 `dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.
@@ -127,6 +129,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/staff.py` cuts the recordings of each course's staff. Their looks and words are in `src/staff.js`.
 - `tools/shift.py folder assets/audio` cuts the second woman on each drink cart (`src/shift.js`).
 - `tools/fab.py folder assets/audio` cuts Fabrizio. Run it after the staff.
+- `tools/chip.py folder assets/audio` cuts Chip Pemberton (`src/cause.js`).
 - `tools/careers/` plays thousands of rounds with made-up golfers, to set course ratings, how good each regular is, and how long it takes to get to scratch.
 - `tools/blender/props.py <out>` and `plants.py <out>` build the cart, clubs, buildings and plants.
 - `tools/course/bake.py <course> assets/courses/<course>` bakes a course from its definition in `tools/course/<course>.py`. New courses describe holes by length, turns and hazards; `layout.py` finds room for them and draws the cart paths.

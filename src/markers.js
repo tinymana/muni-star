@@ -144,6 +144,10 @@ export const MARKERS = {
       add(new THREE.PlaneGeometry(0.0182, 0.0182).rotateX(-90 * D).rotateY(a).translate(x, 0.0187, z), '#ffffff', 0.25, 0, pip(n));
     }
   } },
+  brick: { t: 'A brick', about: 'Off the clubhouse. They said you could have one.', earn: 'Save the muni.', has: (g, C) => C.muni.ch > 5, make(add) {
+    add(new THREE.BoxGeometry(0.052, 0.017, 0.025).translate(0, 0.0085, 0), '#a8472e', 0.9, 0);
+    add(new THREE.PlaneGeometry(0.046, 0.0195).rotateX(-90 * D).translate(0, 0.0173, 0), '#ffffff', 0.9, 0, stamp('brick', (x) => { x.fillStyle = '#a8472e'; x.fillRect(0, 0, 128, 128); x.save(); x.scale(1, 2.2); word(x, 'MUNI', 38, 30, '#f0dcc0'); x.restore(); }));
+  } },
   gold: { t: "Champion's coin", about: 'Win the City Open and they strike you one.', earn: 'Win the City Open.', has: (g) => (g.titles || 0) > 0, make: coin('gold', GOLD, '#d9a92f', (x) => { ring(x, 56, 6, '#a87a16'); word(x, 'CITY', 24, 46, '#8a6210'); word(x, 'OPEN', 32, 78, '#8a6210'); }) },
   one: { t: 'The One', about: 'For the day you only needed one.', earn: 'Make a hole in one.', has: (g, C) => C.tot.h[0] > 0, make(add) {
     add(cyl(0.021, 0.006, 0.003, 30), '#17181b', 0.25, 0.3);
