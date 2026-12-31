@@ -272,7 +272,7 @@ export class Pup extends Beside {
       d.sit = 1;
       d.v = 0;
       const e = this.hop * (2 - this.hop);
-      d.g.position.set(lerp(-1.0, SEAT[0], e), lerp(-0.1, SEAT[1], e) + Math.sin(e * Math.PI) * 0.3, lerp(0.1, SEAT[2], e));
+      d.g.position.set(lerp(-1.0, SEAT[0], e), lerp(-0.1, SEAT[1] + (1 - d.d.size) * 0.075, e) + Math.sin(e * Math.PI) * 0.3, lerp(0.1, SEAT[2], e));
       d.g.rotation.set(0, clamp(-K.steer * 0.3, -0.3, 0.3), clamp(K.steer * K.v * 0.018, -0.14, 0.14));
       [d.x, d.z, d.yaw] = [K.x, K.z, K.yaw];
       d.y0 = K.y + 0.6;
@@ -584,7 +584,7 @@ export class Theirs extends Beside {
     Object.assign(d, { nod: 0, joy: 0.2, pant: 0, wind: 0, look: null });
     if (up) {
       if (d.g.parent !== seat) seat.add(d.g);
-      d.g.position.set(...SEAT);
+      d.g.position.set(SEAT[0], SEAT[1] + (1 - d.d.size) * 0.075, SEAT[2]);
       d.g.rotation.set(0, 0, 0);
       [d.x, d.z, d.yaw, d.v, d.sit] = [M.cart.x, M.cart.z, M.cart.yaw, 0, 1];
       d.pant = d.wind = 0.8;
@@ -738,6 +738,7 @@ Object.assign(Menus.prototype, {
     const dna = rollDog(o.seed), im = h('img', { alt: o.name, class: 'mutt' }), sw = h('div', { class: 'sw' });
     const shoot = () => G.studio.take(`dog:${o.seed}:${o.col}`, 300, 300, async () => {
       const q = new Hound(G.world, dna);
+      await q.ready;
       q.dressUp(o.col);
       q.bubble(!!G.moon);
       q.sit = q.joy = q.pant = 1;
@@ -748,7 +749,7 @@ Object.assign(Menus.prototype, {
       q.pose(0);
       q.g.rotation.y = 0.32;
       q.g.updateMatrixWorld(true);
-      return { o: q.g, at: [0, 0.4 * dna.size, 0], from: [0.55, 0.62, 2.0], fov: 26, done: () => q.dispose() };
+      return { o: q.g, at: [0, 0.4 * dna.size, 0.05 * dna.size], from: [0.5 * dna.size, 0.6 * dna.size, 1.95 * dna.size], fov: 25, done: () => q.dispose() };
     }).then((u) => { im.src = u; im.className = 'mutt on'; }).catch(() => {});
     const draw_ = () => sw.replaceChildren(...COLLARS.map((c) => h('button', { type: 'button', 'aria-label': 'Collar', 'aria-pressed': String(o.col === c), style: `background:${c}`, onclick: () => { o.col = c; C.save(); if (G.pup) G.pup.dog.dressUp(c); G.sfx.tick(); draw_(); shoot(); } })));
     const inp = h('input', { type: 'text', maxlength: 14, 'aria-label': 'Name', value: o.name, onchange: (e) => { const n = e.target.value.trim(); if (n) o.name = n; e.target.value = o.name; C.save(); this.el.querySelector('h1').textContent = o.name; } });

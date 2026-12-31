@@ -705,8 +705,9 @@ export class Locker {
     this.bins.forEach((m) => { if (m.map && !m.userData.keep) m.map.dispose(); m.dispose(); });
   }
 }
-function dogPicture(G, dna, col) {
+async function dogPicture(G, dna, col) {
   const q = new Hound(G.world, dna);
+  await q.ready;
   q.dressUp(col);
   q.sit = q.joy = q.pant = 1;
   for (let i = 0; i < 50; i++) q.tick(1 / 30, 1);
@@ -715,7 +716,7 @@ function dogPicture(G, dna, col) {
   q.pose(0);
   q.g.rotation.y = 0.32;
   q.g.updateMatrixWorld(true);
-  return { o: q.g, at: [0, 0.4 * dna.size, 0], from: [0.55, 0.62, 2.0], fov: 26, done: () => q.dispose() };
+  return { o: q.g, at: [0, 0.4 * dna.size, 0.05 * dna.size], from: [0.5 * dna.size, 0.6 * dna.size, 1.95 * dna.size], fov: 25, done: () => q.dispose() };
 }
 
 // ---------- opening one, and shutting it again ----------
