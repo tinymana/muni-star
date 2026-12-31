@@ -25,6 +25,8 @@ import { Alive } from './alive.js';
 import { Routine, TAUGHT } from './routine.js';
 import { Marking, MARKERS } from './markers.js';
 import { MOVES, drift as sway } from './moves.js';
+import { Road } from './road.js';
+import { LADDER } from './climb.js';
 import { bindKeys, badge } from './keys.js';
 import { Radio } from './radio.js';
 import { Brag } from './brag.js';
@@ -40,6 +42,7 @@ import { Practice } from './practice.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
 import { today, drift, windAt } from './day.js';
+import { rollOf, luck } from './ability.js';
 import { Trouble } from './trouble.js';
 import { Nerve } from './nerve.js';
 import { slopeAt, lieWords, shapesFor, SHAPES } from './shots.js';
@@ -671,7 +674,7 @@ class Game {
     if (o.setup) this.setDay(o.setup);
     else this.newDay();
     C.bonus = skyPay(this.sky);
-    this.round = { mode, i: 0, me: [], opp: [], stake: 20 * k, pot: 20 * k, skins: 0, net: 0, news: [], ...(o.round || {}) };
+    this.round = { mode, i: 0, me: [], opp: [], stake: 20 * k, pot: 20 * k, skins: 0, net: 0, news: [], slot: this.slot ?? 1, ...(o.round || {}) };
     const who = o.who || (mode === 'skins' ? localsOf(this.course.id).sort(() => Math.random() - 0.5).slice(0, 2) : null);
     if (who) this.crew = new Match(this, who);
     if (o.live) this.crew = new Live(this, o.live);
@@ -915,7 +918,7 @@ class Game {
     const s = this.stick.read(), m = Math.min(1, Math.hypot(s.x, s.y)), c = this.course;
     // a golfer strolls. Hold the stick all the way over with a way to go and it becomes a jog, then a walk again for the last few steps
     this.hurry = m > 0.92 && this.wayToGo() ? (this.hurry || 0) + dt : 0;
-    const want = m < 0.08 ? 0 : this.hurry > 1.1 ? 3.1 : lerp(0.7, 1.5, m);
+    const want = (m < 0.08 ? 0 : this.hurry > 1.1 ? 3.1 : lerp(0.7, 1.5, m)) * (this.career.has('stride') ? 1.2 : 1);
     this.vel = damp(this.vel, want, want > 2 ? 1.6 : 5, dt);
     if (m > 0.08) {
       const a = this.camYaw + this.orbit + Math.atan2(-s.x, s.y);
@@ -1028,6 +1031,7 @@ class Game {
     this.lie = c.surfaceAt(b.x, b.z);
     const pin = this.mode === 'range' ? null : c.pin, d = pin ? Math.hypot(pin.x - b.x, pin.z - b.z) : 150;
     this.toPin = d;
+    this.sense();
     let ci;
     if (this.mode === 'range') ci = this.rangeClub ?? 0;
     else if (this.lie === S.GREEN || (this.canPutt() && (this.flat ?? (this.lie === S.FRINGE || this.held === null)))) ci = CLUBS.length - 1;
@@ -1462,6 +1466,32 @@ class Game {
   mods() {
     return this.career.mods(this.club);
   }
+  // what this stroke asked of you. It decides what the round teaches
+  used(putt) {
+    const U = this.round.use || (this.round.use = {}), up = (k, v) => (U[k] = Math.round(((U[k] || 0) + v) * 10) / 10), k = this.club;
+    if (putt) up('putting', 0.6);
+    else if (['PW', 'GW', 'SW', 'LW'].includes(k.id)) up('touch', 1);
+    else k.head === 'wood' ? (up('power', 1), up('accuracy', 0.6)) : (up('accuracy', 1), up('power', 0.2));
+    if (!putt && (this.lie === S.ROUGH || this.lie === S.SAND)) up('recovery', 1);
+  }
+  // everything about this moment that somebody's DNA might care about
+  sense() {
+    const r = this.round, C = this.career, L = r ? r.me : [], q = this.hole, T = (C.tot || {}).c || {}, most = Object.keys(T).sort((a, b) => T[b] - T[a])[0];
+    C.now = !r ? { shape: this.shape, d: this.toPin, c: this.course.id } : {
+      i: r.i, par: q.par, tee: this.lie === S.TEE, d: this.toPin, shape: this.shape, slot: r.slot, night: !!this.sky.n, rain: !!this.sky.r, money: ['match', 'skins', 'open'].includes(r.mode) || !!r.bet,
+      last: L.length ? L.at(-1) - this.course.holes[L.length - 1].par : 0, home: most === this.course.id && T[most] >= 5, c: this.course.id, water: this.wetHole(), fed: !!(r.girl && (r.girl.fed || r.girl.lift)),
+    };
+  }
+  // is there water anywhere you could reach on this hole?
+  wetHole() {
+    const q = this.hole, c = this.course;
+    if (q.wet === undefined) {
+      const [ax, az] = q.tee, [bx, bz] = q.green, L = Math.hypot(bx - ax, bz - az), ux = (bx - ax) / L, uz = (bz - az) / L;
+      q.wet = false;
+      for (let s = 0; s < L + 15 && !q.wet; s += 8) for (const o of [0, -18, 18, -32, 32]) if (c.dist(ax + ux * s - uz * o, az + uz * s + ux * o, 3) < 2) q.wet = true;
+    }
+    return q.wet;
+  }
 
   down(top) {
     this.sw.kick = this.auto ? 0 : this.kick();
@@ -1475,7 +1505,7 @@ class Game {
     const putt = this.club.head === 'putter', m = this.mods(), lie = this.lie === S.TEE || this.lie === S.PATH ? S.FAIRWAY : this.lie;
     if (this.buried && !putt) [m.sand, m.noise] = [m.sand * 1.7 + 0.25, m.noise * 1.4];
     const slope = putt || this.mode === 'range' || !this.ball ? null : slopeAt(this.course, this.ball.x, this.ball.z, this.aim);
-    return makeLaunch({ club: this.club, power: putt ? Math.pow(power, 1.6) : power, dev: dev * (putt ? 1 : m.dev), heading: this.aim, lie, puttRange: this.puttMax(), rand, mods: putt ? { noise: 1.6 - this.career.form.putting * 0.011 } : m, slope, shape: this.shape });
+    return makeLaunch({ club: this.club, power: putt ? Math.pow(power, 1.6) : power, dev: dev * (putt ? 1 : m.dev), heading: this.aim, lie, puttRange: this.puttMax(), rand, mods: putt ? { noise: rollOf(this.career.form.putting) } : m, side: putt ? 0 : this.career.side * smoothstep(0.35, 0.8, power), slope, shape: this.shape });
   }
   // normal, punch or flop. It is all in your head until you tap it, and lit when you have something other than normal in mind
   shapeBar() {
@@ -1512,6 +1542,7 @@ class Game {
   pickShape(k) {
     if (this.state !== 'aim' || !shapesFor(this.club).includes(k)) return;
     this.shape = k;
+    this.sense();
     this.sfx.tick();
     this.setClub(this.ci);
     this.shapeBar();
@@ -1536,14 +1567,18 @@ class Game {
   }
 
   impact() {
-    const putt = this.club.head === 'putter', auto = this.auto, dev = auto ? auto.dev : this.pad.dev * (this.pad.prog < 0.35 ? 0.5 : 1), tempo = putt || auto ? 1 : lerp(1, 0.86, smoothstep(0.24, 0.44, this.sw.t));
+    this.sense();
+    const M = this.mods(), putt = this.club.head === 'putter', auto = this.auto, dev = auto ? auto.dev : this.pad.dev * (this.pad.prog < 0.35 ? 0.5 : 1), tempo = putt || auto ? 1 : lerp(1, M.lazy, smoothstep(M.early, M.early + 0.2, this.sw.t));
     this.auto = null;
-    const jump = this.sw.kick || 0, power = clamp(this.sw.top, 0.03, 1.12) * tempo * (1 + Math.abs(jump) * 0.06), l = this.launch(power, dev + jump * (putt ? 0.26 : 0.2), Math.random), c = this.course, b = this.ball;
+    // how clean it came off: nobody catches every one of them in the middle, and new golfers least of all
+    const pace = putt ? this.career.pace(this.toPin) : null, strike = putt ? luck() * pace.sd : luck() * M.strike;
+    const jump = this.sw.kick || 0, power = clamp(this.sw.top, 0.03, 1.12) * tempo * (1 + Math.abs(jump) * 0.06) * (1 + strike) * (putt ? pace.k : 1), l = this.launch(power, dev + jump * (putt ? 0.26 : 0.2), Math.random), c = this.course, b = this.ball;
     this.prev = { ...b };
     this.prevN = this.strokes;
     this.flat = undefined;
     this.strokes++;
     if (putt) this.hs.p++;
+    if (this.round) this.used(putt);
     this.shot = (this.shot || 0) + 1;
     const w = this.windVec(this.mods().wind);
     this.sim = new BallSim(c, w, { onEvent: (t, d) => this.onBall(t, d), cupMul: this.career.cup(this.toPin) });
@@ -1553,7 +1588,8 @@ class Game {
     if (this.crew) this.crew.shot({ ci: this.ci, aim: this.aim, top: this.sw.top, l, id: this.shot, w, tee: this.lie === S.TEE, cup: this.career.cup(this.toPin), from: { ...b } });
     const p = simulate(c, b, l, w, { trees: true, shotId: this.shot, every: 30, cup: false }), slip = clamp(Math.abs(dev) - 0.035, 0, 0.7) * Math.sign(dev) * (putt ? 1 : this.mods().dev);
     if (!putt && !auto && this.sw.top > 0.8) this.career.swung([+tempo.toFixed(2), +slip.toFixed(2), +this.sw.top.toFixed(2)]);
-    this.fly = { how: { tempo, slip, top: this.sw.top, jump }, t: 0, putt, fromTee: this.lie === S.TEE, first: this.strokes === 1, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex, path: [[b.x, c.heightAt(b.x, b.z) + 0.03, b.z]] };
+    this.fly = { how: { tempo, slip, top: this.sw.top, jump, strike }, t: 0, putt, fromTee: this.lie === S.TEE, first: this.strokes === 1, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex, path: [[b.x, c.heightAt(b.x, b.z) + 0.03, b.z]] };
+    this.fly.at = { surf: this.lie, d: this.toPin, tee: this.lie === S.TEE };
     this.brag.clear();
     this.state = 'fly';
     this.sw.thru = 0;
@@ -1591,7 +1627,7 @@ class Game {
     return true;
   }
   spinMax() {
-    return (this.career.has('spin') ? 6 : 3) + (this.career.localKit ? 1 : 0) + (this.career.opened('spin') ? 1 : 0);
+    return (this.career.has('spin') ? 6 : 3) + (this.career.has('grippy') ? 1 : 0) + (this.career.localKit ? 1 : 0) + (this.career.opened('spin') ? 1 : 0);
   }
   // a little ball that turns the way you flicked it, with a dot for each flick you have left
   spinShow(b, s) {
@@ -1644,7 +1680,7 @@ class Game {
   // and what you did to it. Only when it cost you something, and it explains itself the first couple of times
   whyMiss(off, surf) {
     const q = this.fly.how, H = this.career.d.hints, side = this.man.side, home = [S.GREEN, S.FAIRWAY, S.FRINGE].includes(surf), same = Math.sign(off) === Math.sign(q.slip);
-    const k = home && surf !== S.FAIRWAY ? null : !home && q.top > 1.03 ? 'over' : !home && Math.abs(q.jump) > 0.4 ? 'quick' : !home && same && Math.abs(q.slip) > 0.17 ? (q.slip * side > 0 ? 'push' : 'pull') : q.tempo < 0.94 ? 'lazy' : null;
+    const k = home && surf !== S.FAIRWAY ? null : !home && q.top > 1.03 ? 'over' : !home && Math.abs(q.jump) > 0.4 ? 'quick' : !home && same && Math.abs(q.slip) > 0.17 ? (q.slip * side > 0 ? 'push' : 'pull') : q.strike < -0.1 && !home ? 'heavy' : q.tempo < 0.92 ? 'lazy' : null;
     if (!k) return null;
     const n = H[`why_${k}`] || 0;
     H[`why_${k}`] = n + 1;
@@ -1680,17 +1716,19 @@ class Game {
       for (let k = 0; k < l / 1.5 && bad(); k++) [x, z] = [x + ux * 1.5, z + uz * 1.5];
       if (bad()) [x, z] = [b.x, b.z];
       this.ball = { x, z };
+      if (f.at) this.weigh(f.at, { surf: c.surfaceAt(x, z), d: Math.hypot(x - c.pin.x, z - c.pin.z), pen: float ? 0 : 1 }, f.at.tee);
       this.shout(float ? 'It floats' : 'Wet', float ? 'The Bobber saves you a stroke. That was the one.' : 'One stroke');
       this.sfx.groan();
       this.sfx.voice('wet');
       this.teeShot(null);
       if (this.tooMany()) return;
       this.keep();
-      return this.wet(this.ball, float);
+      return this.wet(this.ball, float, c.zone(s, b));
     } else if (c.surfaceAt(s.x, s.z) === S.OB) {
       this.strokes++;
       this.round.lost = (this.round.lost || 0) + 1;
       this.ball = { ...b };
+      if (f.at) this.weigh(f.at, { surf: f.at.surf, d: f.at.d, pen: 1 }, f.at.tee);
       this.shout('Out of bounds', 'One stroke');
       this.sfx.voice(this.moon ? 'houston' : 'ob') || this.sfx.groan();
       if (this.alive) this.alive.yard();
@@ -1702,6 +1740,7 @@ class Game {
     } else {
       this.ball = { x: s.x, z: s.z };
       const surf = c.surfaceAt(s.x, s.z), yds = Math.round(toYards(Math.hypot(s.x - b.x, s.z - b.z))), d = Math.hypot(s.x - c.pin.x, s.z - c.pin.z);
+      if (f.at) this.weigh(f.at, { surf, d }, f.at.tee);
       const good = surf === S.GREEN && d <= GIMME && this.crew && this.crew.concede && this.crew.concede(), line = good || (this.yelled && this.yelled === this.shot) ? null : this.callIt(surf, off);
       const why = line && !f.tree ? this.whyMiss(off, surf) : null, putt = f.putt && !good && !this.lipped ? this.callPutt() : null;
       if (why) {
@@ -1762,6 +1801,7 @@ class Game {
 
   holed(up) {
     const r = this.round, q = this.hole, s = this.strokes, f = this.fly;
+    if (!up && f && f.at) this.weigh(f.at, { in: true }, f.at.tee);
     r.me.push(s);
     if (s <= q.par - 2) this.hs.g = 1;
     if (q.par > 3 && this.hs.f === null) this.hs.f = 0;
@@ -1885,10 +1925,19 @@ class Game {
     const first = !C.seasoned;
     const clean = !r.gimme && !r.redo;
     if (clean && (!C.g.best || tot < C.g.best)) C.g.best = tot;
-    const info = courseInfo(this.course.id), post = C.post(info.id, tot, !clean, r.target), opened = C.unlock(info.id, tot - par);
-    opened.forEach((c) => lines.push(`New course open: ${c.name}.`));
+    const info = courseInfo(this.course.id), post = C.post(info.id, tot, !clean, r.target), hWas = C.handicap;
     C.d.nine = (C.d.nine || 0) + 1;
     const hc = C.sign({ c: info.id, par, me: r.me, st: r.st || [], mode: r.cup ? 'cup' : r.mode, sky: this.sky, redo: r.redo });
+    // further down the road, or past somebody on it
+    const ups = C.stepUp(), opened = ups.filter((q) => q.course).map((q) => courseInfo(q.course)), passed = hWas === null || hc.now === null ? [] : LADDER.filter((q) => q.i < hWas && q.i >= hc.now);
+    ups.forEach((q) => lines.unshift(`You are a ${q.t} now. ${q.course ? `${courseInfo(q.course).name} is open.` : q.open}`));
+    if (passed.length) lines.push(`On paper, you are better than ${passed.map((q) => q.name).join(' and ')} now.`);
+    const learnt = C.learned(r.use || {}, info.k);
+    if (C.has('lucky') && Math.random() < 0.4) {
+      const v = Math.round((5 + Math.random() * 20) * info.k);
+      C.g.money += v;
+      lines.push(`You found $${v} ${pick(['in the cup holder', 'in your shoe', 'behind the ball washer', 'in the seventh cup'])}. Of course you did.`);
+    }
     if (first) lines.unshift(`The rest of the clubhouse is open: seasons, crews${this.net.me ? '' : ', tournaments'} and the cart shop.`);
     if (r.gimme || r.redo) lines.push(`You ${r.gimme ? 'picked one up' : 'used your mulligan'}, so this round stays off the record board.`);
     let text = `${tot === par ? 'Even par' : toPar(tot - par)} at ${info.name}.`, head = `You shot ${tot}`;
@@ -1953,7 +2002,7 @@ class Game {
     const up = C.gain(this.earned(r, tot, pars, post, head), this.course.id);
     if (up.open.some((q) => q[0] === 'gold')) this.repaint();
     this.brag.clear();
-    this.menus.results({ steps: r.steps, walk: r.walk, hc, up, head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores], dots: r.dots && r.dots[q.seat] })), dots: r.dots && r.dots.me, pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
+    this.menus.results({ cost: r.cost, learnt, steps: r.steps, walk: r.walk, hc, up, head, text, me: r.me, opp: opp.map((q) => ({ name: q.short || short(q.name), scores: [...q.scores], dots: r.dots && r.dots[q.seat] })), dots: r.dots && r.dots.me, pars, lines, post, tot, cup: r.cup, live: r.mode === 'live', mode: r.mode, st: r.st || [], rec: old || C.board.low, took: !!old, id: info.id, brag: head === 'City champion' ? head : old ? 'Course record' : '' });
     const beat = r.mode === 'match' && this.betWon ? this.crew.P[0] : null, lag = beat ? this.sfx.local(beat.w.id, this.betWon < 0 ? 'win' : 'lose', 1, 0.7) * 1000 + 900 : 0;
     if (!old && post.passed.length) {
       this.sfx.applause(0.7);
@@ -2575,7 +2624,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Board, Practice, React, Trouble, Nerve, Bets);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

@@ -1,14 +1,19 @@
 // Your one golfer: random DNA, the bag, the yardage book, money and the record board. Saved on this device.
 import { Life } from './life.js';
 import { rollFace, hash } from './wear.js';
-import { makeRng } from './util.js';
+import { makeRng, clamp } from './util.js';
 import { DEFAULT_LOOK } from './human.js';
 import { Memory } from './history.js';
 import { FACES } from './faces.js';
+import { SKILLS, traitOf, rollTraits } from './traits.js';
+import { ability, cupOf, paceOf, SUIT, suited } from './ability.js';
 import { COURSES, courseInfo } from './course.js';
 import { STOCK, priceOf, idOf, lockOf, mount } from './garage.js';
 import { Levels } from './level.js';
 import { MERCH, dressed, merchPrice, HOME_PAY } from './merch.js';
+import { Growth } from './growth.js';
+import { Climb } from './climb.js';
+export { SKILLS };
 
 const KEY = 'munistar.v2';
 export const STATS = [
@@ -18,44 +23,33 @@ export const STATS = [
   ['putting', 'Putting', 'How well the hole catches it'],
   ['recovery', 'Recovery', 'Rough and sand'],
 ];
-export const POINTS = 300;
-export const SKILLS = [
-  { id: 'stick', name: 'Big Stick', text: 'Driver goes 6% further than the numbers say.' },
-  { id: 'sand', name: 'Sand Man', text: 'Bunkers play like fairway.' },
-  { id: 'wind', name: 'Wind Cheater', text: 'The wind only gets half of every shot.' },
-  { id: 'reader', name: 'Green Reader', text: 'You can see the line on every putt.' },
-  { id: 'spin', name: 'Spin Doctor', text: 'Six mid-air spins a shot instead of three.' },
-  { id: 'grinder', name: 'Weed Whacker', text: 'Rough costs you nothing.' },
-  { id: 'ice', name: 'Ice Veins', text: 'Your heart never races, and inside eight feet the hole gets bigger.' },
-  { id: 'iron', name: 'Laser Irons', text: 'Irons forgive half of a crooked flick.' },
-  { id: 'eagle', name: 'Eagle Eye', text: 'You always see where your ball finished.' },
-  { id: 'hustle', name: 'Hustler', text: 'Skins and prize money pay 50% more.' },
-];
 export const GEAR = {
-  driver: { name: 'Driver', tiers: [['Rental driver', 0, ''], ['Muni Special', 240, '+3% distance off the tee'], ['Mulligan 460', 800, '+7% distance off the tee']] },
-  irons: { name: 'Irons', tiers: [['Garage-sale irons', 0, ''], ['Cavity backs', 220, '15% straighter'], ['Forged set', 760, '30% straighter']] },
+  driver: { name: 'Driver', tiers: [['Rental driver', 0, ''], ['Muni Special', 240, '2% longer off the tee'], ['Mulligan 460', 800, '5% longer off the tee']] },
+  irons: { name: 'Irons', tiers: [['Garage-sale irons', 0, ''], ['Cavity backs', 220, '8% straighter'], ['Forged set', 760, '16% straighter']] },
   wedges: { name: 'Wedges', tiers: [['Rusty wedge', 0, ''], ['Fresh grooves', 160, 'More spin, better from trouble'], ['Tour grind', 560, 'Bites hard, digs out of anything']] },
-  putter: { name: 'Putter', tiers: [['Lost-and-found putter', 0, ''], ['Soft-face mallet', 180, 'The hole plays 8% bigger'], ['Old Faithful', 640, 'The hole plays 16% bigger']] },
+  putter: { name: 'Putter', tiers: [['Lost-and-found putter', 0, ''], ['Soft-face mallet', 180, 'The hole plays 4% bigger'], ['Old Faithful', 640, 'The hole plays 8% bigger']] },
   ball: { name: 'Ball', tiers: [['Pond balls', 0, ''], ['Two-piece', 90, 'Holds its line better in wind'], ['Tour urethane', 420, 'Wind cut by a third, more bite']] },
   watch: { name: 'Watch', tiers: [['Front, middle, back', 0, ''], ['Slope watch', 200, 'Adds the plays-like yardage'], ['Green Vision', 700, 'Shows which way the green falls']] },
 };
+// how far down the road to scratch you have to be before the pro will hand them over
+const READY = { driver: [0, 2, 5], irons: [0, 2, 5], wedges: [0, 1, 5], putter: [0, 1, 5], ball: [0, 0, 5], watch: [0, 0, 0] };
 // who holds what, and where. low round, longest drive, longest putt, then closest to the pin on two par threes
 const HOLD = {
   mulligan: [['Mrs. Pak', 29], ['Tiny Morales', 305], ['Walt the Starter', 44], [2, 'Lupe Ortega', 5], [6, 'Coach Renfro', 6]],
   coyote: [['Lupe Ortega', 30], ['Rattler Quinn', 318], ['Dusty Alvarado', 47], [3, 'Sheriff Boyd', 6], [6, 'Cactus Jean', 7]],
-  harbor: [['Old Nell Tierney', 32], ['Gull McCready', 334], ['Skip Halloran', 52], [4, 'Father Doyle', 7], [7, 'Coach Renfro', 4]],
+  harbor: [['Old Nell Tierney', 34], ['Gull McCready', 334], ['Skip Halloran', 52], [4, 'Father Doyle', 7], [7, 'Coach Renfro', 4]],
   quarry: [['Gravel Gwen Sato', 33], ['Boomer Voss', 326], ['Dynamite Dee', 49], [2, 'Foreman Ruiz', 7], [6, 'Walt the Starter', 8]],
-  lagoon: [['Professor Finch', 34], ['Gator Boudreaux', 312], ['Maxie Fontaine', 46], [2, 'Swamp Annie', 7], [5, 'Professor Finch', 5]],
-  moon: [['Major Kessler', 33], ['Zip Okafor', 545], ['Captain Reyes', 61], [2, 'Dr. Luna Park', 11], [5, 'Major Kessler', 14]],
+  lagoon: [['Professor Finch', 37], ['Gator Boudreaux', 312], ['Maxie Fontaine', 46], [2, 'Swamp Annie', 7], [5, 'Professor Finch', 5]],
+  moon: [['Major Kessler', 34], ['Zip Okafor', 545], ['Captain Reyes', 61], [2, 'Dr. Luna Park', 11], [5, 'Major Kessler', 14]],
 };
 // what the people who play there have posted: six rungs between a first round and the record. Three of them you can play for money
 export const POSTED = {
-  mulligan: { 'Mrs. Pak': 29, 'Lupe Ortega': 32, 'Walt the Starter': 34, 'Coach Renfro': 36, 'Duck Delgado': 39, 'Tiny Morales': 42 },
-  coyote: { 'Lupe Ortega': 30, 'Sheriff Boyd': 32, 'Rattler Quinn': 35, 'Cactus Jean': 37, 'Dusty Alvarado': 40, 'The Cart Kid': 44 },
-  harbor: { 'Old Nell Tierney': 32, 'Father Doyle': 34, 'Coach Renfro': 37, 'Gull McCready': 39, 'Skip Halloran': 42, 'Chowder Dan': 46 },
-  quarry: { 'Gravel Gwen Sato': 33, 'Dynamite Dee': 35, 'Walt the Starter': 37, 'Foreman Ruiz': 40, 'Boomer Voss': 43, 'Big Earl': 47 },
-  lagoon: { 'Professor Finch': 34, 'Maxie Fontaine': 37, 'Swamp Annie': 40, 'Gator Boudreaux': 43, 'Airboat Al': 47, 'The Duck Guy': 51 },
-  moon: { 'Major Kessler': 33, 'Captain Reyes': 36, 'Dr. Luna Park': 39, 'Zip Okafor': 42, 'Cosmo Webb': 45, 'Comet Carl': 49 },
+  mulligan: { 'Mrs. Pak': 29, 'Lupe Ortega': 32, 'Walt the Starter': 35, 'Coach Renfro': 39, 'Tiny Morales': 43, 'Duck Delgado': 47 },
+  coyote: { 'Lupe Ortega': 30, 'Sheriff Boyd': 33, 'Rattler Quinn': 37, 'Cactus Jean': 40, 'Dusty Alvarado': 44, 'The Cart Kid': 48 },
+  harbor: { 'Old Nell Tierney': 34, 'Father Doyle': 38, 'Coach Renfro': 42, 'Gull McCready': 46, 'Skip Halloran': 50, 'Chowder Dan': 54 },
+  quarry: { 'Gravel Gwen Sato': 33, 'Dynamite Dee': 37, 'Walt the Starter': 41, 'Foreman Ruiz': 46, 'Boomer Voss': 50, 'Big Earl': 55 },
+  lagoon: { 'Professor Finch': 37, 'Maxie Fontaine': 42, 'Swamp Annie': 47, 'Gator Boudreaux': 52, 'Airboat Al': 57, 'The Duck Guy': 63 },
+  moon: { 'Major Kessler': 34, 'Captain Reyes': 38, 'Dr. Luna Park': 42, 'Zip Okafor': 46, 'Cosmo Webb': 50, 'Comet Carl': 55 },
 };
 // who turns up for the city open at a course, best first
 export const fieldOf = (id) => Object.entries(POSTED[id]).sort((a, b) => a[1] - b[1]).map(([name], i) => ({ name, skill: [0.75, 0.6, 0.55, 0.45, 0.35, 0.25][i] }));
@@ -84,10 +78,12 @@ export class Career {
       const b = BOARD(id), o = this.d.boards[id];
       for (const k in b) if (o[k] && !o[k].mine && o[k].v === b[k].v) o[k].who = b[k].who;
     }
+    this.settleDna();
   }
   // a copy from another phone
   adopt(d) {
     this.d = { ...fresh(), ...d, muted: this.d.muted, marks: this.d.marks, world: this.d.world, top: this.d.top, season: this.d.season, stop: this.d.stop, newsSeen: this.d.newsSeen, at: d.saved || Date.now() };
+    this.settleDna();
     this.write();
   }
   save() {
@@ -139,26 +135,20 @@ export class Career {
   isOpen(c) {
     return !c.need || !!this.d.open[c.id];
   }
-  unlock(id, over) {
-    const n = COURSES.filter((c) => c.need && !this.d.open[c.id] && c.need.on.includes(id) && over <= c.need.par);
-    n.forEach((c) => (this.d.open[c.id] = 1));
-    if (n.length) this.save();
-    return n;
-  }
-
   static roll(seed = (Math.random() * 1e9) | 0) {
-    const r = makeRng(seed), w = STATS.map(() => 0.35 + r() * r() * 1.6), dna = {};
-    const lo = 28, hi = 96, t = w.reduce((a, b) => a + b, 0);
-    let v = w.map((x) => lo + (x / t) * (POINTS - lo * w.length));
-    for (let k = 0; k < 20; k++) {
-      const over = v.reduce((a, x) => a + Math.max(0, x - hi), 0), room = v.filter((x) => x < hi - 0.5).length;
-      if (over < 0.1 || !room) break;
-      v = v.map((x) => (x > hi ? hi : x < hi - 0.5 ? x + over / room : x));
-    }
-    v = v.map(Math.round);
-    v[v.indexOf(Math.min(...v))] += POINTS - v.reduce((a, b) => a + b, 0);
-    STATS.forEach(([k], i) => (dna[k] = v[i]));
-    return { dna, skill: SKILLS[Math.floor(r() * SKILLS.length)].id };
+    const r = makeRng(seed), dna = {}, cap = {}, ease = {}, t = rollTraits(r);
+    // everybody is already good at one thing. The rest is a long way off
+    const star = Math.floor(r() * STATS.length);
+    let v = STATS.map((q, i) => (i === star ? 60 + r() * 12 : 29 + r() * 20));
+    const more = (224 - v.reduce((a, b) => a + b, 0)) / (STATS.length - 1);
+    v = v.map((x, i) => clamp(Math.round(i === star ? x : x + more), 26, 74));
+    // how far each one can go, and how fast it gets there. Nobody tells you
+    STATS.forEach(([k], i) => {
+      dna[k] = v[i] + ((traitOf(t.help).add || {})[k] || 0);
+      cap[k] = Math.round(i === star ? 94 + r() * 5 : 78 + r() * 20);
+      ease[k] = Math.round((i === star ? 1.05 + r() * 0.35 : 0.75 + r() * 0.5) * 100) / 100;
+    });
+    return { dna, cap, ease, star: STATS[star][0], ...t };
   }
 
   create(name, look, roll) {
@@ -178,7 +168,13 @@ export class Career {
     this.save();
   }
   has(s) {
-    return this.g && this.g.skill === s;
+    const g = this.g;
+    return !!g && (g.skill === s || g.help === s || g.trouble === s || (!!g.twin && g.twin.includes(s)));
+  }
+  // everything you were born with, gift first
+  get traits() {
+    const g = this.g;
+    return g ? [g.skill, ...(g.twin || []), g.help, g.trouble].map((k) => traitOf(k)).filter(Boolean) : [];
   }
 
   // ---------- course merch. It is yours for good, whoever is wearing it ----------
@@ -249,30 +245,33 @@ export class Career {
   }
 
   // everything the physics needs to know about this golfer hitting this club
-  // what you are made of, plus whatever a good tip got you this round
+  // what you are made of, plus whatever a good tip got you this round, plus what the day does to you
   get form() {
-    const d = this.g.dna, k = this.lift;
-    return k ? { ...d, [k]: d[k] + 5 } : d;
+    const d = this.g.dna, k = this.lift, n = this.now || {}, easy = this.has('tough') ? 0.5 : 1;
+    const e = this.traits.reduce((a, q) => { const v = q.form ? q.form(n) : 0; return a + (v < 0 ? v * easy : v); }, 0), o = {};
+    for (const [q] of STATS) o[q] = clamp(d[q] + e + (q === k ? this.liftBy || 5 : 0) - (q === 'power' ? this.fade : 0), 8, 104);
+    return o;
   }
   mods(club) {
-    const g = this.g, d = this.form, q = g.gear, orb = this.wear.ball, wood = club.head === 'wood', wedge = ['PW', 'GW', 'SW', 'LW'].includes(club.id), iron = club.head === 'iron';
-    let power = (0.84 + 0.0027 * d.power) * (orb === 'quarry' ? 1.03 : 1);
-    if (club.id === 'DR') power *= [1, 1.03, 1.07][q.driver] * (this.has('stick') ? 1.06 : 1);
-    let straight = 1.5 - 0.0095 * d.accuracy;
-    if (iron) straight *= [1, 0.85, 0.7][q.irons] * (this.has('iron') ? 0.5 : 1);
-    const t = d.touch / 100;
-    return {
-      power, dev: straight, noise: (wedge ? 2.3 - 1.7 * t : 1.9 - 0.012 * d.accuracy) * (iron ? [1, 0.9, 0.8][q.irons] : 1),
-      rough: this.has('grinder') ? 0 : (1.45 - 0.009 * d.recovery) * (wedge ? [1, 0.8, 0.6][q.wedges] : 1) * (orb === 'coyote' ? 0.67 : 1),
-      sand: this.has('sand') ? 0 : (1.45 - 0.009 * d.recovery) * [1, 0.8, 0.6][q.wedges],
-      spin: (wedge ? 0.8 + 0.35 * t : 1) * [1, 1.02, 1.1][q.ball] * (wedge ? [1, 1.1, 1.22][q.wedges] : 1),
-      stance: 1.45 - 0.009 * d.recovery,
-      wind: (this.has('wind') ? 0.5 : 1) * [1, 0.88, 0.67][q.ball] * (orb === 'harbor' ? 0.75 : 1), wood,
-    };
+    const q = this.g.gear, orb = this.wear.ball, wood = club.head === 'wood', n = this.now || {}, M = { ...ability(club, this.form, q), wind: [1, 0.88, 0.67][q.ball] * (orb === 'harbor' ? 0.75 : 1), wood };
+    if (n.c === 'moon') suited(M);
+    if (orb === 'quarry') M.power *= 1.03;
+    if (orb === 'coyote') M.rough *= 0.67;
+    this.traits.forEach((t) => t.mod && t.mod(M, n, club));
+    return M;
   }
+  // how big the hole plays from here
   cup(distM) {
-    const g = this.g;
-    return (0.92 + 0.003 * this.form.putting) * [1, 1.08, 1.16][g.gear.putter] * (this.has('ice') && distM < 2.44 ? 1.35 : 1);
+    const n = this.now || {};
+    return this.traits.reduce((a, t) => a * (t.cup ? t.cup(distM, n) : 1), cupOf(this.form.putting, this.g.gear.putter));
+  }
+  // your speed on the greens, from this far away: how much it wanders, and which way it leans
+  pace(distM) {
+    const T = this.traits;
+    return { sd: T.reduce((a, t) => a * (t.pace ? t.pace(distM) : 1), paceOf(this.form.putting) * ((this.now || {}).c === 'moon' ? SUIT.pace : 1)), k: distM > 1.5 ? T.reduce((a, t) => a * (t.pace0 || 1), 1) : 1 };
+  }
+  get side() {
+    return this.traits.reduce((a, t) => a + (t.side || 0), 0);
   }
 
   // your last thirty full swings, for the pro to look at: tempo, how crooked, how big
@@ -334,9 +333,14 @@ export class Career {
     g.cart.own[idOf(k, v)] = 1;
     return this.fit(k, v);
   }
+  // the step you still have to reach before they will sell you the next one, or null
+  tooSoon(k) {
+    const n = (READY[k] || [])[this.g.gear[k] + 1] || 0;
+    return this.rung < n ? n : null;
+  }
   buy(k) {
     const g = this.g, t = GEAR[k].tiers[g.gear[k] + 1], p = t && this.price(t[1]);
-    if (!t || g.money < p) return false;
+    if (!t || g.money < p || this.tooSoon(k) !== null) return false;
     g.money -= p;
     g.gear[k]++;
     if (k === 'driver') {
@@ -397,7 +401,7 @@ export class Career {
   }
 }
 
-Object.defineProperties(Career.prototype, { ...Object.getOwnPropertyDescriptors(Levels), ...Object.getOwnPropertyDescriptors(Memory), ...Object.getOwnPropertyDescriptors(Life) });
+Object.defineProperties(Career.prototype, { ...Object.getOwnPropertyDescriptors(Levels), ...Object.getOwnPropertyDescriptors(Memory), ...Object.getOwnPropertyDescriptors(Life), ...Object.getOwnPropertyDescriptors(Growth), ...Object.getOwnPropertyDescriptors(Climb) });
 
 // a local plays a hole
 export function localScore(par, skill, r = Math.random) {

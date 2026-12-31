@@ -45,10 +45,10 @@ alter table muni.news enable row level security;
 insert into muni.marks (course, kind, v, name, cap) values
   ('mulligan', 'low', 29, 'Mrs. Pak', 20), ('mulligan', 'drive', 305, 'Tiny Morales', 480), ('mulligan', 'putt', 44, 'Walt the Starter', 150), ('mulligan', 'pin2', 5, 'Lupe Ortega', 1), ('mulligan', 'pin6', 6, 'Coach Renfro', 1),
   ('coyote', 'low', 30, 'Lupe Ortega', 20), ('coyote', 'drive', 318, 'Tiny Morales', 480), ('coyote', 'putt', 47, 'Duck Delgado', 150), ('coyote', 'pin3', 6, 'Mrs. Pak', 1), ('coyote', 'pin6', 7, 'Walt the Starter', 1),
-  ('harbor', 'low', 32, 'Mrs. Pak', 20), ('harbor', 'drive', 334, 'Tiny Morales', 480), ('harbor', 'putt', 52, 'Coach Renfro', 150), ('harbor', 'pin4', 7, 'Lupe Ortega', 1), ('harbor', 'pin7', 4, 'Walt the Starter', 1),
+  ('harbor', 'low', 34, 'Mrs. Pak', 20), ('harbor', 'drive', 334, 'Tiny Morales', 480), ('harbor', 'putt', 52, 'Coach Renfro', 150), ('harbor', 'pin4', 7, 'Lupe Ortega', 1), ('harbor', 'pin7', 4, 'Walt the Starter', 1),
   ('quarry', 'low', 33, 'Coach Renfro', 20), ('quarry', 'drive', 326, 'Tiny Morales', 480), ('quarry', 'putt', 49, 'Lupe Ortega', 150), ('quarry', 'pin2', 7, 'Mrs. Pak', 1), ('quarry', 'pin6', 8, 'Duck Delgado', 1),
-  ('lagoon', 'low', 34, 'Mrs. Pak', 20), ('lagoon', 'drive', 312, 'Tiny Morales', 480), ('lagoon', 'putt', 46, 'Walt the Starter', 150), ('lagoon', 'pin2', 7, 'Coach Renfro', 1), ('lagoon', 'pin5', 5, 'Lupe Ortega', 1),
-  ('moon', 'low', 33, 'Duck Delgado', 20), ('moon', 'drive', 545, 'Tiny Morales', 1000), ('moon', 'putt', 61, 'Mrs. Pak', 250), ('moon', 'pin2', 11, 'Walt the Starter', 1), ('moon', 'pin5', 14, 'Lupe Ortega', 1)
+  ('lagoon', 'low', 37, 'Mrs. Pak', 20), ('lagoon', 'drive', 312, 'Tiny Morales', 480), ('lagoon', 'putt', 46, 'Walt the Starter', 150), ('lagoon', 'pin2', 7, 'Coach Renfro', 1), ('lagoon', 'pin5', 5, 'Lupe Ortega', 1),
+  ('moon', 'low', 34, 'Duck Delgado', 20), ('moon', 'drive', 545, 'Tiny Morales', 1000), ('moon', 'putt', 61, 'Mrs. Pak', 250), ('moon', 'pin2', 11, 'Walt the Starter', 1), ('moon', 'pin5', 14, 'Lupe Ortega', 1)
 on conflict do nothing;
 
 -- names other people will see

@@ -86,12 +86,12 @@ export const Levels = {
   },
   // what something costs you today
   price(n) {
-    return this.opened('off') ? Math.round(n * 0.9) : n;
+    return Math.round(n * (this.opened('off') ? 0.9 : 1) * (this.has('cheap') ? 0.9 : 1) * (this.has('spender') ? 1.15 : 1));
   },
   // what stays up after a golfer hangs it up
   plaque() {
     const g = this.g;
-    return { name: g.name, rounds: g.rounds, best: g.best, hcp: this.handicap, won: g.won, skill: g.skill, level: this.level, at: Date.now(), c: Object.fromEntries(Object.entries(this.lv.c).map(([k, q]) => [k, q.n])), look: { ...g.look } };
+    return { name: g.name, rounds: g.rounds, best: g.best, hcp: this.handicap, step: this.rung, won: g.won, skill: g.skill, level: this.level, at: Date.now(), c: Object.fromEntries(Object.entries(this.lv.c).map(([k, q]) => [k, q.n])), look: { ...g.look } };
   },
 };
 // the line a ball leaves in the air

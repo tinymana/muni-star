@@ -7,6 +7,7 @@ import { STOCK } from './garage.js';
 import { STATS } from './career.js';
 import { S, courseInfo } from './course.js';
 import { staffOf } from './staff.js';
+import { FAB, FAB_LOOK, FAB_CART, NEED } from './fab.js';
 
 const LOOK = { sex: 'female', build: -0.2, face: 1, age: 0, skin: '#d29a74', hair: 'tail', hairColor: '#7a4d26', eyes: '#4f7a4a', beard: 0, hat: 'visor', hatColor: '#f4efe2', shirt: '#0f8f86', shirt2: '#f4efe2', pattern: 'solid', bottom: 'shorts', bottomColor: '#f4efe2', shoes: '#f4efe2', height: 0.98 };
 const BEAU = { sex: 'male', build: 0.15, face: 2, age: 0, skin: '#b97f5a', hair: 'curly', hairColor: '#2b1a10', eyes: '#4f7a4a', beard: 0.35, hat: 'none', hatColor: '#f4efe2', shirt: '#0f8f86', shirt2: '#f4efe2', pattern: 'solid', bottom: 'shorts', bottomColor: '#f4efe2', shoes: '#f4efe2', height: 1.05 };
@@ -14,6 +15,7 @@ const CART = { ...STOCK, body: '#0f8f86', body2: '#f4efe2', roof: '#f4efe2', sea
 const PAINT = { coyote: '#b8502c', harbor: '#24506e', quarry: '#e0a21f', lagoon: '#d9486c', moon: '#6f5fc0' };
 const MENU = [['water', 2], ['lemon', 4], ['dog', 6], ['beer', 7]];
 export const TIP = 10, LIFT = 5;
+const FABRIZIO = { name: 'Fabrizio' };
 const WORD = { power: 'You feel stronger. Power is up', accuracy: 'You feel steady. Accuracy is up', touch: 'Your hands feel soft. Touch is up', putting: 'The hole looks bigger. Putting is up', recovery: 'Rough does not scare you. Recovery is up' };
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
@@ -27,9 +29,19 @@ export class Penny {
     this.r = r.girl || (r.girl = { at: this.free ? [1 + n(2), 4 + n(2), 7] : [1 + n(3), 5 + n(3)], beer: 0, n: 0 });
     // with somebody at home it could be either of them behind the wheel
     if (this.r.guy === undefined) this.r.guy = this.free ? +(G.caller === 'guys') : +(Math.random() < 0.5);
-    this.us = staffOf(this.id)[this.r.guy ? 'm' : 'f'];
+    // and one of the stops, one round in three, is Fabrizio's. Nobody has ever gone four rounds without him
+    const F = this.F = G.career.g.fab || (G.career.g.fab = { n: 0, dry: 0, mad: 0, at: [] });
+    if (this.r.fab === undefined) {
+      const go = F.dry >= 3 || Math.random() < 0.34;
+      F.dry = go ? 0 : F.dry + 1;
+      this.r.fab = go ? this.r.at[n(this.r.at.length)] : -1;
+    }
     this.home = this.id === 'mulligan';
     G.career.lift = this.r.lift || null;
+    G.career.liftBy = this.r.by || LIFT;
+  }
+  get us() {
+    return this.fab ? FABRIZIO : staffOf(this.id)[this.r.guy ? 'm' : 'f'];
   }
   // cart girls only
   get free() {
@@ -40,20 +52,38 @@ export class Penny {
   }
   // which recording a line is in, and the lines there are to flirt with
   tape(k) {
+    if (this.fab) return 'cart_fab';
     return !this.home ? `cart_${this.id}_${this.r.guy ? 'm' : 'f'}` : this.r.guy ? 'beau' : PENNY[k] ? 'pen' : 'free';
   }
   get flirts() {
     return this.home ? FLIRT : this.us.flirt;
   }
   words(k) {
+    if (this.fab) return FAB[k];
     if (!this.home) return this.us.says[k];
     const f = FLIRT[k.replace(/\d$/, '')];
     return PENNY[k] || FREE[k] || SPARK[k] || (/\d$/.test(k) ? f.ask[+k.at(-1)][1] : f.say);
   }
+  // the second tip of a round had better be a bigger one
   get tipOf() {
-    return Math.round(TIP * this.k);
+    return Math.round(TIP * this.k * [1, 5, 20][Math.min(this.r.tips || 0, 2)]);
   }
-  // how well it is going between the two of you. Three good lines gets you a number, six and you never pay again
+  // a good line gets you less far every year. Money has no such trouble
+  get swoon() {
+    const C = this.G.career, a = C.age;
+    return (a <= 30 ? 1 : a <= 40 ? 1 - (a - 30) * 0.025 : Math.max(0.3, 0.75 - (a - 40) * 0.025)) * (C.has('charm') ? 2 : 1);
+  }
+  // what you pay here: a quarter off, then half, then nothing at all
+  get off() {
+    const n = this.spark;
+    return n >= 6 ? 1 : n >= 3 ? 0.5 : n >= 1.5 ? 0.25 : 0;
+  }
+  warm(v) {
+    const g = this.G.career.g, was = this.spark, n = Math.max(0, Math.round((was + v) * 100) / 100);
+    g.spark[this.name] = n;
+    return [3, 6].filter((q) => was < q && n >= q).pop() || (was < 1.5 && n >= 1.5 ? 1 : 0);
+  }
+  // how well it is going between the two of you. Three gets you a number, six and you never pay again
   get spark() {
     const g = this.G.career.g;
     return ((g.spark || (g.spark = {}))[this.name] || 0);
@@ -69,14 +99,16 @@ export class Penny {
   }
   hole(i) {
     this.leave();
+    this.fab = this.r.fab === i;
     if (!this.r.at.includes(i)) return;
     const at = this.spot(this.G.hole);
     if (!at) return;
     this.at = at;
     this.greeted = false;
     this.tried = false;
+    this.poured = this.met = false;
     new Set([this.tape('hi0'), this.tape('free0')]).forEach((k) => this.G.sfx.line(k));
-    const c = PAINT[this.id] || '#0f8f86', m = (this.mate = new Mate(this.G, { name: this.name, look: this.home ? (this.r.guy ? BEAU : LOOK) : this.us.look, cart: { ...CART, body: c }, seat: 1, color: c, near: 60 }));
+    const c = this.fab ? FAB_CART.body : PAINT[this.id] || '#0f8f86', m = (this.mate = new Mate(this.G, { name: this.name, look: this.fab ? FAB_LOOK[this.id] || FAB_LOOK.mulligan : this.home ? (this.r.guy ? BEAU : LOOK) : this.us.look, cart: this.fab ? { ...CART, ...FAB_CART } : { ...CART, body: c }, seat: 1, color: c, near: 60 }));
     m.load().then(() => {
       if (!m.live) return;
       m.put(at.px, at.pz, at.face);
@@ -123,7 +155,7 @@ export class Penny {
     }
     if (st === 'walk') this.shove(G.me, 0.95, 1.35);
     // she turns to whoever pulls up
-    const want = d < 12 ? Math.atan2(p.x - m.x, p.z - m.z) : this.at.face, w = Math.atan2(Math.sin(want - m.yaw), Math.cos(want - m.yaw));
+    const sulk = this.fab && this.F.mad ? 2.7 : 0, want = d < 12 ? Math.atan2(p.x - m.x, p.z - m.z) + sulk : this.at.face, w = Math.atan2(Math.sin(want - m.yaw), Math.cos(want - m.yaw));
     if (m.mode === 'stand' && Math.abs(w) > 0.02) {
       m.yaw += w * (1 - Math.exp(-3 * dt));
       m.stand();
@@ -131,9 +163,16 @@ export class Penny {
     if (d < 17 && !this.greeted && ['walk', 'drive'].includes(st) && !G.callOn && !G.sfx.talking) {
       this.greeted = true;
       m.hi = 2.4;
+      if (this.fab) return void this.hey();
       const n = this.r.n++;
       const hi = () => pick(['hi0', 'hi1', 'hi2']);
       this.says(!this.free ? (n ? 'back' : hi()) : this.home ? (n ? ['free3', 'free1'][Math.min(n, 2) - 1] : pick(['free0', 'free2'])) : n ? ['free0', 'free1'][Math.min(n, 2) - 1] : hi());
+    }
+    // he cannot let you go without a word
+    if (this.fab && this.met && d > 11 && !this.F.mad && !G.sfx.talking && !G.callOn && ['walk', 'drive'].includes(st)) {
+      this.met = false;
+      m.hi = 2.4;
+      this.says(pick(['bye0', 'bye1']));
     }
     if (this.open && (d > 9 || !['walk', 'drive'].includes(st) || $('#hud').hidden)) this.close();
   }
@@ -160,15 +199,17 @@ export class Penny {
     const G = this.G, t = this.words(k), d = G.sfx.speak(this.tape(k), k, 0.95), s = d || 0.9 + t.length * 0.052;
     G.say(t, s * 1000 + 800);
     this.busy = G.t + s + 1.6;
+    clearTimeout(this.later);
     if (then) this.later = setTimeout(then, s * 1000 + 350);
     return s;
   }
   menu() {
+    if (this.fab) return this.fuss();
     const G = this.G, r = this.r, g = G.career.g;
     this.open = true;
     G.unchat();
-    const kept = this.spark >= 6;
-    G.chat(this.name, kept ? 'Your money is no good here' : `You have $${g.money}`, [...MENU.map(([k, b]) => [k, staffOf(this.id).menu[k], Math.round(b * this.k)]).map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${this.tipOf}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], ['Nothing today', () => { this.says('none'); this.close(); }, 'no']], 'penny');
+    const off = this.off, kept = off === 1, cost = (b) => Math.max(1, Math.round(b * this.k * (1 - off)));
+    G.chat(this.name, kept ? 'Your money is no good here' : off ? `${off === 0.5 ? 'Half price' : 'A quarter off'}, for you` : `You have $${g.money}`, [...MENU.map(([k, b]) => [k, staffOf(this.id).menu[k], cost(b)]).map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${this.tipOf}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], ['Nothing today', () => { this.says('none'); this.close(); }, 'no']], 'penny');
   }
   // one try a visit
   flirt() {
@@ -197,13 +238,13 @@ export class Penny {
     G.say('');
     g.lines = (g.lines || 0) + 1;
     if (!hit) {
+      this.warm(-0.25);
       C.save();
       G.man.mood = -0.4;
       setTimeout(() => (G.man.mood = undefined), 3600);
       return void this.says(k + i);
     }
-    const n = this.spark + 1, up = r.lift ? null : (r.lift = pick(STATS)[0]);
-    g.spark[this.name] = n;
+    const got = this.warm(this.swoon), up = r.lift ? null : (r.lift = pick(STATS)[0]);
     C.lift = r.lift;
     C.save();
     m.joy = 1.9;
@@ -212,8 +253,11 @@ export class Penny {
     this.says(k + i, () => {
       const here = G.round && G.round.girl === r;
       if (['hcp', 'a'].includes(k) && here) G.man.treat('lemon');
-      if (n === 3 || n === 6) {
-        if (this.mate) this.says(n === 3 ? 'number' : 'sweet');
+      if (got > 1) {
+        if (this.mate) this.says(got === 6 ? 'sweet' : 'number');
+        G.sfx.lift();
+      } else if (got) {
+        G.say(`${this.name} is knocking a quarter off for you now.`, 3400);
         G.sfx.lift();
       } else if (up && here) {
         G.say(`${WORD[up]} for the rest of the round.`, 3600);
@@ -242,8 +286,14 @@ export class Penny {
       this.says(k === 'beer' && r.beer === 3 ? 'cut' : k);
     }
     g.snacks = (g.snacks || 0) + 1;
+    r.fed = 1; // somebody with nothing left in the tank can keep going now
+    if (k === 'dog' && !r.lift && G.career.has('belly')) {
+      const up = (r.lift = pick(STATS)[0]);
+      G.career.lift = up;
+      setTimeout(() => G.round && G.round.girl === r && (G.say(`${WORD[up]} for the rest of the round.`, 3600), G.sfx.lift()), 3400);
+    }
     G.career.save();
-    G.man.treat(k);
+    G.man.treat(k === 'bill' ? 'lemon' : k);
   }
   tip() {
     const G = this.G, g = G.career.g, r = this.r, v = this.tipOf;
@@ -257,13 +307,96 @@ export class Penny {
     G.sfx.cash();
     this.mate.joy = 1.9;
     // the first tip of the round comes back around
-    const k = r.lift ? null : (r.lift = pick(STATS)[0]);
+    const k = r.lift || this.fab ? null : (r.lift = pick(STATS)[0]), got = this.fab ? 0 : this.warm([0.3, 0.8, 2][Math.min(r.tips || 0, 2)]);
+    r.tips = (r.tips || 0) + 1;
+    if (this.fab) this.F.mad = 0;
     G.career.lift = r.lift;
     G.career.save();
-    this.says('tip', k && (() => {
-      if (G.round && G.round.girl === r) G.say(`${WORD[k]} for the rest of the round.`, 3600);
+    this.says('tip', (k || got) && (() => {
+      if (!G.round || G.round.girl !== r) return;
+      if (got === 6) this.mate && this.says('sweet');
+      else if (got) G.say(`${this.name} is giving you ${got === 3 ? 'half' : 'a quarter'} off from now on.`, 3600);
+      else G.say(`${WORD[k]} for the rest of the round.`, 3600);
       G.sfx.lift();
     }));
+  }
+  // ---------- Fabrizio ----------
+  hey() {
+    const F = this.F, id = this.id;
+    this.met = true;
+    let k = !F.at.includes(id) ? `g_${id}` : pick(['again0', 'late', `g_${id}`]);
+    if (F.mad > 1) [k, F.mad] = ['grudge0', 1];
+    else if (F.mad) [k, F.mad] = ['forgive', 0];
+    if (!F.at.includes(id)) F.at.push(id);
+    F.n++;
+    this.G.career.save();
+    this.says(FAB[k] ? k : 'again0');
+  }
+  // what he has for you: whatever has cost you most today, or whatever you are worst at
+  get need() {
+    const c = this.G.round.cost, g = this.G.career.g, top = c && Object.entries(NEED).map(([k, s]) => [c[k] || 0, s]).sort((a, b) => b[0] - a[0])[0];
+    return top && top[0] > 1 ? top[1] : STATS.map(([k]) => k).sort((a, b) => g.dna[a] - g.dna[b])[0];
+  }
+  fuss() {
+    const G = this.G, F = this.F, open = (sub, L) => { this.open = true; G.unchat(); G.chat('Fabrizio', sub, L.filter(Boolean), 'penny'); };
+    const shirt = ['Love the shirt', () => this.shirt()], bar = ['Food and drinks', () => this.bar()];
+    if (F.mad) return open('is not looking at you', [shirt, ['Lemonade  $4', () => this.buy('bill', 4)], ['Leave him be', () => { this.close(); this.says('grudge1'); }, 'no']]);
+    if (!this.poured && !G.sfx.talking) this.says('ask');
+    open(this.poured ? 'is very proud of you' : 'made you something', [this.poured ? null : ['Go on, then', () => this.pour(), 'yes'], shirt, bar, ['Any news?', () => this.gossip()], this.poured ? [`Tip $${this.tipOf}`, () => this.tip()] : null, this.poured ? ['See you, Fabrizio', () => { this.met = false; this.close(); this.says(pick(['bye0', 'bye1'])); }, 'no'] : ['Get lost', () => this.rude(), 'no']]);
+  }
+  bar() {
+    const G = this.G, g = G.career.g, m = { ...staffOf(this.id).menu, lemon: 'Fabrizio Fizz', dog: 'Frankfurter Fabrizio' };
+    this.open = true;
+    G.unchat();
+    G.chat('Fabrizio', `You have $${g.money}`, [...MENU.map(([k, b]) => [`${m[k]}  $${Math.round(b * this.k)}`, () => this.buy(k, Math.round(b * this.k))]), ['Nothing today', () => { this.close(); this.says('none'); }, 'no']], 'penny');
+  }
+  pour(dbl) {
+    const G = this.G, C = G.career, r = this.r, k = this.need;
+    this.close();
+    this.poured = true;
+    [r.lift, r.by, r.fed] = [k, LIFT * (dbl ? 2 : 1), 1];
+    [C.lift, C.liftBy] = [k, r.by];
+    C.save();
+    this.mate.joy = 1.9;
+    this.says(k, () => {
+      if (!G.round || G.round.girl !== r || !this.mate) return;
+      G.man.treat('lemon');
+      this.says(pick(['take0', 'take1']), () => {
+        if (!G.round || G.round.girl !== r) return;
+        G.say(`${WORD[k]}${dbl ? ', twice over,' : ''} for the rest of the round.`, 3600);
+        G.sfx.lift();
+      });
+    });
+  }
+  // the way to his heart, and the only way back into it
+  shirt() {
+    const F = this.F, first = !this.dbl && !F.mad;
+    this.close();
+    this.mate.joy = 1.9;
+    if (!first) {
+      F.mad = 0;
+      this.G.career.save();
+      return void this.says('shirt0');
+    }
+    this.dbl = true;
+    this.says('shirt1', () => this.mate && this.fab && this.G.round && this.pour(true));
+  }
+  rude() {
+    const G = this.G;
+    this.close();
+    this.F.mad = 2;
+    G.career.save();
+    G.man.mood = -0.4;
+    setTimeout(() => (G.man.mood = undefined), 3000);
+    this.says('rude0', () => this.mate && this.fab && this.says('rude1'));
+  }
+  gossip() {
+    const G = this.G, r = this.r, L = G.career.look, seen = r.fabs || (r.fabs = []), H = G.career.g.log || [], ph = G.round.phone, last = H[0], best = G.career.handicap;
+    this.close();
+    const on = { home: ph && ph.n, slides: L.kicks === 'slides' && this.id !== 'lagoon', loud: ['floral', 'flames', 'tiedye', 'ducks', 'camo', 'argyle'].includes(L.pattern), socks: L.socks >= 2 && ['shorts', 'skirt', 'cargo'].includes(L.bottom), hat: ['straw', 'bucket', 'hard', 'flat', 'beanie'].includes(L.hat), plain: (L.pattern || 'solid') === 'solid' && ['#c7b28d', '#f4efe2'].includes(L.shirt), lost: (G.round.lost || 0) >= 2, good: last && best !== null && last.t - last.p <= best / 2 - 2, news0: 1, news1: 1, news2: !G.moon && this.id !== 'coyote' && this.id !== 'quarry' };
+    const all = Object.keys(on).filter((k) => on[k]), k = all.find((q) => !seen.includes(q)) || pick(all.filter((q) => q !== seen.at(-1)));
+    seen.push(k);
+    this.says(k);
   }
   news() {
     const G = this.G, r = this.r, ph = G.round.phone, sky = G.sky || {}, seen = r.said || (r.said = []);

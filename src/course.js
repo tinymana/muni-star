@@ -8,9 +8,9 @@ export const COURSES = [
   { id: 'mulligan', name: 'Mulligan Municipal', tier: 'Easy', slope: 105, k: 1, about: 'Wide fairways, one lake, golden hour all day.' },
   { id: 'coyote', name: 'Coyote Wash', tier: 'Medium', slope: 120, k: 1.5, about: 'Desert hills with a dry riverbed through the middle of everything.' },
   { id: 'harbor', name: 'Fog Harbor Links', tier: 'Hard', slope: 135, k: 2, about: 'Pot bunkers, tall grass, and wind off the water that never quits.' },
-  { id: 'quarry', name: 'The Old Quarry', tier: 'Very hard', slope: 145, k: 3, about: 'Cliffs for rough, a lake at the bottom, fast greens.', need: { on: ['coyote', 'harbor'], par: 0, text: 'Shoot par or better at Coyote Wash or Fog Harbor.' } },
-  { id: 'lagoon', name: 'Lost Ball Lagoon', tier: 'Insane', slope: 155, k: 4, about: 'Nine holes of islands. Miss the grass and it is gone.', need: { on: ['quarry'], par: 5, text: 'Finish The Old Quarry at 5 over or better.' } },
-  { id: 'moon', name: 'Tranquility Muni', tier: 'WTF', slope: '???', k: 5, about: 'Low gravity. No air. Nothing curves, nothing slows down.', need: { on: ['lagoon'], par: 10, text: 'Finish Lost Ball Lagoon at 10 over or better.' } },
+  { id: 'quarry', name: 'The Old Quarry', tier: 'Very hard', slope: 145, k: 3, about: 'Cliffs for rough, a lake at the bottom, fast greens.', need: { text: 'Get your handicap down to 16.' } },
+  { id: 'lagoon', name: 'Lost Ball Lagoon', tier: 'Insane', slope: 155, k: 4, about: 'Nine holes of islands. Miss the grass and it is gone. The drop zones see a lot of traffic.', need: { text: 'Get your handicap down to 11.' } },
+  { id: 'moon', name: 'Tranquility Muni', tier: 'WTF', slope: '???', k: 5, about: 'No air, so nothing curves. Low gravity, so nothing stops. And you swing in a space suit.', need: { text: 'Get your handicap down to 4.' } },
 ];
 export const courseInfo = (id) => COURSES.find((c) => c.id === id) || COURSES[0];
 
@@ -143,6 +143,18 @@ export class Course {
     return this.dist(x, z, 3) < 0 && this.heightAt(x, z) < this.waterLevel;
   }
 
+  // where every other shot is over water there is a drop zone: the nearest fairway to where it went in, no closer to the hole
+  zone(at, from) {
+    if (this.id !== 'lagoon') return null;
+    const p = this.pin, D = Math.hypot(at.x - p.x, at.z - p.z), F = Math.hypot(from.x - p.x, from.z - p.z);
+    let best = null, low = 1e9;
+    for (let r = 0; r < 130 && r < low; r += 3) for (let i = 0, n = Math.max(1, Math.ceil(r * 2)); i < n; i++) {
+      const a = (i / n) * 6.2832, x = at.x + Math.cos(a) * r, z = at.z + Math.sin(a) * r, d = Math.hypot(x - p.x, z - p.z);
+      if (d < D - 3 || d > F - 12 || r >= low || !this.inBounds(x, z, 4) || this.dist(x, z, 0) > -2.5 || this.surfaceAt(x, z) !== S.FAIRWAY) continue;
+      [low, best] = [r, { x, z }];
+    }
+    return best;
+  }
   surfaceAt(x, z) {
     if (!this.inBounds(x, z)) return S.OB;
     if (this.isWater(x, z)) return S.WATER;

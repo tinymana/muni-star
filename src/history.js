@@ -1,7 +1,6 @@
 // What the clubhouse remembers about your golfer: every card you sign, every hole you finish, and the handicap that comes out of it.
-import { courseInfo } from './course.js';
 
-const KEEP = 60, SLOPE = { moon: 165 };
+const KEEP = 60;
 export const sum = (a) => a.reduce((x, y) => x + y, 0);
 export const PARS = { mulligan: '435443454', coyote: '443543544', harbor: '445344354', quarry: '434543454', lagoon: '434534454', moon: '435434544' };
 // which holes a stroke lands on, hardest first. From a few hundred played rounds
@@ -29,13 +28,19 @@ const add = (T, e) => {
   return T;
 };
 const avg = (a) => (a.length ? sum(a) / a.length : null);
-const slope = (id) => SLOPE[id] || courseInfo(id).slope;
+// what somebody with a handicap of nothing shoots for nine, and how much faster it gets away from everybody else. From careers played out by tools/careers
+export const RATE = {
+  mulligan: { par: 36, rate: 33, slope: 108 }, coyote: { par: 36, rate: 33.5, slope: 107 }, harbor: { par: 36, rate: 38.3, slope: 109 },
+  quarry: { par: 36, rate: 36.5, slope: 128 }, lagoon: { par: 36, rate: 45, slope: 177 }, moon: { par: 36, rate: 37.7, slope: 128 },
+};
+// what the regulars play off, over eighteen
+export const INDEX18 = { duck: 26, dusty: 21, skip: 19, tiny: 17, boomer: 14, rattler: 12, gator: 11, renfro: 9, zip: 8, walt: 7, maxie: 5.5, pak: 4, reyes: 3, lupe: 2, nell: 1, gwen: 0, finch: -1, kess: -2 };
 // how many of your last twenty count, and what comes off while there are only a few. The first two rounds give a rough number, so you have one from day one
-export const USE = (n) => (n < 1 ? null : n === 1 ? [1, 2] : n === 2 ? [1, 1.5] : n === 3 ? [1, 1] : n === 4 ? [1, 0.5] : n === 5 ? [1, 0] : n === 6 ? [2, 0.5] : n < 9 ? [2, 0] : n < 12 ? [3, 0] : n < 15 ? [4, 0] : n < 17 ? [5, 0] : n < 19 ? [6, 0] : n === 19 ? [7, 0] : [8, 0]);
+export const USE = (n) => (n < 1 ? null : n === 1 ? [1, 4] : n === 2 ? [1, 3] : n === 3 ? [1, 2] : n === 4 ? [1, 1] : n === 5 ? [1, 0] : n === 6 ? [2, 1] : n < 9 ? [2, 0] : n < 12 ? [3, 0] : n < 15 ? [4, 0] : n < 17 ? [5, 0] : n < 19 ? [6, 0] : n === 19 ? [7, 0] : [8, 0]);
 export const shown = (v) => (v === null ? '--' : v < 0 ? `+${Math.abs(v).toFixed(1)}` : v.toFixed(1));
 
-export const hcpAt = (H, id) => (typeof H === 'number' ? (H * slope(id)) / 113 : null);
-const diff = (q) => ((q.t - q.p) * 113) / slope(q.c);
+export const hcpAt = (H, id) => (typeof H === 'number' ? ((H / 2) * RATE[id].slope) / 113 : null);
+const diff = (q) => ((q.t - RATE[q.c].rate) * 2 * 113) / RATE[q.c].slope;
 const work = (d) => {
   const D = [...d].sort((a, b) => a - b), u = USE(D.length);
   return u ? Math.round((avg(D.slice(0, u[0])) - u[1]) * 10) / 10 : null;
@@ -62,6 +67,8 @@ export const Memory = {
     L.length = Math.min(L.length, KEEP);
     const now = this.handicap, best = now !== null && L.filter((x) => !x.x).length >= 3 && (low === null || now < low);
     if (best) this.g.low = now;
+    const P = this.g.proof || (this.g.proof = {}), was9 = P[q.c], here = diff(e);
+    if (!q.redo && (was9 === undefined || here < was9)) P[q.c] = Math.round(here * 10) / 10;
     this.save();
     return { was, now, low: best && low !== null };
   },
@@ -75,9 +82,13 @@ export const Memory = {
     const D = this.log.filter((q) => !q.x).map(diff);
     return D.map((_, i) => work(D.slice(i, i + 20))).reverse();
   },
-  // for nine holes, worked out the way a real one is: your best few of the last twenty, evened out for how hard the course was
+  // over eighteen, worked out the way a real one is: your best few of the last twenty nines, evened out for how hard the course was
   get handicap() {
     return work(this.log.filter((q) => !q.x).slice(0, 20).map(diff));
+  },
+  // what it would be if you signed for t at this course right now
+  if_(id, t) {
+    return work([{ c: id, t }, ...this.log.filter((q) => !q.x)].slice(0, 20).map(diff));
   },
   // the same thing in strokes over nine holes at one course
   courseHcp(id) {

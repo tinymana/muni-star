@@ -153,7 +153,7 @@ export class Match {
     const swing = (p.go = () => {
       p.go = null;
       // it gets to them too
-      const w = G.legsAt(G.round.i) ? { ...p.w, skill: Math.max(0.05, p.w.skill - 0.08) } : p.w, q = think(G, w, b, first), rushed = this.quick || G.state === 'holed';
+      const w = G.legsAt(G.round.i) ? { ...p.w, skill: p.w.skill - 0.08 } : p.w, q = think(G, w, b, first), rushed = this.quick || G.state === 'holed';
       this.id = (this.id || 0) + 1;
       m.hit({ ...q, id: 500 + this.id, look: rushed ? 0.5 : q.top < 0.4 ? 1.5 : 1.1 }, (s) => this.landed(p, b, s));
     });

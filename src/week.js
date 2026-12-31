@@ -13,7 +13,7 @@ Object.assign(Menus.prototype, {
     const G = this.g, C = G.career, L = C.life;
     if (!L) return null;
     // a round you walked off in the middle of still used up the day. You can go back to it, but not to the day
-    const late = L.out ? C.home_() : [], T = C.wake(), J = jobOf(L.job), pay = wage(L), go = (f) => () => { G.sfx.tick(); const out = f(); if (out.some(([, v]) => v > 0)) G.sfx.cash(); this.told = out; this.play(); }, told = [...(this.told || []), ...late];
+    const late = L.out ? C.home_() : [], T = C.wake(), J = jobOf(L.job), pay = Math.round(wage(L) * (C.has('worker') ? 1.15 : 1)), go = (f) => () => { G.sfx.tick(); const out = f(); if (out.some(([, v]) => v > 0)) G.sfx.cash(); this.told = out; this.play(); }, told = [...(this.told || []), ...late];
     this.told = null;
     return h('div', { class: 'today' },
       news(told),

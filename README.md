@@ -4,7 +4,9 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 
 ## How it plays
 
-- **One golfer.** Build a body, face and outfit, then roll the DNA: 300 points spread at random over five stats, plus one random skill. Retire to roll again.
+- **One golfer.** Build a body, face and outfit, then roll the DNA: one stat that stands out and four that need work, plus a gift, something they were born with, and something to watch out for. 25 gifts, 20 helps and 16 troubles make 8,000 golfers, and some of them are rare. Retire to roll again.
+- **The road to scratch.** The main quest is your own handicap. Nine steps from Hacker to Muni Star, and each one opens something: better clubs, harder courses, the last two to be proved on all six. The number top left on the home page opens it. It says what to shoot next and which regular is just ahead of you.
+- **Getting better takes a career.** What you use gets better a little every round, and after each nine you see what cost you strokes and pick one thing to practise. Every point costs more than the last. Six rounds is a year, and power starts to go after forty. Good hands always show: the golfer makes you more or less forgiving, the swing is yours.
 - **No numbers.** A yardage watch gives front, middle and back, and it stays down until you check it: tap the wrist button, or press Tab. Your golfer looks at the wrist too. Tap the raised watch for the hole map.
 - **The range** fills in your yardage book. Until you hit a club there, it says "not dialed in". Wedges have marks on the pad for a half and a three-quarter swing; hit one three times and it goes in the book too.
 - **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
@@ -19,7 +21,8 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Divots, ball marks and bunkers** stay the way you leave them until you fix them. Each job pays $2. A ball that rolls into an unfixed divot plays like rough, and one that finds an unraked bunker comes out heavy.
 - **Steps.** The watch counts every footfall. A golfer strolls, and breaks into a jog if you hold the stick over with a way to go.
 - **The phone.** Once a round, on the middle holes, somebody at home calls your watch and asks where you are. Answer, or let it ring and hear about it on the next hole. Pick who is waiting at home when you make your golfer, or on your golfer's page: wife, girlfriend, husband, boyfriend, Mom, or cart girls only and cart guys only. With those last two nobody ever calls.
-- **Penny.** The drink cart is parked beside the path on two holes a round. Buy something, ask for news, or tip her $10: the first tip lifts one random stat by five points until you sign your card. With nobody at home, Penny (or Beau) comes round three times instead, and you can flirt: they open, you pick one of three lines. Three good ones gets you a number on a napkin, six and you never pay again.
+- **Fabrizio** works the drink cart at every course, about one round in three. He sees what is costing you and pours something for it. Tell him you love the shirt and it is a double. Be rude and he sulks until you make it up to him.
+- **Penny.** The drink cart is parked beside the path on two holes a round. Buy something, ask for news, or tip her $10: the first tip lifts one random stat by five points until you sign your card. With nobody at home, Penny (or Beau) comes round three times instead, and you can flirt: they open, you pick one of three lines. A few good ones and things get cheaper: a quarter off, then half and a number on a napkin, then nothing at all. It takes longer the older you get, unless you tip well.
 - **Watch faces.** Ten in the pro shop, from a pocket digital to a duck. They all tell you the same thing, and they are yours for good.
 - **The cart shop.** Paint, fifteen sets of wheels, motors, horns, and eighteen things to bolt on.
 - **Today.** Pins, wind and forecast are the same for everybody until midnight in Mulligan (Pacific time). Night is up to you, and you can change the rain.
@@ -49,11 +52,11 @@ All nine holes, par 36.
 | Mulligan Municipal | Easy | 3,087 | Always |
 | Coyote Wash | Medium | 3,208 | Always |
 | Fog Harbor Links | Hard | 3,462 | Always |
-| The Old Quarry | Very hard | 3,514 | Par or better at Coyote Wash or Fog Harbor |
-| Lost Ball Lagoon | Insane | 3,153 | +5 or better at The Old Quarry |
-| Tranquility Muni | WTF | 4,588 | +10 or better at Lost Ball Lagoon |
+| The Old Quarry | Very hard | 3,514 | Your handicap is 16 or better |
+| Lost Ball Lagoon | Insane | 3,153 | Your handicap is 11 or better |
+| Tranquility Muni | WTF | 4,588 | Your handicap is 4 or better |
 
-Tranquility Muni is on the moon: 60% gravity, no air, so no curve and no wind. It keeps its own yardage book. Unlocks stay when you retire a golfer. Naming a golfer "Mulligan" opens every course.
+Tranquility Muni is on the moon: 60% gravity, no air, so no curve and no wind. You swing in a space suit there, so everything is wilder. It keeps its own yardage book. Every hole at Lost Ball Lagoon has a drop zone. Unlocks stay when you retire a golfer. Naming a golfer "Mulligan" opens every course.
 
 Each course has its own records, divots, stakes (harder courses pay more), light and sound.
 
@@ -75,6 +78,10 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/ball.js`, `src/mark.js` | The ball: dimples, skins, your mark, how it rolls, and the pen |
 | `src/call.js`, `src/penny.js`, `src/lines.js` | The call from home, the drink cart, and everything they say |
 | `src/physics.js` | Ball flight, bounce, roll, clubs |
+| `src/ability.js` | What five stats and a bag of clubs do to a swing |
+| `src/traits.js` | Every gift, help and trouble a golfer can be born with |
+| `src/growth.js` | How stats go up, and what age takes away |
+| `src/climb.js`, `src/road.js` | The road to scratch: the steps, the page, and what cost you today |
 | `src/shots.js` | What a slope does to a lie, and the punch and the flop |
 | `src/day.js` | The day everybody shares: pins, wind, gusts, forecast |
 | `src/trouble.js` | Drops, re-hits and unplayable lies |
@@ -89,6 +96,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/mates.js`, `src/live.js` | Anybody else on the course, and live play with friends |
 | `src/net.js`, `src/online.js` | Log-in, saving, tournaments, the live line between phones |
 | `src/board.js` | The record board every phone shares |
+| `src/fab.js` | Fabrizio: his lines and his wardrobe |
 | `src/desk.js`, `src/staff.js` | Who works at each course, what they say, and the starter by the first tee |
 | `src/alive.js` | Voices and noises from other holes |
 | `src/moves.js`, `src/routine.js` | The moves golfers do before and after a shot, and the pages you pick moves and markers on |
@@ -115,6 +123,8 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/blender/build_golfers.sh` builds both golfers. Needs a clone of [MPFB](https://github.com/makehumancommunity/mpfb2) for the base mesh.
 - `tools/blender/hair.py SEX MODELS OUT` fits MakeHuman's hair, eyebrows and lashes to both golfers, one small file for each style. MODELS is the `proxies` folder of the `makehuman-data` npm package. The game fetches a style the first time somebody has it.
 - `tools/staff.py` cuts the recordings of each course's staff. Their looks and words are in `src/staff.js`.
+- `tools/fab.py folder assets/audio` cuts Fabrizio. Run it after the staff.
+- `tools/careers/` plays thousands of rounds with made-up golfers, to set course ratings, how good each regular is, and how long it takes to get to scratch.
 - `tools/blender/props.py <out>` and `plants.py <out>` build the cart, clubs, buildings and plants.
 - `tools/course/bake.py <course> assets/courses/<course>` bakes a course from its definition in `tools/course/<course>.py`. New courses describe holes by length, turns and hazards; `layout.py` finds room for them and draws the cart paths.
 - `tools/course/pano.py assets/courses/<course> @<course>` paints its sky and horizon.

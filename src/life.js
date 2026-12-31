@@ -101,7 +101,9 @@ export const Life = {
   },
   today_() {
     const L = this.life;
-    return L && dayOf(L, COURSES.filter((c) => this.isOpen(c)).map((c) => c.id));
+    const T = L && dayOf(L, COURSES.filter((c) => this.isOpen(c)).map((c) => c.id));
+    if (T && this.has('guy')) Object.values(T.t).flat().forEach((s) => (s.fee = Math.round(s.fee * 0.75)));
+    return T;
   },
   cash(v) {
     this.g.money = Math.max(0, this.g.money + v);
@@ -167,12 +169,12 @@ export const Life = {
   },
   // the end of a day, whatever you did with it. went: you did your shift
   punch(went, first = null, o = null) {
-    const L = this.life, T = this.today_(), J = jobOf(L.job), out = [], r = seed(L, 31);
+    const L = this.life, T = this.today_(), J = jobOf(L.job), out = [], r = seed(L, 31), day = Math.round(wage(L) * (this.has('worker') ? 1.15 : 1));
     if (first) out.push([first, 0]);
-    if (J && T.ev && T.ev.paid) out.push(['Paid to go home', this.cash(wage(L))]);
+    if (J && T.ev && T.ev.paid) out.push(['Paid to go home', this.cash(day)]);
     else if (J && T.code !== '-') {
       if (went) {
-        const luck = J.luck ? r() < J.luck : true, v = luck ? wage(L) * (T.ev && T.ev.twice && !o ? 2 : 1) : 0, was = wage(L);
+        const luck = J.luck ? r() < J.luck : true, v = luck ? day * (T.ev && T.ev.twice && !o ? 2 : 1) : 0, was = wage(L);
         L.shifts++;
         out.push([J.luck ? (luck ? 'You closed a house' : 'Showed three houses, sold none') : T.flex ? 'Drove a few hours' : 'Your shift', this.cash(v)]);
         if (wage(L) > was) out.push([`You got a raise. $${wage(L)} a shift now.`, 0]);

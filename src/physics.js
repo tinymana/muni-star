@@ -122,7 +122,7 @@ export function puttSpeed(power, rangeM) {
 // heading: 0 = straight down -Z, positive turns right.
 // mods come from the golfer's DNA and bag: { power, noise, rough, sand, spin }
 // slope: how the ground tilts under the ball, from shots.js. shape: 'punch' or 'flop'
-export function makeLaunch({ club, power, dev = 0, heading, lie = S.FAIRWAY, puttRange = 6, rand = null, mods = {}, slope = null, shape = null }) {
+export function makeLaunch({ club, power, dev = 0, heading, lie = S.FAIRWAY, puttRange = 6, rand = null, mods = {}, slope = null, shape = null, side = 0 }) {
   const r = rand || (() => 0.5);
   const m = { power: 1, noise: 1, rough: 1, sand: 1, spin: 1, stance: 1, ...mods };
   let p = power * (club.head === 'putter' ? 1 : m.power);
@@ -166,7 +166,7 @@ export function makeLaunch({ club, power, dev = 0, heading, lie = S.FAIRWAY, put
     noise += tilt * 0.035 * m.stance;
   }
   let d = Math.abs(dev) < 0.035 ? 0 : dev - Math.sign(dev) * 0.035;
-  d = clamp(d, -0.7, 0.7);
+  d = clamp(d + side, -0.7, 0.7);
   const jitter = (r() - 0.5) * 2 * noise;
   const sinH = (a) => Math.sin(a);
   if (club.head === 'putter') {

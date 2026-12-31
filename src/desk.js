@@ -8,9 +8,9 @@ import { localsOf } from './locals.js';
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 // the same line goes by another name on some courses
 export const also = (k) => (k.startsWith('hello_') ? 'hello' : k === 'houston' ? 'ob' : k);
-const WALT = { short0: 'Short. Never up, never in.', long0: 'You hit that like it owed you money.', high0: 'High side. That’s the pro side.', low0: 'Low side. Never had a chance.', lazy: 'Lazy through it.', push: 'Pushed it.', pull: 'Pulled it.', quick: 'Quick.', over: 'Too big a swing.' };
+const WALT = { short0: 'Short. Never up, never in.', long0: 'You hit that like it owed you money.', high0: 'High side. That’s the pro side.', low0: 'Low side. Never had a chance.', lazy: 'Lazy through it.', push: 'Pushed it.', pull: 'Pulled it.', quick: 'Quick.', over: 'Too big a swing.', heavy: 'Caught it heavy.' };
 // what each kind of miss is asking for, whoever is telling you
-export const FIX = { lazy: 'Flick up quicker to get all of it.', push: 'Flick straight up.', pull: 'Flick straight up.', quick: 'Swing between the beats.', over: 'Past the line it goes wild.' };
+export const FIX = { lazy: 'Flick up quicker to get all of it.', push: 'Flick straight up.', pull: 'Flick straight up.', quick: 'Swing between the beats.', over: 'Past the line it goes wild.', heavy: 'That happens less as you get better.' };
 
 export const Desk = {
   staff() {

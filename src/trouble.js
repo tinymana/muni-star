@@ -62,11 +62,12 @@ export const Trouble = {
     this.card();
   },
   // stroke and distance, water's edge, or back on the line
-  wet(edge, float) {
+  wet(edge, float, zone) {
     const c = this.course, b = this.prev, one = float ? 'Free, the Bobber floats' : '1 stroke', tee = this.fly.fromTee, near = hyp(edge.x - b.x, edge.z - b.z) < 5, back = this.backOf(edge, 8), L = [];
-    if (!near) L.push([`Drop by the water, ${out(c, edge)}`, one, () => this.dropAt(edge), 'yes']);
-    if (back && !near && hyp(back.x - c.pin.x, back.z - c.pin.z) < hyp(b.x - c.pin.x, b.z - c.pin.z) + 4 && hyp(back.x - b.x, back.z - b.z) > 6) L.push([`Drop back on the line, ${out(c, back)}`, one, () => this.dropAt(back)]);
-    L.push([tee ? 'Tee it up again' : 'Hit it again from here', one, () => this.dropAt(b, tee), near ? 'yes' : '']);
+    if (zone) L.push([`Drop zone, ${out(c, zone)}`, one, () => this.dropAt(zone), 'yes']);
+    if (!near) L.push([`Drop by the water, ${out(c, edge)}`, one, () => this.dropAt(edge), zone ? '' : 'yes']);
+    if (back && !near && !zone && hyp(back.x - c.pin.x, back.z - c.pin.z) < hyp(b.x - c.pin.x, b.z - c.pin.z) + 4 && hyp(back.x - b.x, back.z - b.z) > 6) L.push([`Drop back on the line, ${out(c, back)}`, one, () => this.dropAt(back)]);
+    L.push([tee ? 'Tee it up again' : 'Hit it again from here', one, () => this.dropAt(b, tee), near && !zone ? 'yes' : '']);
     if (L.length === 1) return this.dropAt(b, tee);
     this.choose('In the water', 'Where from?', L);
   },
