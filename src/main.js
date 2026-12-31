@@ -34,6 +34,7 @@ import { Sfx } from './audio.js';
 import { Desk, Starter, FIX } from './desk.js';
 import { Errands, Errand } from './errand.js';
 import { Kennel } from './pup.js';
+import { Lockers } from './locker.js';
 import { Alive } from './alive.js';
 import { Routine, TAUGHT } from './routine.js';
 import { Marking, MARKERS } from './markers.js';
@@ -2077,6 +2078,7 @@ class Game {
       lines.push(`You found $${v} ${pick(['in the cup holder', 'in your shoe', 'behind the ball washer', 'in the seventh cup'])}. Of course you did.`);
     }
     if (nth === 1) lines.unshift('Two more doors are open in the clubhouse: the season and the cart shop.');
+    if (nth === 5) lines.unshift("They gave you a locker. Everything you ever kept is in it, and anybody can look.");
     if (nth === 4) lines.unshift('People know your face now. There is a cork board by the first tee, and a page for favors in the clubhouse.');
     if (nth === 3) lines.unshift(this.net.me ? 'Crews are open in the clubhouse.' : 'Two more doors are open in the clubhouse: crews and tournaments.');
     if (r.gimme || r.redo) lines.push(`You ${r.gimme ? 'picked one up' : r.mull ? 'used your mulligan' : 'took a breakfast ball'}, so this round stays off the record board.`);
@@ -2163,6 +2165,7 @@ class Game {
     const owed = C.settleTab();
     if (owed) lines.push(`You settle up with the drink cart, $${owed}.${C.tab ? ` $${C.tab} to go.` : ''}`);
     this.freshMarkers().forEach((k) => lines.push(`Something for your pocket: ${MARKERS[k].t[0].toLowerCase()}${MARKERS[k].t.slice(1)}. It is with your ball markers.`));
+    this.lockerSync();
     C.bonus = 1;
     const up = C.gain(this.earned(r, tot, pars, post, head), this.course.id);
     if (up.open.some((q) => q[0] === 'gold')) this.repaint();
@@ -2417,6 +2420,8 @@ class Game {
   }
 
   frame(dt) {
+    // in front of a locker, the course can wait
+    if (this.nook) return this.nook.frame(dt);
     const m = this.man, sw = this.sw, st = this.state, golf = this.pose === 'golf';
     this.t = (this.t || 0) + dt;
     const looking = this.upT > 0 && !$('#hud').hidden && ['aim', 'walk', 'drive'].includes(st), tossing = golf && st === 'aim' && this.toss.on && this.toss.t < 2.1, stood = golf && st === 'aim' && (looking || tossing);
@@ -2833,7 +2838,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

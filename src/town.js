@@ -6,24 +6,11 @@ import { shown } from './history.js';
 import { S } from './course.js';
 import { toPar } from './util.js';
 import { heard } from './unruly.js';
+import { PLAIN, neat, called } from './trust.js';
 import { Pup, dogOf, tagAlong } from './pup.js';
 
 const FULL = 14, NEAR = 230, FAR = 300, GONE = 50; // people on one line, metres to appear and to disappear, seconds of silence
 const r2 = (v) => Math.round(v * 100) / 100, r4 = (v) => Math.round(v * 1e5) / 1e5, num = (v, a, b) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : 0);
-const PLAIN = /^[#\w:. -]{0,28}$/;
-// what a stranger's phone says about them is only believed as far as it makes sense
-const neat = (o, deep) => {
-  const out = {};
-  if (o && typeof o === 'object') for (const k of Object.keys(o).slice(0, 60)) {
-    const v = o[k];
-    if (!/^\w{1,16}$/.test(k) || k === 'back' || k === '__proto__') continue; // nothing written on a shirt, either
-    if (typeof v === 'number' ? Number.isFinite(v) && Math.abs(v) < 100 : typeof v === 'string' ? PLAIN.test(v) : typeof v === 'boolean' || v === null) out[k] = v;
-    else if (!deep && v && typeof v === 'object') out[k] = neat(v, true);
-  }
-  return out;
-};
-const called = (n) => (typeof n === 'string' && /^[A-Za-z0-9 _.'-]{2,16}$/.test(n) ? n : 'Guest');
-
 // golfers people made, out on their own while their owners are doing something else. Nobody's phone is needed
 export async function folks(G) {
   if (G.folk || G.career.d.town === 0) return;
@@ -236,6 +223,7 @@ export class Town {
     G.chat(p.name, sub, [
       !this.pal && p.i === G.round.i ? ['Play along', () => { done(); this.ask(p); }, 'yes'] : null,
       ['Wave', () => { done(); G.react(0); }],
+      p.name !== 'Guest' ? ['Their locker', () => { done(); G.lookIn(p.name, null, (t) => G.say(t, 2600)); }] : null,
       G.career.muni.ch === 1 && G.story && !G.career.muni.sig[`@${p.name}`] ? ['Sign the petition?', () => { done(); G.story.sign(`@${p.name}`, p.name); }] : ['Show a move', () => { done(); G.act(G.moveFor('make')); }],
       ['See you out there', done, 'no'],
     ].filter(Boolean), 'penny');

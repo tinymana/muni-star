@@ -1316,6 +1316,21 @@ export class World {
     this.r.setRenderTarget(null);
     if (this.spinAt) this.spinBall.draw(this.spinAt, dt);
   }
+  // somewhere indoors, through the same lens
+  show(scene, cam, dt) {
+    const u = this.post.final.uniforms;
+    this.time += dt;
+    common.uTime.value = this.time;
+    common.uCam.value.copy(cam.position);
+    sunView.value.set(0.3, 0.6, 0.74).normalize();
+    this.r.setRenderTarget(this.post.main);
+    this.r.clear();
+    this.r.render(scene, cam);
+    u.sun.value.set(0, 0, 0);
+    u.time.value = (this.time * 60) % 100;
+    this.post.finish(cam);
+    this.r.setRenderTarget(null);
+  }
 }
 World.prototype.common = common;
 Object.assign(World.prototype, Weather);
