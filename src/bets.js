@@ -60,12 +60,12 @@ export const Bets = {
       if (q.par === 3 && Math.random() < 0.85) plan[i] = 'pin';
       if (q.par === 5 && Math.random() < 0.7) plan[i] = 'long';
     });
-    return { kind, stake, x, legs: LEGS(kind, stake), plan, side: [], ask: p.w.id === 'duck' ? [{ k: 'lost', x: 10 * Math.max(1, Math.round(stake / 40)) }] : [] };
+    return { kind, stake, x, legs: LEGS(kind, stake), plan, side: [], ask: p.w.id === 'duck' ? [{ k: 'lost', x: 10 * Math.max(1, Math.round(stake / 40)) }] : Math.random() < 0.7 ? [{ k: 'junk', x: Math.max(2, Math.round(stake / 20)) }] : [] };
   },
   betNew(i) {
     const B = this.round && this.round.bet;
     if (!B) return;
-    B.ask = B.ask.filter((q) => q.k === 'lost' || q.k === 'press' || q.k === 'pressed');
+    B.ask = B.ask.filter((q) => q.k === 'lost' || q.k === 'junk' || q.k === 'press' || q.k === 'pressed');
     if (B.plan[i] && !B.side.some((q) => q.i === i)) B.ask.push({ k: B.plan[i], x: B.x, i });
     this.betT = 0;
   },
@@ -98,6 +98,7 @@ export const Bets = {
     const B = this.round.bet, p = this.crew.P[0], who = p.mate.name, L = q.k === 'press' || q.k === 'pressed' ? B.legs[q.leg] : null, left = L ? L.b - q.a : 0, last = left === 1 ? 'last hole' : `last ${left}`, he = p.w.look.sex === 'female' ? 'she' : 'he';
     const T = {
       lost: [`$${q.x} that ${he} loses more balls than you`, 'You are on', 'Save your money'],
+      junk: [`Junk, $${q.x} each. Sandies, barkies, chip-ins, and three putts gets you the snake`, 'You are on', 'Keep it simple'],
       pin: [`Closest to the pin, $${q.x}`, 'You are on', 'Not this time'],
       long: [`Long drive, $${q.x}. Fairway only`, 'You are on', 'Not this time'],
       press: [`You are ${q.d} down${L && B.kind === 'nassau' ? ` on ${L.n.toLowerCase()}` : ''}. A new bet on the ${last}?`, `Press, $${q.x}`, 'Let it ride'],
@@ -114,7 +115,7 @@ export const Bets = {
         L.done = 1;
         B.legs.push({ n: 'The press', w: 'PRESS', a: q.a, b: L.b, x: q.x, press: 1 });
         this.say(`Pressed. $${q.x} more on the ${last}.`, 2600);
-      } else B.side.push({ k: q.k, x: q.x, i: q.i });
+      } else B.side.push(q.k === 'junk' ? { k: 'junk', x: q.x, me: 0, them: 0, snake: null } : { k: q.k, x: q.x, i: q.i });
       this.keep();
     }, 'yes'], [T[2], () => {
       this.betClose();
@@ -159,6 +160,7 @@ export const Bets = {
   betHole() {
     const r = this.round, B = r.bet, p = this.crew.P[0], who = p.mate.name, i = r.i, [me, them] = this.nets(), was = [me.slice(0, i), them.slice(0, i)], d = them[i] - me[i], out = [];
     r.bet.side.filter((q) => !q.done && q.i === i).forEach((q) => this.settleSide(q));
+    this.junkHole(i);
     if (B.kind !== 'low') {
       out.push(d > 0 ? 'Your hole.' : d < 0 ? `${who} takes the hole.` : 'Halved.');
       const now = [];
@@ -184,6 +186,30 @@ export const Bets = {
     // one at a time: the bigger hole first
     const P = B.ask.filter((q) => q.leg !== undefined);
     if (P.length > 1) B.ask = B.ask.filter((q) => q.leg === undefined || q === P[0]);
+  },
+  // the little stuff. Par out of the sand, par off a tree, one that goes in from the fringe. And whoever three putted last has the snake
+  junkHole(i) {
+    const r = this.round, q = r.bet.side.find((x) => x.k === 'junk'), p = this.crew.P[0], who = p.mate.name, par = this.course.holes[i].par, H = (r.st || [])[i] || {}, out = [];
+    if (!q) return;
+    const got = (s, o) => [s <= par && o.sand && 'sandy', s <= par && o.tree && 'barkie', o.chip && 'chip-in'].filter(Boolean), mine = got(r.me[i], H), his = got(p.scores[i], p);
+    q.v = q.v || 0;
+    if (mine.length) {
+      const v = this.pay(q.x * mine.length);
+      q.me += mine.length;
+      q.v += v;
+      out.push(`${mine.join(' and a ').replace(/^./, (c) => c.toUpperCase())}. That is $${v} of junk to you.`);
+    }
+    if (his.length) {
+      const v = -this.pay(-q.x * his.length);
+      q.them += his.length;
+      q.v -= v;
+      out.push(`${who} makes a ${his.join(' and a ')}.${v ? ` You are out $${v}.` : ''}`);
+    }
+    const was = q.snake;
+    if (H.p >= 3) q.snake = 'me';
+    if ((p.putts || 0) >= 3) q.snake = 'them';
+    if (q.snake && q.snake !== was) out.push(q.snake === 'me' ? 'Three putts. You have the snake.' : `Three putts. ${who} has the snake.`);
+    if (out.length) setTimeout(() => this.round === r && this.tell(out.join(' '), 2800 + out.join(' ').length * 22), 400);
   },
   // money that this hole can decide
   legsAt(i) {
@@ -225,8 +251,8 @@ export const Bets = {
       const s = legOf(L, me, them);
       return !s.on ? 'to come' : s.over ? (s.up > 0 ? 'won' : s.up < 0 ? 'lost' : 'halved') : s.up ? `${Math.abs(s.up)} ${L.low ? (s.up > 0 ? 'ahead' : 'behind') : s.up > 0 ? 'up' : 'down'}` : 'all square';
     };
-    const lost = B.side.find((q) => q.k === 'lost');
-    return [...B.legs.map((L) => [L.n, `$${L.x}, ${say(L)}`]), ...(lost ? [['Lost balls', `$${lost.x}, you ${r.lost || 0}, ${this.crew.P[0].mate.name} ${this.crew.P[0].lost || 0}`]] : [])];
+    const lost = B.side.find((q) => q.k === 'lost'), junk = B.side.find((q) => q.k === 'junk'), who = this.crew.P[0].mate.name;
+    return [...(junk ? [['Junk', `$${junk.x} each, you ${junk.me}, ${who} ${junk.them}${junk.snake ? `, ${junk.snake === 'me' ? 'you have' : `${who} has`} the snake` : ''}`]] : []), ...B.legs.map((L) => [L.n, `$${L.x}, ${say(L)}`]), ...(lost ? [['Lost balls', `$${lost.x}, you ${r.lost || 0}, ${this.crew.P[0].mate.name} ${this.crew.P[0].lost || 0}`]] : [])];
   },
   // nine holes in: add it up and settle
   settleBets(tot) {
@@ -245,6 +271,13 @@ export const Bets = {
       const balls = (n) => (n === 1 ? '1 ball' : `${n || 'no'} balls`);
       q.v = m === t ? 0 : this.pay(m > t ? q.x : -q.x);
       lines.push(m === t ? `You and ${who} each lost ${balls(t)}. That bet is a push.` : t > m ? `${who} lost ${balls(t)}, you lost ${m || 'none'}. ${p.w.look.sex === 'female' ? 'She' : 'He'} called it${q.v ? `, $${-q.v}` : ''}.` : `You lost ${balls(m)}, ${who} lost ${t || 'none'}. Against all odds, you win $${q.v}.`);
+    }
+    const J = B.side.find((x) => x.k === 'junk' && !x.done);
+    if (J) {
+      J.done = 1;
+      const v = J.snake ? Math.abs(this.pay(J.x * (J.snake === 'me' ? -3 : 3))) : 0;
+      if (J.snake) J.v = (J.v || 0) + (J.snake === 'me' ? -v : v);
+      lines.push(`Junk: you ${J.me}, ${who} ${J.them}.${J.snake ? ` ${J.snake === 'me' ? `You finished with the snake. That is $${v}.` : `${who} finished with the snake and owes you $${v}.`}` : ''}`);
     }
     const side = sum(B.side.filter((x) => x.k !== 'lost' && x.v).map((x) => x.v));
     if (side) lines.push(`Side bets: ${side > 0 ? 'up' : 'down'} $${Math.abs(side)}.`);

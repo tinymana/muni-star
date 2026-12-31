@@ -1822,6 +1822,7 @@ class Game {
     } else if (t === 'tree' || t === 'trunk') {
       this.sfx.tree();
       this.fly.tree = true;
+      this.hs.tree = 1;
     } else if (t === 'holed') this.sfx.cup();
     else if (t === 'lip') {
       this.sfx.lip();
@@ -1909,6 +1910,7 @@ class Game {
       return this.gone({ ...s.lastDry });
     } else {
       this.ball = { x: s.x, z: s.z };
+      if (c.surfaceAt(s.x, s.z) === S.SAND) this.hs.sand = 1;
       const surf = c.surfaceAt(s.x, s.z), yds = Math.round(toYards(Math.hypot(s.x - b.x, s.z - b.z))), d = Math.hypot(s.x - c.pin.x, s.z - c.pin.z);
       if (f.at) this.weigh(f.at, { surf, d }, f.at.tee);
       const good = surf === S.GREEN && d <= GIMME && this.crew && this.crew.concede && this.crew.concede(), line = good || (this.yelled && this.yelled === this.shot) ? null : this.callIt(surf, off);
@@ -1995,6 +1997,7 @@ class Game {
     r.me.push(s);
     if (s <= q.par - 2) this.hs.g = 1;
     if (q.par > 3 && this.hs.f === null) this.hs.f = 0;
+    if (!up && f && !f.putt && s > 1) this.hs.chip = 1;
     (r.st || (r.st = [])).push(this.hs);
     this.career.holeDone(this.course.id, r.i, s);
     if (!up) {

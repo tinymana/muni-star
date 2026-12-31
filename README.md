@@ -7,7 +7,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **One golfer.** Build a body, face and outfit, then roll the DNA: one stat that stands out and four that need work, plus a gift, something they were born with, and something to watch out for. 25 gifts, 20 helps and 16 troubles make 8,000 golfers, and some of them are rare. Retire to roll again.
 - **The road to scratch.** The main quest is your own handicap. Nine steps from Hacker to Muni Star, and each one opens something: better clubs, harder courses, the last two to be proved on all six. The number top left on the home page opens it. It says what to shoot next and which regular is just ahead of you.
 - **Getting better takes a career.** What you use gets better a little every round, and after each nine you see what cost you strokes and pick one thing to practise. Every point costs more than the last. Six rounds is a year, and power starts to go after forty. Good hands always show: the golfer makes you more or less forgiving, the swing is yours.
-- **No numbers.** A yardage watch gives front, middle and back, and it stays down until you check it: tap the wrist button, or press Tab. Your golfer looks at the wrist too. Tap the raised watch for the hole map.
+- **No numbers.** A yardage watch gives front, middle and back, and it stays down until you check it: tap the wrist button, or press Tab. Your golfer looks at the wrist too. Tap the raised watch for the hole map. On the ground there is a red disc at 100, a white one at 150, a blue one at 200, and every sprinkler head has a number on it: stand on one and read it.
 - **The range** fills in your yardage book. So do full swings from the tee and the fairway while you play, with the hill and the wind taken out. Until you hit a club, it says "not dialed in". Wedges have marks on the pad for a half and a three-quarter swing; hit one three times and it goes in the book too.
 - **The cart.** Drive it, find your ball, push the clubs on the back to take one out, walk up and hit. The putter stays with you.
 - **The swing.** Pull the ball down, flick it up. A crooked flick is a crooked shot.
@@ -26,7 +26,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Watch faces.** Ten in the pro shop, from a pocket digital to a duck. They all tell you the same thing, and they are yours for good.
 - **The cart shop.** Paint, fifteen sets of wheels, motors, horns, and eighteen things to bolt on.
 - **Today.** Pins, wind and forecast are the same for everybody until midnight in Mulligan (Pacific time). Night is up to you, and you can change the rain.
-- **The regulars.** Three at every course. Play them at match play, a Nassau (first four, last five, all nine) or low score. Two down, you can press, and so can they. On the tee they will offer you closest to the pin and long drive.
+- **The regulars.** Three at every course. Play them at match play, a Nassau (first four, last five, all nine) or low score. Two down, you can press, and so can they. On the tee they will offer you closest to the pin and long drive. Some of them play junk: a dollar or two for a sandy, a barkie or a chip-in, and whoever three putted last at the end has the snake.
 - **Strokes.** Handicaps count against the regulars and with friends. The strokes go on the hardest holes and show as dots on the card. Turn them off to play straight up, which is the only way to win the champion polo.
 - **Money.** Matches, skins against two locals, or the City Open. Beating your handicap pays too. Spend it in the pro shop.
 - **Records.** Low round, longest drive, longest putt and two closest-to-the-pins, held by the people who play that course until you take them. One board for all time, and one that starts over on the 1st.
@@ -110,7 +110,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/nerve.js` | How much is riding on a stroke, and what it does to the pad |
 | `src/life.js` | Jobs, shifts, green fees, tee times that fill up, and what comes up on the day |
 | `src/week.js` | The tee sheet and the job pages |
-| `src/bets.js` | Handicap strokes, match play, Nassau, presses, side bets |
+| `src/bets.js` | Handicap strokes, match play, Nassau, presses, side bets, junk |
 | `src/course.js` | Loads a baked course and answers what is underfoot |
 | `src/career.js` | Golfer DNA, money, gear, yardage book, records |
 | `src/cart.js` | Cart physics |
@@ -144,6 +144,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/notes.js` | Hole notes measured off the course, the pin sheet, the regulars' advice |
 | `src/ahead.js` | The group in front of you |
 | `src/sky.js` | Night and rain: light, sky, floodlights, wet ground |
+| `src/yards.js` | Yardage discs, 150 stakes and numbered sprinkler heads |
 | `src/league.js` | League night: when, where, who is winning, and the envelopes |
 | `src/duty.js` | The greens crew, the caddie, and the holes other people cut |
 | `src/practice.js`, `src/yard.js` | The practice green, who is on it, and putting them for a dollar |

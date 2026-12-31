@@ -24,7 +24,7 @@ export class Match {
     return this.P;
   }
   save() {
-    return { who: this.P.map((p) => p.w.id), at: this.P.map(({ n, done, ball, scores, lost }) => ({ n, done, ball, scores, lost })) };
+    return { who: this.P.map((p) => p.w.id), at: this.P.map(({ n, done, ball, scores, lost, putts, sand, tree, chip }) => ({ n, done, ball, scores, lost, putts, sand, tree, chip })) };
   }
   restore(at) {
     this.P.forEach((p, i) => {
@@ -82,7 +82,8 @@ export class Match {
     const r = this.G.round, mine = r.me.at(-1) ?? 0;
     this.P.forEach((p) => {
       p.honor = i > 0 && (p.scores.at(-1) ?? 99) < mine;
-      Object.assign(p, { n: 0, done: false, ball: null });
+      Object.assign(p, { n: 0, done: false, ball: null, putts: 0, sand: 0, tree: 0, chip: 0 });
+      if (p.mate) p.mate.treed = 0;
       if (p.mate.live) p.mate.orb.visible = p.mate.tee.visible = false;
       if (walkOn) this.gather(p, true);
     });
@@ -186,9 +187,15 @@ export class Match {
     if (p.done) return;
     if (how === 'water' || how === 'ob') p.lost = (p.lost || 0) + 1;
     if (!p.n && G.round.bet) G.sideShot('them', pen ? null : { d: how === 'holed' ? 0 : Math.hypot(x - G.course.pin.x, z - G.course.pin.z), surf: how === 'holed' ? S.GREEN : G.course.surfaceAt(x, z), yds: Math.round(toYards(Math.hypot(x - from.x, z - from.z))) });
+    // what goes on the junk
+    const on = G.course.surfaceAt(from.x, from.z) === S.GREEN;
+    if (on) p.putts = (p.putts || 0) + 1;
+    if (how === 'rest' && G.course.surfaceAt(x, z) === S.SAND) p.sand = 1;
+    if (how === 'holed' && !on && p.n) p.chip = 1;
+    if (m.treed) p.tree = 1;
     p.n += 1 + pen;
     const max = par * 2 + 2, good = how === 'rest' && Math.hypot(x - G.course.pin.x, z - G.course.pin.z) <= GIMME;
-    if (good) p.n++; // nobody makes a friend putt that
+    if (good) p.n++, (p.putts = (p.putts || 0) + 1); // nobody makes a friend putt that
     if (good || how === 'holed' || p.n >= max) {
       p.n = Math.min(p.n, max);
       this.finish(p);

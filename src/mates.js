@@ -239,6 +239,7 @@ export class Mate {
     return s;
   }
   onBall(t, d) {
+    if (t === 'tree' || t === 'trunk') this.treed = 1;
     if (!this.live || !this.sim) return;
     const G = this.G, s = this.sim, far = V(s.x, s.y, s.z).distanceTo(G.cam.position), k = clamp(30 / Math.max(far, 1), 0, 0.8);
     if (k < 0.08) return;
