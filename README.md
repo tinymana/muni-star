@@ -118,7 +118,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/customs.js` | Breakfast balls, holes in one, the ace pot and the longest-drive stake |
 | `src/favors.js` | What everybody wants done, what it pays, and how well each course knows you |
 | `src/errand.js` | The cork board by the first tee, the little orange flags, the counting, and the Favors page |
-| `src/hound.js`, `src/pup.js`, `src/which.js` | What the dog is made of, what he does, and which one is yours |
+| `src/hound.js`, `src/clay.js`, `src/pup.js`, `src/which.js` | What the dog is made of, what he does, and which one is yours |
 | `src/locker.js`, `src/stow.js`, `src/trust.js` | The locker, what goes in it, and how much of somebody else's to believe |
 | `src/picker.js` | The cart on the range |
 | `src/beasts.js`, `src/wild.js` | The animals, and what they do |
