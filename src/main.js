@@ -1,6 +1,6 @@
 // MUNI STAR: the round. Address, swing, find it, drive, putt, get paid.
 import * as THREE from 'three';
-import { loadCourse, S, courseInfo } from './course.js';
+import { loadCourse, S, courseInfo, LOTS } from './course.js';
 import { World, GFX } from './world.js';
 import { loadBody, Human, gait, sunShade } from './human.js';
 import { BallSim, setPlace, simulate, makeLaunch, manyCups, CLUBS, BALL_R } from './physics.js';
@@ -60,6 +60,7 @@ import { Duty } from './duty.js';
 import { League } from './league.js';
 import { RecCenter } from './rec.js';
 import { Afoot } from './foot.js';
+import { Lot, Parked } from './lot.js';
 import { Yards } from './yards.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
@@ -150,6 +151,7 @@ class Game {
       this.man.dispose();
       this.man = null;
       if (this.yards) this.yards.dispose();
+      if (this.lot) this.lot.dispose();
       this.world.dispose();
       this.r.renderLists.dispose();
     }
@@ -181,6 +183,7 @@ class Game {
     w.scene.add(this.clubMesh, this.line, this.beacon);
     this.trail = new Tracer(w.scene);
     this.yards = new Yards(w, c);
+    this.lot = null;
     w.scars(this.career.scars);
     const L = c.data.lobby || [-52, 250];
     this.lobbyAt = [L[0], L[1], Math.atan2(w.sun.x, w.sun.z) - 0.5];
@@ -194,6 +197,7 @@ class Game {
     this.posed = null;
     this.shape = 'normal';
     await this.setGolfer(look);
+    this.lot = LOTS[id] && !LITE ? new Lot(this) : null;
     this.pose = 'idle';
     this.lobby();
     this.last = performance.now();
@@ -734,6 +738,8 @@ class Game {
     this.handOut();
     if (mode === 'match') this.round.bet = this.makeBet(o.game || 'low', this.round.wager);
     if (mode === 'open') C.g.money -= 100 * k;
+    if (this.clean) this.round.clean = 1;
+    this.clean = 0;
     if (mode === 'casual' && !o.live && !o.ghost && !this.round.league && this.afoot) this.round.foot = 1;
     if (['casual', 'skins', 'match', 'open'].includes(mode) && !this.round.league) C.teeOff(this.course.id, this.slot ?? 1, mode === 'open', !!this.round.foot);
     this.potIn();
@@ -752,8 +758,9 @@ class Game {
     this.sfx.line('start');
     if (mode === 'match') setTimeout(() => this.crew && this.crew.speak && this.crew.speak(this.crew.P[0], 'hi', true), 500);
     else if (mode === 'skins' || mode === 'open') this.greet(mode);
-    else if (mode !== 'live') this.greet(this.hello());
+    else if (mode !== 'live' && !this.greeted) this.greet(this.hello());
     else this.say(`Hole ${this.hole.n}, ${this.hole.name}. Par ${this.hole.par}.`, 3600);
+    this.greeted = false;
     // then the number to beat
     const low = C.board.low, nx = C.next(this.course.id), until = this.t + (mode === 'casual' || mode === 'match' ? 5.6 : 3.6), T = this.round.target;
     this.board = mode === 'live' ? null : this.round.league ? { at: until, t: 'League night. One nine, and your handicap counts.' } : o.ghost ? { at: until, t: o.ghost.own ? `You shot ${o.ghost.tot} here. Same flags, same wind.` : `${o.ghost.name} shot ${o.ghost.tot} here. Same flags, same wind.${this.round.dots && this.round.dots.me.some(Boolean) ? ` You get ${this.round.dots.me.reduce((a, b) => a + b, 0)}.` : ''}` } : { at: until, t: `The record here is ${low.v}, ${low.who}.${nx && nx.v !== low.v ? ` Next for you: ${nx.name}, ${nx.v}.` : T && T > low.v ? ` Break ${T} and you beat your handicap.` : ''}` };
@@ -964,7 +971,7 @@ class Game {
     this.sfx.bump(0.3);
     if (this.crew) this.crew.getIn();
     if (this.rogue) this.rogue.caught();
-    this.hint('drive', 'Push up to go, down to brake. Your ball is out there somewhere.', 6000);
+    this.hint('drive', `Push up to go, down to brake. ${this.duty ? 'The starter is just down the path.' : 'Your ball is out there somewhere.'}`, 6000);
   }
   getOut(braked) {
     const k = this.cart, s = this.course, v = k.v;
@@ -1642,6 +1649,7 @@ class Game {
 
   mods() {
     const M = this.career.mods(this.club);
+    if (this.round && this.round.clean && this.round.i < 3) M.spin *= 1.08; // somebody wiped the grooves
     if (this.foot) M.power *= 1 - 0.035 * this.weary();
     return M;
   }
@@ -2634,6 +2642,7 @@ class Game {
     // flag comes out for short putts
     if (this.round) this.world.pinFlags[this.round.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
     this.markStep(dt);
+    if (this.lot) this.lot.tick(dt);
     if (this.duty) this.dutyStep(dt);
     if (this.crew) this.crew.tick(dt);
     if (this.ahead) this.ahead.tick(dt);
@@ -2788,7 +2797,7 @@ class Game {
       const mv = st === 'walk' ? this.vel > 0.5 : Math.abs(this.cart.v) > 1;
       if (this.orbitT > 1.4 && mv) this.orbit = damp(this.orbit, 0, 2.2, dt);
       if (this.orbitT > 3 && mv) this.tilt = damp(this.tilt, 0, 1.2, dt);
-      const yaw = st === 'walk' ? this.me.yaw : this.cart.yaw + (this.cart.v < -0.5 ? 0 : 0), P = this.penny, met = st === 'walk' && P && P.chatty && !mv;
+      const yaw = st === 'walk' ? this.me.yaw : this.cart.yaw + (this.cart.v < -0.5 ? 0 : 0), P = this.duty && this.duty.chatty ? { mate: this.duty.guy, chatty: true } : this.penny, met = st === 'walk' && P && P.chatty && !mv;
       // standing at the drink cart the view comes round to take in both of you
       this.visit = damp(this.visit || 0, met ? 1 : 0, 3, dt || 0.016);
       const vk = P && P.mate ? this.visit * 0.42 : 0, px = st === 'walk' ? (vk > 0.01 ? { x: lerp(this.me.x, P.mate.x, vk), z: lerp(this.me.z, P.mate.z, vk) } : this.me) : this.cart;
@@ -2821,6 +2830,14 @@ class Game {
         fov = clamp(((E.h / d) * 57.3) / 0.17, 15, 52);
         this.camYaw = Math.atan2(ux, uz);
         k = kl = 7;
+      }
+      // leaning over an open trunk
+      const W = !mv && this.duty && this.duty.view;
+      if (W) {
+        pos.set(...W.from);
+        look.set(...W.to);
+        fov = lerp(44, 58, T);
+        k = kl = 3.4;
       }
     } else if (this.ball) {
       const [dx, dz] = dir(this.aim), rx = -dz, rz = dx, b = ((st === 'fly' || st === 'done' || st === 'holed') && this.prev) || this.ball, y = c.heightAt(b.x, b.z), putt = this.club.head === 'putter';
@@ -2960,7 +2977,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

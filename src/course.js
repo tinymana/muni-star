@@ -44,6 +44,17 @@ const TREE = {
   palm: { h: 18, cy: 16.8, r: 2.0, rv: 1.7, tr: 0.22 },
 };
 
+// where people park, [x, z, turned how far], and half of how big it is. Nothing grows in there
+export const LOTS = { mulligan: [-87, 266, 0], coyote: [-17, 306, 0], harbor: [-112, 278.5, Math.PI / 2], quarry: [-112, 278.5, Math.PI / 2], lagoon: [-72, 276, Math.PI / 2] };
+export const HALF = [10.55, 9.2];
+const paved = (id, tee) => {
+  const a = LOTS[id];
+  if (!a) return () => false;
+  const c = Math.cos(a[2]), s = Math.sin(a[2]), side = (tee[0] - a[0]) * c - (tee[1] - a[1]) * s > 0 ? 1 : -1;
+  // the lot, and the patch of grass beside it where the carts wait
+  return ([, x, z]) => { const dx = x - a[0], dz = z - a[1], u = dx * c - dz * s, v = dx * s + dz * c; return (Math.abs(u) < HALF[0] + 1 && Math.abs(v) < HALF[1] + 1) || (u * side > 0 && u * side < HALF[0] + 15 && v > -5.5 && v < 9.5); };
+};
+
 export async function loadCourse(id) {
   const base = `assets/courses/${id}/`;
   const [data, hb, p0, p1, p2] = await Promise.all([
@@ -59,6 +70,9 @@ export async function loadCourse(id) {
 export class Course {
   constructor(d, h16, p0, p1, p2) {
     this.data = d;
+    const inLot = paved(d.id, d.holes[0].tee);
+    d.trees = d.trees.filter((t) => !inLot(t));
+    d.small = d.small.filter((t) => !inLot(t));
     [this.x0, this.x1, this.z0, this.z1] = d.bounds;
     this.cell = d.cell;
     this.nx = d.nx;

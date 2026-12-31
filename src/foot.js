@@ -109,7 +109,7 @@ function stitched(name, on) {
 }
 
 // a stand bag, with a towel somebody should wash
-function bag(world, look, m, name) {
+export function golfBag(world, look, m, name) {
   const g = new THREE.Group(), std = (color, roughness = 0.7, metalness = 0, o = {}) => new THREE.MeshStandardMaterial({ color, roughness, metalness, envMap: world.env, envMapIntensity: metalness > 0.4 ? 0.9 : 0.3, ...o });
   const main = std(look.bag, 0.72), trim = std('#17181b', 0.7), rim = std('#17181b', 0.6, 0, { side: THREE.DoubleSide }), steel = std('#c3c8cc', 0.25, 0.9), cloth = std('#ddd6c4', 0.98, 0, { side: THREE.DoubleSide }), stripe = std('#3f6d8c', 0.98, 0, { side: THREE.DoubleSide }), zip = std('#8d9094', 0.4, 0.8);
   const add = (geo, mat, x = 0, y = 0, z = 0, rx = 0, rz = 0, to = g) => {
@@ -210,7 +210,7 @@ export const Afoot = {
   },
   // the bag: on your back, or stood up beside you while you hit
   bagStep() {
-    if (!this.foot) {
+    if (!this.foot && !(this.duty && this.duty.bag)) {
       if (this.sack) this.sack.g.dispose(), (this.sack = null);
       return;
     }
@@ -218,9 +218,9 @@ export const Afoot = {
     if (!m.qChest) return;
     if (!this.sack || this.sack.w !== w || this.sack.man !== m.meshes) {
       if (this.sack) this.sack.g.dispose();
-      this.sack = { ...bag(w, this.career.cart, m, this.career.g.name.split(' ')[0].toUpperCase()), w, man: m.meshes, on: null };
+      this.sack = { ...golfBag(w, this.career.cart, m, this.career.g.name.split(' ')[0].toUpperCase()), w, man: m.meshes, on: null };
     }
-    this.cart.g.visible = false;
+    if (this.foot) this.cart.g.visible = false;
     const B = this.sack, back = st === 'walk' && !this.actQ && this.pose === 'walk';
     B.g.visible = B.strap.visible = m.root.visible || !back;
     if (back) {

@@ -148,6 +148,7 @@ export const Duty = {
   offDuty() {
     const d = this.duty;
     if (!d) return;
+    if (d.kind === 'lot') this.lotOver(d);
     if (d.mate) d.mate.dispose();
     for (const m of [d.ring, d.g, d.cutter]) if (m) m.removeFromParent();
     (d.junk || []).forEach((q) => q.dispose());
@@ -172,6 +173,7 @@ export const Duty = {
   },
   dutyStep(dt) {
     const d = this.duty;
+    if (d.kind === 'lot') return this.lotStep(dt);
     if (d.mate) d.mate.step(dt);
     if (d.kind === 'cut') this.cutLook();
     else this.readLook(dt);

@@ -8,6 +8,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The road to scratch.** The main quest is your own handicap. Nine steps from Hacker to Muni Star, and each one opens something: better clubs, harder courses, the last two to be proved on all six. The number top left on the home page opens it. It says what to shoot next and which regular is just ahead of you.
 - **Getting better takes a career.** What you use gets better a little every round, and after each nine you see what cost you strokes and pick one thing to practise. Every point costs more than the last. Six rounds is a year, and power starts to go after forty. Good hands always show: the golfer makes you more or less forgiving, the swing is yours.
 - **No numbers.** A yardage watch gives front, middle and back, and it stays down until you check it: tap the wrist button, or press Tab. Your golfer looks at the wrist too. Tap the raised watch for the hole map. On the ground there is a red disc at 100, a white one at 150, a blue one at 200, and every sprinkler head has a number on it: stand on one and read it.
+- **The parking lot.** The first round of the day at each course starts at your car. Pop the trunk, get your clubs, hand them to whoever is on the bag drop (five of them, a voice each), then drive down the path and check in with the starter. Tip $2 and they wipe your grooves, which bite a little harder for three holes. Skip is always there. The parked cars change daily and get nicer at the nicer courses. They are the invented makes from FREEWAY KINGS. The moon has no lot.
 - **Cart or walk.** Pick it on the tee sheet. A cart is about a quarter of your green fee. Walk and you save it, your bag goes on your back with your name on it, and it is good for your legs, though older legs lose a little power on the last few holes. "Walk to it" skips the long part. Or buy the rental for $300 in the cart shop, paint it, and never pay for a cart again.
 - **Manners.** Walk away from a divot, a footprint or a ball mark and somebody says something, and the better the course the less it takes. Mulligan lets nearly everything go. The Lagoon and the moon count from the first one, and the marshal has a ticket book. Go back and fix it and all is forgiven. When somebody else is putting first, mark your ball. A clean nine earns you standing.
 - **The rec center.** Your golfer ages a year every six nines, and after 40 the power starts to go. For $3, once between nines, Coach Renfro has a treadmill, a medicine ball and Mrs. Pak. None of it teaches golf: it takes years off your legs, which keeps your power and lets you run further. When your legs turn 65 you get one more nine, a place on the wall, and one thing to teach the next golfer.
@@ -150,6 +151,8 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/sky.js` | Night and rain: light, sky, floodlights, wet ground |
 | `src/rec.js` | The Mulligan Rec Center, three workouts, and the last nine at 65 |
 | `src/mower.js` | Merle, the mower, and what happens to your ball |
+| `src/lot.js` | The parking lot: your car, the bag drop, checking in |
+| `src/car.js` | The cars, and a trunk that opens |
 | `src/foot.js` | Walking: the bag on your back, tired legs, "Walk to it" |
 | `src/manners.js` | Who minds your divots at each course, what it costs, and marking your ball |
 | `src/yards.js` | Yardage discs, 150 stakes and numbered sprinkler heads |
@@ -173,6 +176,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/shift.py folder assets/audio` cuts the second woman on each drink cart (`src/shift.js`).
 - `tools/fab.py folder assets/audio` cuts Fabrizio. Run it after the staff.
 - `tools/rec.py folder assets/audio` cuts Coach Renfro and Mrs. Pak at the rec center (`src/rec.js`).
+- `tools/lot.py folder assets/audio` cuts the five people on the bag drop (`src/lot.js`).
 - `tools/manners.py folder assets/audio` cuts what the regulars say about your manners (`src/manners.js`).
 - `tools/merle.py folder assets/audio` cuts Merle (`src/mower.js`).
 - `tools/chip.py folder assets/audio` cuts Chip Pemberton (`src/cause.js`).

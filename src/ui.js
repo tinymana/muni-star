@@ -472,7 +472,7 @@ export class Menus {
 
   // which game to play, once you are standing on the course
   games() {
-    const G = this.g, m = G.career.g.money, c = courseInfo(G.course.id), go = (mode) => G.startRound(mode), skin = 20 * c.k, fee = 100 * c.k, u = G.today(c.id);
+    const G = this.g, m = G.career.g.money, c = courseInfo(G.course.id), go = (mode) => G.viaLot(() => G.startRound(mode)), skin = 20 * c.k, fee = 100 * c.k, u = G.today(c.id);
     G.weather(); // back to today, whatever the last round was played in
     const acts = h('div', { class: 'stack' }), slot = this.slots(c.id, (at, cost, short) => { G.slot = at; const no = at === undefined, left = m - cost; acts.replaceChildren(
         h('button', { class: 'btn go', disabled: no, onclick: () => go('casual') }, 'Play for the record'),
@@ -505,7 +505,7 @@ export class Menus {
       box.replaceChildren(seg(Object.entries(GAMES).map(([k, [t]]) => [k, t]), kind, (k) => { kind = C.d.game = k; }), h('p', {}, GAMES[kind][1]),
         h('h2', { style: 'margin-top:20px' }, 'Strokes'), seg([[1, 'Use handicaps'], [0, 'Straight up']], on ? 1 : 0, (k) => { C.d.strokes = k; }),
         h('p', {}, !on ? `Nobody gets anything. Beat ${who} this way and it counts toward the champion polo.` : H === null ? 'Finish nine first and you have a handicap. Until then it is straight up.' : !d ? `You and ${who} play to the same number. No strokes.` : n[0] ? `${who} gives you ${n[0]}, ${holesOf(d[0])}.` : `You give ${who} ${n[1]}, ${holesOf(d[1])}.`),
-        h('button', { class: 'btn go wide', style: 'margin-top:14px', onclick: () => G.startRound('match', { who: [q], game: kind, round: { wager: s } }) }, kind === 'nassau' ? `Tee off, three bets of $${nassau(s)}` : `Tee off for $${s}`),
+        h('button', { class: 'btn go wide', style: 'margin-top:14px', onclick: () => G.viaLot(() => G.startRound('match', { who: [q], game: kind, round: { wager: s } })) }, kind === 'nassau' ? `Tee off, three bets of $${nassau(s)}` : `Tee off for $${s}`),
         h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => this.locals() }, 'Somebody else'));
     };
     this.page(q.name, h('p', {}, `${q.tag}.${r ? ` You have won ${r.w} and lost ${r.l}.` : ''}`), box);
