@@ -25,6 +25,7 @@ import { Temper, Fuss } from './temper.js';
 import { Wild } from './wild.js';
 import { Unruly } from './unruly.js';
 import { Customs } from './customs.js';
+import { Picker } from './picker.js';
 import { Finds, Wrong } from './finds.js';
 import { chipOf } from './locals.js';
 import { Ahead } from './ahead.js';
@@ -441,7 +442,8 @@ class Game {
     if (this.wild) this.wild.dispose();
     if (this.rogue) this.rogue.dispose();
     if (this.stake) this.stake.dispose();
-    this.stake = this.egg = null;
+    if (this.picker) this.picker.dispose();
+    this.stake = this.egg = this.picker = null;
     this.rogue = this.wild = this.town = this.story = this.finds = this.wrong = this.temper = this.stuck_ = null;
     if (this.ring) this.hangUp();
     this.unchat();
@@ -2197,6 +2199,7 @@ class Game {
     this.held = null;
     this.cart.place(t[0] - 3.2, t[1] + 4.5, 0.5);
     this.hud(true);
+    if (!LITE) this.picker = new Picker(this);
     this.rangeClub = this.rangeClub ?? 6;
     this.lastCarry = null;
     this.putBall(true);
@@ -2207,7 +2210,9 @@ class Game {
   rangeShot() {
     const s = this.sim, f = s.firstLand || s, y = toYards(Math.hypot(f.x - this.prev.x, f.z - this.prev.z));
     this.lastCarry = Math.round(y);
-    if (this.fullSwing) {
+    if (this.rang === this.shot) {
+      // the cart was in the way of that one, so it says nothing about the club
+    } else if (this.fullSwing) {
       // a short or long pull is scaled back to what a clean full swing would have carried
       const id = this.club.id + BOOK[this.shape], b = this.career.logRange(id, y / clamp(this.sw.top, 0.9, 1.12)), k = this.shape === 'normal' ? '' : `${SHAPES[this.shape].t}, `;
       this.say(b.length < 3 ? `${k}${k ? this.club.name.toLowerCase() : this.clubName(this.ci)}, ${Math.round(y)}. Hit ${3 - b.length} more to trust it.` : `Book says ${this.career.yardage(id)}${k ? ` for a ${this.shape}` : ''}.`);
@@ -2493,6 +2498,7 @@ class Game {
     if (this.temper) this.temper.tick(dt);
     if (this.wild) this.wild.tick(dt);
     if (this.rogue) this.rogue.tick(dt);
+    if (this.picker) this.picker.tick(dt);
     this.feltStep();
     this.eggStep(dt);
     this.stakeStep(dt);

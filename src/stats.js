@@ -29,6 +29,7 @@ Object.assign(Menus.prototype, {
       head('Out there'),
       h('div', { class: 'trio' }, cell(num(g.steps), 'Steps'), cell(miles(g.walk, true), 'Miles walked'), cell(num(g.fixed), 'Repairs made')),
       h('div', { class: 'trio' }, cell(num(g.snacks), 'From the drink cart'), cell(`$${num(g.tips)}`, 'In drink cart tips'), G.caller === 'none' || G.caller === 'guys' ? cell(num(g.lines), 'Lines you tried') : cell(num(g.calls), 'Calls from home')),
+      h('div', { class: 'trio' }, cell(num(g.pick), 'Range cart hits'), cell(num(g.dunk), g.dunk === 1 ? 'Cart in the lake' : 'Carts in the lake'), cell(num(C.kinds), 'Kinds of ball found')),
       h('p', {}, 'Finished rounds only. It all starts over with your next golfer.'));
   },
 });

@@ -119,6 +119,7 @@ export class Unruly {
     K.gone = true;
     this.under = { t: 0, n: 0, x: K.x, z: K.z, v: K.v };
     this.r.sunk++;
+    G.career.g.dunk = (G.career.g.dunk || 0) + 1;
     G.sfx.splash();
     this.sound('sink', 0.9);
   }

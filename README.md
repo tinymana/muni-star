@@ -35,6 +35,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Night and rain.** Pick either or both before you tee off. Floodlights, glowing balls, soft ground, and better pay. Hosts pick for friends and tournaments.
 - **Levels.** Ten at every course, sixty in all, earned only by playing there. Thirty stat points along the way, six rewards a course (tracers, paint, horns, a discount, an extra spin, local knowledge) and a gold ball at sixty. All gone when you retire.
 - **Career stats.** Aces down to doubles, fairways, greens, putts, longest drive and putt, matches, money, records held and steps walked, all on one page.
+- **It opens up slowly.** The season and the cart shop open after your first nine, jobs and green fees start with your third round, and crews and tournaments open after your third nine.
 - **The handicap card.** You have a handicap from your first nine, and it settles after three. Every nine you finish is kept: how your handicap has moved, your last ten rounds, fairways, greens and putts, and your best and average on every hole. The hole you are standing on shows on the raised watch.
 - **The group ahead.** On your own, two of the regulars are out in front of you. Wait for them, or play through. Hit into them and you owe a hot dog.
 - **Real people.** When you play on your own, everybody else playing that course right now is out there with you. The three nearest you get a body, and you see them walk, drive and swing. Nobody waits and nobody can touch your ball. Walk up to say hi, or play along together: finish three holes or more with somebody and it pays. No chat, only faces, waves and moves. When their owners are away, golfers other people made can turn up as the group ahead. Turn it all off at the bottom of the home page.
@@ -43,6 +44,12 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **One thing a hole.** Everything that can happen in a round (the drink cart, the call from home, a slow group, a lost ball, a wedge somebody forgot) is dealt out on the first tee, one to a hole at most, and saved with the round. On pace for the course record from the sixth on, nobody bothers you. Tournaments have none of it.
 - **Fore!** When your ball is heading at the group in front, a button comes up for as long as it would help. Yell and they duck. Do not, and the first one costs you a hot dog, the second gets one hit back at you and no more playing through, and the third brings the course marshal: pay the fine, try to talk your way out of it, or be walked off with no card. Leaning on the horn counts too. They start every round in a good mood, but the regulars you hit remember it the next time you play them.
 - **Animals.** One a round at most, and none of them cost you a stroke. Mulligan has ducks: feed them and they follow you for two holes. A coyote or a gull takes your ball and drops it a few steps to the side, the same distance out. On the moon a flying saucer does it. The Quarry has a goat that stands on your ball, and at the Lagoon Brenda the alligator lies down next to it until you throw her a snack or lean on the horn.
+- **The cart has a mind of its own.** Step out while it is still moving on a hill and it rolls away. Catch it, or it stops when it stops, and sometimes that is in the lake: towing costs $30 times what the course is worth, and it squeaks for the next hole. It beeps when it backs up, and friends hear it. In the rain there are puddles on the path that it slides through, and now and then a sprinkler comes on beside a fairway.
+- **Faces.** Tap one and your golfer acts it out: tips the cap, puts the club up, laughs, slumps, grabs his head, or does the duck. With company the button is always there. On your own it shows for a few seconds after each shot.
+- **Breakfast ball.** In a match or skins against the regulars, a bad first tee shot gets you one more from the starter. The round stays off the record board.
+- **Hole in one.** $500 times what the course is worth, less a drink for everybody in the bar, and your name in brass on the wall. Put $5 a round in the ace pot at the starter's page and you win that too. Everybody who is logged in shares one pot.
+- **The stake.** On the longest hole of every course a stake stands where the longest drive finished, with the holder's name on it.
+- **The range cart** picks up the balls. Hitting it pays five times a day.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
 - **The wall.** Every golfer you retire hangs there for good, with their final level and the courses they finished.
@@ -103,6 +110,9 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/town.js` | Real people on your course, and playing along with one |
 | `src/plan.js` | Deals out what happens on which hole |
 | `src/temper.js` | Fore, the mood of the group in front, and the marshal |
+| `src/unruly.js` | The cart rolling away, the reverse beeper, puddles and the sprinkler |
+| `src/customs.js` | Breakfast balls, holes in one, the ace pot and the longest-drive stake |
+| `src/picker.js` | The cart on the range |
 | `src/beasts.js`, `src/wild.js` | The animals, and what they do |
 | `src/bag.js`, `src/finds.js` | Your balls, everybody else's, the shelf, the wrong ball, and things people leave behind |
 | `src/cause.js`, `src/muni.js`, `src/works.js` | Saving the muni: the story, how you play it, and the sign and improvements on the course |
@@ -123,7 +133,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/practice.js` | Practice green |
 | `src/react.js` | Emoji reactions |
 | `src/merch.js`, `src/studio.js` | Pro shop goods and their product pictures |
-| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql`, `db/fund.sql` | The database, run in that order in the Supabase SQL editor |
+| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql`, `db/fund.sql`, `db/ace.sql` | The database, run in that order in the Supabase SQL editor |
 | `src/audio.js` | Effects, the starter's voice, ambience and music. `LINES` holds what he says |
 
 `dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.
