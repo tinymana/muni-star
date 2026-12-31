@@ -17,6 +17,7 @@ import { miles } from './history.js';
 import { faceOf } from './faces.js';
 import { Phone } from './call.js';
 import { Penny } from './penny.js';
+import { Town, together, folks } from './town.js';
 import { Ahead } from './ahead.js';
 import { $, h, Pad, Stick, Watch, Menus, firstLook } from './ui.js';
 import { Sfx } from './audio.js';
@@ -97,6 +98,7 @@ class Game {
     if (r.getContext().isContextLost()) throw new Error('3D graphics stopped');
     this.menus.title();
     this.pull();
+    folks(this);
     this.loading(false);
     r.setAnimationLoop(() => this.tick());
     this.live = true;
@@ -404,6 +406,7 @@ class Game {
   honk() {
     if (this.state !== 'drive' && this.state !== 'garage') return;
     if (this.crew && this.crew.say) this.crew.say({ k: 'q' });
+    if (this.town) this.town.say({ k: 'q' });
     this.sfx.horn(this.cart.skin.on.horn);
   }
 
@@ -416,6 +419,8 @@ class Game {
     if (this.penny) this.penny.dispose();
     if (this.host) this.host.dispose();
     if (this.alive) this.alive.dispose();
+    if (this.town) this.town.dispose();
+    this.town = null;
     if (this.ring) this.hangUp();
     this.unchat();
     this.crew = this.ahead = this.penny = this.host = this.alive = null;
@@ -733,6 +738,9 @@ class Game {
     this.alive = r && !r.cup && !LITE ? new Alive(this) : null;
     if (this.ahead) this.ahead.dispose();
     this.ahead = r && !this.crew && !r.cup && ['casual', 'open'].includes(r.mode) && !LITE && this.world.quality > 0.6 ? new Ahead(this) : null;
+    // and some of them are real
+    if (this.town) this.town.dispose();
+    this.town = r && !r.cup && ['casual', 'open', 'skins', 'match'].includes(r.mode) && !LITE && this.career.d.town !== 0 && navigator.onLine !== false ? new Town(this) : null;
   }
 
   // the round is saved after every shot, so a phone call does not cost you a record
@@ -982,6 +990,8 @@ class Game {
     const p2 = this.penny && this.penny.near(p, st) && (st === 'walk' || Math.abs(this.cart.v) < 2.2) ? () => this.penny.menu() : null;
     this.dFn = st === 'drive' ? p2 : null;
     if (p2 && !a) [a, fa] = ['Drink cart', p2];
+    const met = st === 'walk' && !a && this.town && !this.town.open && this.town.close;
+    if (met) [a, fa] = ['Say hi', () => this.town.menu(met)];
     if (!a && b) [a, fa, b, fb] = [b, fb, null, null];
     this.action(a, fa, b, fb);
     // on a keyboard, E takes the next step: a club if you still need one, then the ball, then the cart
@@ -1585,7 +1595,9 @@ class Game {
     if (this.mode === 'range') this.sim.cup = false;
     this.sim.place(b.x, b.z);
     this.sim.launch(l, this.shot);
-    if (this.crew) this.crew.shot({ ci: this.ci, aim: this.aim, top: this.sw.top, l, id: this.shot, w, tee: this.lie === S.TEE, cup: this.career.cup(this.toPin), from: { ...b } });
+    const told = { ci: this.ci, aim: this.aim, top: this.sw.top, l, id: this.shot, w, tee: this.lie === S.TEE, cup: this.career.cup(this.toPin), from: { ...b } };
+    if (this.crew) this.crew.shot(told);
+    if (this.town) this.town.shot(told);
     const p = simulate(c, b, l, w, { trees: true, shotId: this.shot, every: 30, cup: false }), slip = clamp(Math.abs(dev) - 0.035, 0, 0.7) * Math.sign(dev) * (putt ? 1 : this.mods().dev);
     if (!putt && !auto && this.sw.top > 0.8) this.career.swung([+tempo.toFixed(2), +slip.toFixed(2), +this.sw.top.toFixed(2)]);
     this.fly = { how: { tempo, slip, top: this.sw.top, jump, strike }, t: 0, putt, fromTee: this.lie === S.TEE, first: this.strokes === 1, d0: this.toPin, near: putt || Math.hypot(p.rest.x - b.x, p.rest.z - b.z) < 32, dir: { x: Math.sin(this.aim), z: -Math.cos(this.aim) }, spins: 0, tree: false, dev, apex: p.apex, path: [[b.x, c.heightAt(b.x, b.z) + 0.03, b.z]] };
@@ -1621,6 +1633,7 @@ class Game {
     const up = Math.abs(dy) > Math.abs(dx), b = up ? Math.sign(dy) : 0, s = up ? 0 : Math.sign(dx);
     this.sim.addSpin(b, s);
     if (this.crew) this.crew.spin(this.sim.tick, b, s);
+    if (this.town) this.town.spin(this.sim.tick, b, s);
     this.sfx.spin(f.spins);
     if (navigator.vibrate) navigator.vibrate(12);
     this.spinShow(b, s);
@@ -1770,6 +1783,7 @@ class Game {
       this.brag.rest(d, surf, yds);
     }
     if (this.crew) this.crew.rest(this.ball.x, this.ball.z, 'rest');
+    if (this.town) this.town.rest(this.ball.x, this.ball.z);
     if (this.tooMany()) return;
     this.putBall(false);
     this.keep();
@@ -1831,6 +1845,7 @@ class Game {
     $('#club').hidden = true;
     this.action();
     this.card();
+    if (this.town) this.town.holedOut(s);
     if (this.crew) this.crew.holedOut(s);
     else this.tally();
   }
@@ -1931,6 +1946,8 @@ class Game {
     // further down the road, or past somebody on it
     const ups = C.stepUp(), opened = ups.filter((q) => q.course).map((q) => courseInfo(q.course)), passed = hWas === null || hc.now === null ? [] : LADDER.filter((q) => q.i < hWas && q.i >= hc.now);
     ups.forEach((q) => lines.unshift(`You are a ${q.t} now. ${q.course ? `${courseInfo(q.course).name} is open.` : q.open}`));
+    const shared = together(r);
+    if (shared >= 3) lines.push(`${shared} holes with ${r.pal.name === 'Guest' ? 'a guest' : r.pal.name}, $${C.earn(shared * 5 * info.k)}.`);
     if (passed.length) lines.push(`On paper, you are better than ${passed.map((q) => q.name).join(' and ')} now.`);
     const learnt = C.learned(r.use || {}, info.k);
     if (C.has('lucky') && Math.random() < 0.4) {
@@ -1958,7 +1975,8 @@ class Game {
     if (this.penny) this.penny.dispose();
     if (this.host) this.host.dispose();
     if (this.alive) this.alive.dispose();
-    this.ahead = this.penny = this.host = this.alive = null;
+    if (this.town) this.town.dispose();
+    this.ahead = this.penny = this.host = this.alive = this.town = null;
     this.state = 'card';
     this.hud(false);
     this.sfx.setScene('menu');
@@ -2025,6 +2043,7 @@ class Game {
     if (post.was !== null && tot < post.was) L.push(['Your best here', 30]);
     if (/^You beat /.test(head)) L.push(['Beat a local', 40]);
     if (head === 'City champion') L.push(['Won the Open', 80]);
+    if (together(r) >= 3) L.push(['Good company', 20]);
     return L;
   }
 
@@ -2339,6 +2358,7 @@ class Game {
     this.markStep(dt);
     if (this.crew) this.crew.tick(dt);
     if (this.ahead) this.ahead.tick(dt);
+    if (this.town) this.town.tick(dt);
     if (this.penny) this.penny.tick(dt);
     if (this.host) this.host.tick(dt);
     if (this.alive) this.alive.tick(dt);

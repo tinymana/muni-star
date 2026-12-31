@@ -6,6 +6,7 @@ import { short, GIMME } from './crew.js';
 import { CLUBS } from './physics.js';
 import { STOCK } from './garage.js';
 import { THEIRS } from './markers.js';
+import { asPlayer } from './town.js';
 import { clamp } from './util.js';
 
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -27,15 +28,21 @@ export class Ahead {
     const r = G.round, A = r.ahead || (r.ahead = { who: null, skip: 0, slow: pickSlow(G.course.holes) });
     this.A = A;
     G.sfx.people(G.course.id);
-    if (!A.who) A.who = shuffle(localsOf(G.course.id)).slice(0, 2).map((w) => [G.course.id, w.id]);
+    if (!A.who) {
+      A.who = shuffle(localsOf(G.course.id)).slice(0, 2).map((w) => [G.course.id, w.id]);
+      // golfers other people made go round too
+      const F = shuffle(G.folk || []);
+      if (F.length > 1 && Math.random() < 0.6) A.who = F.slice(0, 2).map((q) => ['@', q.n, q]);
+      else if (F.length) A.who[1] = ['@', F[0].n, F[0]];
+    }
     this.meet();
   }
   meet() {
     const G = this.G;
     (this.P || []).forEach((p) => p.mate.dispose());
-    this.P = this.A.who.map(([c, id], i) => {
-      const w = localsOf(c).find((q) => q.id === id) || localsOf(c)[i];
-      return { w, home: c === G.course.id, name: short(w.name), n: 0, done: true, ball: null, mate: new Mate(G, { name: short(w.name), look: w.look, seat: i + 1, color: BALLS[i + 1], mark: markFor(w), mk: THEIRS[w.id], cart: i ? null : STOCK, near: 75 }) };
+    this.P = this.A.who.map(([c, id, made], i) => {
+      const w = c === '@' ? asPlayer(made) : localsOf(c).find((q) => q.id === id) || localsOf(c)[i];
+      return { w, home: c === G.course.id, name: w.id ? short(w.name) : w.name, n: 0, done: true, ball: null, mate: new Mate(G, { name: w.id ? short(w.name) : w.name, look: w.look, seat: i + 1, color: BALLS[i + 1], mark: w.id ? markFor(w) : null, mk: w.id ? THEIRS[w.id] : w.mk, cart: i ? null : STOCK, near: 75 }) };
     });
     this.P.forEach((p) => (p.mate.sight = 320));
     this.P.forEach((p) => {
@@ -418,7 +425,10 @@ export class Ahead {
   }
   // out loud if they are from here, on screen either way
   call(p, k, t, more = '') {
-    const G = this.G, line = TALK[p.w.id][k], far = p.mate.far();
+    const G = this.G, far = p.mate.far();
+    // they are not here to talk
+    if (!p.w.id) return void G.say(k === 'wave' && t ? t : `${p.name} ${{ wave: 'waves you up', fore: 'ducks', you: 'claps' }[k] || 'nods'}.${more}`, 3000);
+    const line = TALK[p.w.id][k];
     if (p.home) G.sfx.local(p.w.id, k, clamp(1.1 - far / 220, 0.4, 1));
     G.say(k === 'wave' && t && !p.home ? t : `${p.name}: ${line}${more}`, 2200 + line.length * 55);
   }

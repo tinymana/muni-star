@@ -38,6 +38,7 @@ export const Routine = {
     this.mv = { id, t: 0, show };
     this.mvNext = null;
     if (!show && this.crew && this.crew.say) this.crew.say({ k: 'mv', m: id });
+    if (!show && this.town) this.town.say({ k: 'mv', m: id });
   },
   // in a moment, once whatever is going on has settled
   soon(slot, wait) {

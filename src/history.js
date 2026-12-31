@@ -67,6 +67,7 @@ export const Memory = {
     L.length = Math.min(L.length, KEEP);
     const now = this.handicap, best = now !== null && L.filter((x) => !x.x).length >= 3 && (low === null || now < low);
     if (best) this.g.low = now;
+    this.g.hc = now;
     const P = this.g.proof || (this.g.proof = {}), was9 = P[q.c], here = diff(e);
     if (!q.redo && (was9 === undefined || here < was9)) P[q.c] = Math.round(here * 10) / 10;
     this.save();

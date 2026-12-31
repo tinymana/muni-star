@@ -54,6 +54,7 @@ export const Trouble = {
     this.flat = undefined;
     this.keep();
     if (this.crew) this.crew.rest(p.x, p.z, 'rest');
+    if (this.town) this.town.rest(p.x, p.z);
     if (hyp(p.x - this.me.x, p.z - this.me.z) < 13) return this.address();
     this.found = true;
     this.me.yaw = Math.atan2(p.x - this.me.x, p.z - this.me.z);

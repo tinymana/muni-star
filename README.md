@@ -37,6 +37,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Career stats.** Aces down to doubles, fairways, greens, putts, longest drive and putt, matches, money, records held and steps walked, all on one page.
 - **The handicap card.** You have a handicap from your first nine, and it settles after three. Every nine you finish is kept: how your handicap has moved, your last ten rounds, fairways, greens and putts, and your best and average on every hole. The hole you are standing on shows on the raised watch.
 - **The group ahead.** On your own, two of the regulars are out in front of you. Wait for them, or play through. Hit into them and you owe a hot dog.
+- **Real people.** When you play on your own, everybody else playing that course right now is out there with you. The three nearest you get a body, and you see them walk, drive and swing. Nobody waits and nobody can touch your ball. Walk up to say hi, or play along together: finish three holes or more with somebody and it pays. No chat, only faces, waves and moves. When their owners are away, golfers other people made can turn up as the group ahead. Turn it all off at the bottom of the home page.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
 - **The wall.** Every golfer you retire hangs there for good, with their final level and the courses they finished.
@@ -94,6 +95,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/cart.js` | Cart physics |
 | `src/locals.js`, `src/crew.js` | The 18 regulars, what they say, and matches against them |
 | `src/mates.js`, `src/live.js` | Anybody else on the course, and live play with friends |
+| `src/town.js` | Real people on your course, and playing along with one |
 | `src/net.js`, `src/online.js` | Log-in, saving, tournaments, the live line between phones |
 | `src/board.js` | The record board every phone shares |
 | `src/fab.js` | Fabrizio: his lines and his wardrobe |
@@ -111,7 +113,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/practice.js` | Practice green |
 | `src/react.js` | Emoji reactions |
 | `src/merch.js`, `src/studio.js` | Pro shop goods and their product pictures |
-| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql` | The database, run in that order in the Supabase SQL editor |
+| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql` | The database, run in that order in the Supabase SQL editor |
 | `src/audio.js` | Effects, the starter's voice, ambience and music. `LINES` holds what he says |
 
 `dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.

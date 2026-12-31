@@ -9,7 +9,7 @@ const BACK = [[1, 0], [0, 1], [2, 3], [2, 3], [4, 0], [5, 5]];
 export const React = {
   // the button is there whenever somebody else is
   reactBar() {
-    const on = !!this.crew && !!this.round && !$('#hud').hidden;
+    const on = (!!this.crew || !!(this.town && this.town.emo)) && !!this.round && !$('#hud').hidden;
     $('#emo').hidden = !on;
     this.faces_(false);
   },
@@ -30,10 +30,11 @@ export const React = {
   react(i) {
     const now = performance.now();
     this.faces_(false);
-    if (!this.crew || now - (this.reactAt || -1e9) < 900) return;
+    if ((!this.crew && !this.town) || now - (this.reactAt || -1e9) < 900) return;
     this.reactAt = now;
     this.showFace('You', i);
-    if (this.crew.react) this.crew.react(i);
+    if (this.crew && this.crew.react) this.crew.react(i);
+    if (this.town) this.town.say({ k: 'e', e: i });
   },
   // a pill down the side with their name, and one over their head if you can see them
   showFace(name, i, mate) {
