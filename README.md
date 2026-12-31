@@ -42,6 +42,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Balls.** You start with a dozen, and the lake and the fence keep what they catch. The shop sells more. Run out and you play a range ball, five percent shorter. You find one or two of other people's every nine, 50 kinds for the shelf, the regulars' own among them: give those back or make an enemy. Now and then one is lying right by yours. Hit it and that is two strokes.
 - **One thing a hole.** Everything that can happen in a round (the drink cart, the call from home, a slow group, a lost ball, a wedge somebody forgot) is dealt out on the first tee, one to a hole at most, and saved with the round. On pace for the course record from the sixth on, nobody bothers you. Tournaments have none of it.
 - **Fore!** When your ball is heading at the group in front, a button comes up for as long as it would help. Yell and they duck. Do not, and the first one costs you a hot dog, the second gets one hit back at you and no more playing through, and the third brings the course marshal: pay the fine, try to talk your way out of it, or be walked off with no card. Leaning on the horn counts too. They start every round in a good mood, but the regulars you hit remember it the next time you play them.
+- **Animals.** One a round at most, and none of them cost you a stroke. Mulligan has ducks: feed them and they follow you for two holes. A coyote or a gull takes your ball and drops it a few steps to the side, the same distance out. On the moon a flying saucer does it. The Quarry has a goat that stands on your ball, and at the Lagoon Brenda the alligator lies down next to it until you throw her a snack or lean on the horn.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
 - **The wall.** Every golfer you retire hangs there for good, with their final level and the courses they finished.
@@ -102,6 +103,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/town.js` | Real people on your course, and playing along with one |
 | `src/plan.js` | Deals out what happens on which hole |
 | `src/temper.js` | Fore, the mood of the group in front, and the marshal |
+| `src/beasts.js`, `src/wild.js` | The animals, and what they do |
 | `src/bag.js`, `src/finds.js` | Your balls, everybody else's, the shelf, the wrong ball, and things people leave behind |
 | `src/cause.js`, `src/muni.js`, `src/works.js` | Saving the muni: the story, how you play it, and the sign and improvements on the course |
 | `src/net.js`, `src/online.js` | Log-in, saving, tournaments, the live line between phones |

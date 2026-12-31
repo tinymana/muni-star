@@ -155,7 +155,7 @@ export class Finds {
   rest(b) {
     const G = this.G, r = this.r, P = G.planned() || {}, c = G.course, i = G.round.i, sf = c.surfaceAt(b.x, b.z);
     if (sf === S.GREEN || hyp(b.x - c.pin.x, b.z - c.pin.z) < 24 || r.L.some((q) => q.i === i && !q.thing)) return;
-    const due = (P.ball || []).includes(i), wrong = r.wrong > 0 && sf === S.ROUGH && G.strokes > 0 && hyp(b.x - G.me.x, b.z - G.me.z) > 45 && !due;
+    const due = (P.ball || []).includes(i), wrong = r.wrong > 0 && sf === S.ROUGH && G.strokes > 0 && hyp(b.x - G.me.x, b.z - G.me.z) > 45 && !due && P.wild !== i;
     if (!due && !wrong) return;
     // on the way to it for a ball you find, and closer still for one you could take for your own
     const back = Math.atan2(G.me.x - b.x, G.me.z - b.z), rough = sf === S.ROUGH;
@@ -436,7 +436,7 @@ export const Wrong = {
   },
   // reach for whatever is lying there
   grab() {
-    const q = this.state === 'walk' && this.finds && this.finds.tag(this.me);
+    const q = this.state === 'walk' && ((this.finds && this.finds.tag(this.me)) || (this.wild && this.wild.tag(this.me)));
     if (q) q.go();
     return !!q;
   },

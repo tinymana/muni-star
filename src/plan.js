@@ -21,17 +21,17 @@ export function plan(G) {
     return i;
   }, all = H.map((q, i) => i), span = (a, b) => all.slice(a, b + 1), long = (L) => L.filter((i) => H[i].par > 3);
   // the drink cart. With nobody waiting at home it comes round once more
-  const free = ['none', 'guys'].includes(G.caller);
+  const free = ['none', 'guys'].includes(G.caller), old = C.seasoned;
+  // animals are fussier than anybody about where they will be seen, so they go first
+  if (old && !LITE && r.mode !== 'live' && Math.random() < 0.8) P.wild = put(HAUNTS(G.course).filter((i) => i > 0));
   P.cart = (free ? [span(1, 2), span(4, 5), span(7, 7)] : [span(1, 3), span(5, 7)]).map(put).filter((i) => i >= 0);
   if (r.mode === 'live') return P;
-  const old = C.seasoned;
   // one lost ball, sometimes two. That is about what anybody finds
   const balls = Math.random() < 0.68 ? 1 : 2;
   if (old && !G.crew) P.slow.push(put(long(span(1, 8))));
   if (CALLERS[G.caller][1]) P.call = put(span(3, 6));
   for (let k = 0; k < balls; k++) P.ball.push(put(long(span(old ? 1 : 4, 8))));
   if (old && !LITE) {
-    if (Math.random() < 0.8) P.wild = put(HAUNTS(G.course).filter((i) => i > 0));
     if (Math.random() < 0.5) P.left = put(span(1, 7));
     P.wrong = Math.random() < 0.5 ? 1 : 0;
     // a second slow hole, only when there is one nobody wants

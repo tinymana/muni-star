@@ -22,6 +22,7 @@ import { Muni, Story } from './muni.js';
 import { MATES } from './cause.js';
 import { Plans } from './plan.js';
 import { Temper, Fuss } from './temper.js';
+import { Wild } from './wild.js';
 import { Finds, Wrong } from './finds.js';
 import { chipOf } from './locals.js';
 import { Ahead } from './ahead.js';
@@ -416,6 +417,7 @@ class Game {
     if (this.crew && this.crew.say) this.crew.say({ k: 'q' });
     if (this.town) this.town.say({ k: 'q' });
     if (this.temper && this.state === 'drive') this.temper.honk();
+    if (this.wild && this.state === 'drive') this.wild.honk();
     this.sfx.horn(this.cart.skin.on.horn);
   }
 
@@ -432,7 +434,8 @@ class Game {
     if (this.story) this.story.dispose();
     if (this.finds) this.finds.dispose();
     if (this.temper) this.temper.dispose();
-    this.town = this.story = this.finds = this.wrong = this.temper = this.stuck_ = null;
+    if (this.wild) this.wild.dispose();
+    this.wild = this.town = this.story = this.finds = this.wrong = this.temper = this.stuck_ = null;
     if (this.ring) this.hangUp();
     this.unchat();
     this.crew = this.ahead = this.penny = this.host = this.alive = null;
@@ -760,6 +763,8 @@ class Game {
     this.finds = r && !r.cup && ['casual', 'open', 'skins', 'match'].includes(r.mode) ? new Finds(this) : null;
     if (this.temper) this.temper.dispose();
     this.temper = this.ahead ? new Temper(this) : null;
+    if (this.wild) this.wild.dispose();
+    this.wild = r && this.finds && !LITE && r.plan.wild >= 0 ? new Wild(this) : null;
   }
 
   // the round is saved after every shot, so a phone call does not cost you a record
@@ -841,6 +846,7 @@ class Game {
     if (this.alive) this.alive.hole(i);
     if (this.finds) this.finds.hole(i);
     if (this.temper) this.temper.hole(i);
+    if (this.wild) this.wild.hole(i);
     this.card();
   }
 
@@ -1011,6 +1017,7 @@ class Game {
         // there are two of them down there. The nearer one is the one you are about to hit
         const other = !putt && this.finds && this.finds.trap(p, have);
         if (other) [a, fa] = ['Play it', have ? () => this.playWrong(other) : no];
+        if (a && this.wild && this.wild.blocked) a = fa = null;
       }
     }
     if (st === 'walk' && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 22) [b, fb] = ['Drive', () => this.getIn()];
@@ -1449,7 +1456,7 @@ class Game {
       t.e.style.setProperty('--ax', `${clamp(t.on - t.x, 22 - t.half, t.half - 22)}px`);
     };
     let bag = null, fix = null, got = null;
-    const thing = st === 'walk' && this.finds ? this.finds.tag(this.me) : null, E = $('#tagFind');
+    const thing = st === 'walk' ? (this.finds && this.finds.tag(this.me)) || (this.wild && this.wild.tag(this.me)) : null, E = $('#tagFind');
     E.hidden = !thing;
     if (thing) {
       if (E.textContent !== thing.t) E.textContent = thing.t;
@@ -1837,6 +1844,7 @@ class Game {
     if (this.tooMany()) return;
     this.putBall(false);
     if (this.finds) this.finds.rest(this.ball);
+    if (this.wild) this.wild.rest(this.ball);
     this.keep();
     const g = Math.hypot(this.ball.x - this.me.x, this.ball.z - this.me.z);
     if (g < 13 || (f.near && g < 26 && c.surfaceAt(this.ball.x, this.ball.z) === S.GREEN)) return this.address();
@@ -2048,7 +2056,8 @@ class Game {
     if (this.story) this.story.dispose();
     if (this.finds) this.finds.dispose();
     if (this.temper) this.temper.dispose();
-    this.temper = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
+    if (this.wild) this.wild.dispose();
+    this.wild = this.temper = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
     this.state = 'card';
     this.hud(false);
     this.sfx.setScene('menu');
@@ -2445,6 +2454,7 @@ class Game {
     if (this.story) this.story.tick(dt);
     if (this.finds) this.finds.tick(dt);
     if (this.temper) this.temper.tick(dt);
+    if (this.wild) this.wild.tick(dt);
     if (this.penny) this.penny.tick(dt);
     if (this.host) this.host.tick(dt);
     if (this.alive) this.alive.tick(dt);
@@ -2598,6 +2608,16 @@ class Game {
       fov = lerp(52, 62, T) + (st === 'drive' ? clamp(this.cart.v, 0, 11) * 0.8 : 0);
       k = st === 'walk' ? 9 : 11;
       kl = 11;
+      // something is up to something over there. Standing still, you look at it past your own shoulder. Walk, and you are back behind yourself
+      const E = !mv && !this.stuck_ && this.eye;
+      if (E) {
+        const d = Math.hypot(E.x - px.x, E.z - px.z) || 1, ux = (E.x - px.x) / d, uz = (E.z - px.z) / d, sd = st === 'walk' ? 0.8 : 1.7;
+        pos.set(px.x - ux * 0.9 - uz * sd, y + (st === 'walk' ? 1.78 : 2.2), px.z - uz * 0.9 + ux * sd);
+        look.set(E.x, E.y, E.z);
+        fov = clamp(((E.h / d) * 57.3) / 0.17, 15, 52);
+        this.camYaw = Math.atan2(ux, uz);
+        k = kl = 7;
+      }
     } else if (this.ball) {
       const [dx, dz] = dir(this.aim), rx = -dz, rz = dx, b = ((st === 'fly' || st === 'done' || st === 'holed') && this.prev) || this.ball, y = c.heightAt(b.x, b.z), putt = this.club.head === 'putter';
       const back = putt ? lerp(3.1, 3.7, T) : lerp(4.6, 5.3, T), up = putt ? 1.15 : lerp(1.5, 1.7, T), L = this.man.side, sd = L * (putt ? lerp(0.1, -0.12, T) : lerp(0.1, -0.38, T));
