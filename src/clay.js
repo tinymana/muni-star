@@ -15,10 +15,11 @@ export class Clay {
     const M = new THREE.Matrix4().multiplyMatrices(this.inv, bone.matrixWorld);
     return [M, M.getMaxScaleOnAxis()];
   }
-  // a tapered roll from a to b. k: how far it melts into its neighbours. nm: what paint. fur: how much of it
-  roll(bone, a, b, r1, r2, k, nm, fur) {
+  // a tapered roll from a to b. k: how far it melts into its neighbours. nm: what paint. fur: how much of it. w: flattened side to side,
+  // because hardly anything on a dog is round
+  roll(bone, a, b, r1, r2, k, nm, fur, w = 1) {
     const [M, s] = this.at(bone), A = V(...a).applyMatrix4(M), B = V(...b).applyMatrix4(M).sub(A), l2 = B.lengthSq() || 1e-9, R1 = r1 * s, R2 = r2 * s, rr = R1 - R2;
-    this.L.push({ t: 0, bone, k, nm, fur, ax: A.x, ay: A.y, az: A.z, bx: B.x, by: B.y, bz: B.z, l2, rr, a2: l2 - rr * rr, il2: 1 / l2, r1: R1, r2: R2 });
+    this.L.push({ t: 0, bone, k, nm, fur, ax: A.x, ay: A.y, az: A.z, bx: B.x, by: B.y, bz: B.z, l2, rr, a2: l2 - rr * rr, il2: 1 / l2, r1: R1, r2: R2, w });
   }
   // an egg
   egg(bone, c, r, k, nm, fur, tilt = 0) {
@@ -35,10 +36,14 @@ export class Clay {
       const e = q.e, [a, b, c] = q.r, X = (e[0] * x + e[4] * y + e[8] * z + e[12]) * a, Y = (e[1] * x + e[5] * y + e[9] * z + e[13]) * b, Z = (e[2] * x + e[6] * y + e[10] * z + e[14]) * c, k0 = hyp(X, Y, Z), k1 = hyp(X * a, Y * b, Z * c);
       return k1 < 1e-6 ? -q.s / Math.max(a, b, c) : ((k0 * (k0 - 1)) / k1) * q.s;
     }
-    const px = x - q.ax, py = y - q.ay, pz = z - q.az, Y = px * q.bx + py * q.by + pz * q.bz, Z = Y - q.l2, vx = px * q.l2 - q.bx * Y, vy = py * q.l2 - q.by * Y, vz = pz * q.l2 - q.bz * Y, x2 = vx * vx + vy * vy + vz * vz, y2 = Y * Y * q.l2, z2 = Z * Z * q.l2, k = Math.sign(q.rr) * q.rr * q.rr * x2;
-    if (Math.sign(Z) * q.a2 * z2 > k) return Math.sqrt(x2 + z2) * q.il2 - q.r2;
-    if (Math.sign(Y) * q.a2 * y2 < k) return Math.sqrt(x2 + y2) * q.il2 - q.r1;
-    return (Math.sqrt(x2 * q.a2 * q.il2) + Y * q.rr) * q.il2 - q.r1;
+    if (q.w < 1) {
+      const u = Math.max(0, Math.min(1, ((x - q.ax) * q.bx + (y - q.ay) * q.by + (z - q.az) * q.bz) * q.il2)), m = q.ax + q.bx * u;
+      x = m + (x - m) / q.w;
+    }
+    const px = x - q.ax, py = y - q.ay, pz = z - q.az, W = q.w, Y = px * q.bx + py * q.by + pz * q.bz, Z = Y - q.l2, vx = px * q.l2 - q.bx * Y, vy = py * q.l2 - q.by * Y, vz = pz * q.l2 - q.bz * Y, x2 = vx * vx + vy * vy + vz * vz, y2 = Y * Y * q.l2, z2 = Z * Z * q.l2, k = Math.sign(q.rr) * q.rr * q.rr * x2;
+    if (Math.sign(Z) * q.a2 * z2 > k) return (Math.sqrt(x2 + z2) * q.il2 - q.r2) * W;
+    if (Math.sign(Y) * q.a2 * y2 < k) return (Math.sqrt(x2 + y2) * q.il2 - q.r1) * W;
+    return ((Math.sqrt(x2 * q.a2 * q.il2) + Y * q.rr) * q.il2 - q.r1) * W;
   }
   sdf(x, y, z, L = this.L, D = this.D) {
     let d = 1e3;
@@ -55,12 +60,14 @@ export class Clay {
   // which way is out. Four feelers, set like the corners of a box
   slope(p, L, D, out) {
     const e = 0.0022, a = this.sdf(p.x + e, p.y - e, p.z - e, L, D), b = this.sdf(p.x - e, p.y - e, p.z + e, L, D), c = this.sdf(p.x - e, p.y + e, p.z - e, L, D), d = this.sdf(p.x + e, p.y + e, p.z + e, L, D);
-    return out.set(a - b - c + d, -a - b + c + d, -a + b - c + d).normalize();
+    out.set(a - b - c + d, -a - b + c + d, -a + b - c + d);
+    this.g = Math.max(0.25, out.length() / (4 * e));
+    return out.normalize();
   }
   // the nearest bit of skin
   snap(p, off = 0) {
     const n = V();
-    for (let i = 0; i < 5; i++) this.slope(p, this.L, this.D, n), p.addScaledVector(n, off - this.sdf(p.x, p.y, p.z));
+    for (let i = 0; i < 5; i++) this.slope(p, this.L, this.D, n), p.addScaledVector(n, (off - this.sdf(p.x, p.y, p.z)) / this.g);
     return n;
   }
   // how far out the skin is, going this way from here
@@ -105,7 +112,7 @@ export class Clay {
         }
         p.set(X[i] + (p.x / w) * (X[i + 1] - X[i]), Y[j] + (p.y / w) * (Y[j + 1] - Y[j]), Z[k] + (p.z / w) * (Z[k + 1] - Z[k]));
         this.slope(p, ld[0], ld[1], g);
-        p.addScaledVector(g, -Math.max(-0.006, Math.min(0.006, this.sdf(p.x, p.y, p.z, ld[0], ld[1]))));
+        p.addScaledVector(g, -Math.max(-0.006, Math.min(0.006, this.sdf(p.x, p.y, p.z, ld[0], ld[1]) / this.g)));
         this.slope(p, ld[0], ld[1], g);
         cell[id(i, j, k)] = P.length / 3;
         P.push(p.x, p.y, p.z);
