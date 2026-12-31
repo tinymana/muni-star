@@ -1478,6 +1478,16 @@ export class Human {
     });
   }
 
+  // the same, with a hand up to the cap. k: how far up
+  salute(steer, k) {
+    const w = (a) => [Math.sin(a) * 0.165, 0.745 + Math.cos(a) * 0.125, 0.41 - Math.cos(a) * 0.09], r = w(-1.15 + steer * 0.6), top = [-0.17, 1.3, 0.2];
+    this.relaxed({
+      px: 0, py: 0.64, pz: -0.04, pyaw: 0, pbend: -4, cyaw: -steer * 8 * (1 - k), cbend: 13 - 5 * k, cside: 0,
+      footL: { x: 0.13, z: 0.42, y: 0.03, yaw: 8, pitch: -16 }, footR: { x: -0.11, z: 0.45, y: 0.03, yaw: -4, pitch: -20 },
+      hands: { l: w(1.15 + steer * 0.6), r: r.map((v, i) => v + (top[i] - v) * k + (i === 2 ? Math.sin(k * Math.PI) * 0.06 : 0)) }, look: V(-steer * 5, 0.9 + 0.3 * k, 14), curl: 0.95 - 0.6 * k, thumbs: [-0.5, 0.8, 0.2], pole: [0.7, -0.8, -0.3],
+    });
+  }
+
   // along for the ride: hands in the lap, looking about
   ride(t) {
     this.relaxed({

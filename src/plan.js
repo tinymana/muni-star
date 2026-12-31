@@ -3,12 +3,13 @@
 import { CALLERS } from './lines.js';
 import { HAUNTS } from './wild.js';
 import { LITE } from './util.js';
+import { MOWN } from './mower.js';
 
 const die = (n) => Math.floor(Math.random() * n);
 
-// { cart: [], call, slow: [], ball: [], wild, left, wrong, hose }. Holes count from 0, and the first one belongs to the starter
+// { cart: [], call, slow: [], ball: [], wild, left, wrong, hose, mow }. Holes count from 0, and the first one belongs to the starter
 export function plan(G) {
-  const r = G.round, H = G.course.holes, C = G.career, P = { cart: [], call: -1, slow: [], ball: [], wild: -1, left: -1, wrong: 0, hose: -1 };
+  const r = G.round, H = G.course.holes, C = G.career, P = { cart: [], call: -1, slow: [], ball: [], wild: -1, left: -1, wrong: 0, hose: -1, mow: -1 };
   // a tournament is a tournament
   if (r.cup) return P;
   // a round from before there was a plan keeps what it already had
@@ -37,8 +38,12 @@ export function plan(G) {
     // a second slow hole, only when there is one nobody wants
     if (!G.crew && taken.size < 7 && Math.random() < 0.6) P.slow.push(put(long(span(1, 8)).filter((i) => Math.abs(i - P.slow[0]) > 1)));
   }
-  // somebody left the timer on. Not in the rain, and nobody waters the moon
-  if (old && !LITE && !G.moon && !(G.sky && G.sky.r) && Math.random() < 0.4) P.hose = put(long(span(1, 8)));
+  // the grounds: either the mower is out, or somebody left the sprinkler on. Not in the rain, not in the dark, and nobody waters the moon
+  if (old && !LITE && !G.moon && !(G.sky && G.sky.r)) {
+    const d = Math.random();
+    if (d < 0.38 && MOWN.includes(G.course.id) && !(G.sky && G.sky.n)) P.mow = put(long(span(1, 8)));
+    else if (d < 0.7) P.hose = put(long(span(1, 8)));
+  }
   P.slow = P.slow.filter((i) => i >= 0);
   P.ball = P.ball.filter((i) => i >= 0);
   return P;

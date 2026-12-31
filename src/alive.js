@@ -1,5 +1,7 @@
 // Somebody is always having a worse day than you. Voices carry across a golf course, so now and then you hear one from another hole.
 // Nothing here is near you, asks anything of you, or happens while you are over the ball. The one exception is the leaf blower.
+import { MOWN } from './mower.js';
+
 const SAID = {
   y00: 'That squirrel stole my nuts!', y01: 'Which one of you parked in the bunker?', y02: "That's a seven! That was never a five!", y03: "My back! No, I'm fine! My back!", y04: 'Who brings soup to a golf course?', y05: 'That cactus came out of nowhere!',
   y10: 'Stop filming me, Kevin!', y11: "There's a bee! Where's the bee? Where did the bee go?", y12: 'I meant to do that!', y13: 'The duck is looking at me, Gary.', y14: "Don't look down! I looked down!", y15: 'I can see my house from here!',
@@ -8,14 +10,14 @@ const SAID = {
 };
 // some of them only make sense in one place
 const ONLY = { y00: 'mulligan harbor', y05: 'coyote', y13: 'mulligan harbor lagoon', y14: 'quarry', y15: 'quarry moon', y20: 'mulligan quarry lagoon', y24: 'lagoon', y25: 'harbor', y33: 'mulligan harbor lagoon', y34: 'mulligan harbor quarry', y35: 'moon', y11: 'mulligan coyote harbor quarry lagoon' };
-const MOWN = ['mulligan', 'coyote', 'harbor'], YARDS = ['mulligan', 'coyote', 'harbor'];
+const YARDS = ['mulligan', 'coyote', 'harbor'];
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
 
 export class Alive {
   constructor(G) {
     this.G = G;
     const r = G.round, id = G.course.id;
-    this.r = r.alive || (r.alive = { left: 3 + (Math.random() < 0.4 ? 1 : 0), blow: Math.random() < 0.3 ? 1 + Math.floor(Math.random() * 7) : -1, mow: MOWN.includes(id) ? Math.floor(Math.random() * 8) : -1 });
+    this.r = r.alive || (r.alive = { left: 3 + (Math.random() < 0.4 ? 1 : 0), blow: Math.random() < 0.3 ? 1 + Math.floor(Math.random() * 7) : -1, mow: MOWN.includes(id) && !((r.plan || {}).mow >= 0) ? Math.floor(Math.random() * 8) : -1 });
     this.wait = 30 + Math.random() * 45;
     G.sfx.sheet('yell');
     G.sfx.sheet('odd');

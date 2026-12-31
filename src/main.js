@@ -24,6 +24,7 @@ import { Plans } from './plan.js';
 import { Temper, Fuss } from './temper.js';
 import { Wild } from './wild.js';
 import { Unruly } from './unruly.js';
+import { Mower } from './mower.js';
 import { Customs } from './customs.js';
 import { Picker } from './picker.js';
 import { Finds, Wrong } from './finds.js';
@@ -434,6 +435,7 @@ class Game {
     if (this.town) this.town.say({ k: 'q' });
     if (this.temper && this.state === 'drive') this.temper.honk();
     if (this.wild && this.state === 'drive') this.wild.honk();
+    if (this.mower && this.state === 'drive') this.mower.honked();
     this.sfx.horn(this.cart.skin.on.horn);
   }
 
@@ -453,6 +455,8 @@ class Game {
     if (this.temper) this.temper.dispose();
     if (this.wild) this.wild.dispose();
     if (this.rogue) this.rogue.dispose();
+    if (this.mower) this.mower.dispose();
+    this.mower = null;
     if (this.stake) this.stake.dispose();
     if (this.picker) this.picker.dispose();
     this.stake = this.egg = this.picker = null;
@@ -794,6 +798,8 @@ class Game {
     this.wild = r && this.finds && !LITE && r.plan.wild >= 0 ? new Wild(this) : null;
     if (this.rogue) this.rogue.dispose();
     this.rogue = r ? new Unruly(this) : null;
+    if (this.mower) this.mower.dispose();
+    this.mower = r && !r.cup && !LITE && r.mode !== 'live' ? new Mower(this) : null;
     if (this.errand) this.errand.dispose();
     this.errand = r && !r.cup ? new Errand(this) : null;
   }
@@ -882,6 +888,7 @@ class Game {
     if (this.temper) this.temper.hole(i);
     if (this.wild) this.wild.hole(i);
     if (this.rogue) this.rogue.hole(i);
+    if (this.mower) this.mower.hole(i);
     this.plant(i);
     this.egg = null;
     this.card();
@@ -2178,6 +2185,8 @@ class Game {
     if (this.temper) this.temper.dispose();
     if (this.wild) this.wild.dispose();
     if (this.rogue) this.rogue.dispose();
+    if (this.mower) this.mower.dispose();
+    this.mower = null;
     if (this.stake) this.stake.dispose();
     this.stake = null;
     this.errand = this.rogue = this.wild = this.temper = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
@@ -2611,6 +2620,7 @@ class Game {
     if (this.temper) this.temper.tick(dt);
     if (this.wild) this.wild.tick(dt);
     if (this.rogue) this.rogue.tick(dt);
+    if (this.mower) this.mower.tick(dt);
     this.dogStep(dt);
     if (this.picker) this.picker.tick(dt);
     this.feltStep();

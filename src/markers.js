@@ -144,6 +144,12 @@ export const MARKERS = {
       add(new THREE.PlaneGeometry(0.0182, 0.0182).rotateX(-90 * D).rotateY(a).translate(x, 0.0187, z), '#ffffff', 0.25, 0, pip(n));
     }
   } },
+  half: { t: 'Half a golf ball', about: 'Merle has the other half.', earn: 'Lose an argument with a lawn mower.', make(add) {
+    add(new THREE.SphereGeometry(0.0214, 26, 10, 0, 6.2832, 0, Math.PI / 2), '#f6f5f0', 0.35, 0);
+    add(new THREE.TorusGeometry(0.0204, 0.0011, 8, 34).rotateX(-90 * D).translate(0, 0.0006, 0), '#e9d9a8', 0.8, 0);
+    for (let i = 0; i < 16; i++) { const a = i * 2.4, r = 0.004 + (i % 6) * 0.0028; add(new THREE.CircleGeometry(0.0014, 10).rotateX(-90 * D).translate(0, 0.02145, 0).applyMatrix4(new THREE.Matrix4().makeRotationZ((r / 0.0214) * Math.cos(a)).multiply(new THREE.Matrix4().makeRotationX((r / 0.0214) * Math.sin(a)))), '#c9c7bd', 0.6, 0); }
+    add(new THREE.BoxGeometry(0.03, 0.0012, 0.0016).rotateY(0.5).rotateZ(-0.5).translate(0.006, 0.0165, 0.004), '#5f7f34', 0.9, 0);
+  } },
   brick: { t: 'A brick', about: 'Off the clubhouse. They said you could have one.', earn: 'Save the muni.', has: (g, C) => C.muni.ch > 5, make(add) {
     add(new THREE.BoxGeometry(0.052, 0.017, 0.025).translate(0, 0.0085, 0), '#a8472e', 0.9, 0);
     add(new THREE.PlaneGeometry(0.046, 0.0195).rotateX(-90 * D).translate(0, 0.0173, 0), '#ffffff', 0.9, 0, stamp('brick', (x) => { x.fillStyle = '#a8472e'; x.fillRect(0, 0, 128, 128); x.save(); x.scale(1, 2.2); word(x, 'MUNI', 38, 30, '#f0dcc0'); x.restore(); }));
