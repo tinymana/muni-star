@@ -54,6 +54,7 @@ import { Live } from './live.js';
 import './online.js';
 import { Board } from './board.js';
 import { Practice } from './practice.js';
+import { Duty } from './duty.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
 import { today, drift, windAt } from './day.js';
@@ -189,6 +190,7 @@ class Game {
     this.lobby();
     this.last = performance.now();
     this.busy = false;
+    this.freshCuts();
     this.frame(0.016);
   }
   // pick a course from the menu
@@ -260,14 +262,14 @@ class Game {
   }
   // what the day is doing at a course. Night is always up to you; rain is up to the day until you say otherwise
   today(id) {
-    const u = today(id), mine = this.skyMine || {}, dry = id === 'moon' || !this.career.seasoned; // nobody's first look at the place should be a wet one
+    const u = this.withCuts(today(id), id), mine = this.skyMine || {}, dry = id === 'moon' || !this.career.seasoned; // nobody's first look at the place should be a wet one
     if (dry) u.sky[1] = 0;
     this.sky = { n: mine.n ?? 0, r: mine.r ?? u.sky[1] };
     return u;
   }
   // the pins and the wind everybody has today
   newDay() {
-    this.setDay({ ...today(this.course.id), sky: [this.sky.n, this.sky.r] });
+    this.setDay({ ...this.withCuts(today(this.course.id), this.course.id), sky: [this.sky.n, this.sky.r] });
   }
   // a day everybody shares: the same flags and the same wind on every phone. u is a handful of numbers from 0 to 1
   setDay(u) {
@@ -275,7 +277,7 @@ class Game {
     const c = this.course, w = c.data.wind, k = u.sky || [0, 0];
     this.weather(k[0], k[1]);
     this.wind = { mph: Math.round(lerp(w.mph[0], w.mph[1], u.wind[0])), a: ((w.dir + (u.wind[1] - 0.5) * 70) * Math.PI) / 180, h: drift(u) };
-    this.pins = c.holes.map((q, i) => q.pins[Math.min(q.pins.length - 1, Math.floor((u.pins[i] ?? 0.5) * q.pins.length))]);
+    this.pins = c.holes.map((q, i) => this.pinAt(q, u.pins[i]));
     this.world.placePins(this.pins);
     this.world.windMph = this.wind.mph;
     this.world.flagYaw = Math.PI / 2 - this.wind.a;
@@ -285,7 +287,7 @@ class Game {
   }
   // for a game or a tournament you are setting up: today's day at that course, with the weather you picked
   day(sky = { n: 0, r: 0 }, id = this.course.id) {
-    return { ...today(id), sky: [sky.n, sky.r] };
+    return { ...this.withCuts(today(id), id), sky: [sky.n, sky.r] };
   }
   // what is blowing this second. It drifts from hole to hole and never holds still
   blow() {
@@ -456,6 +458,7 @@ class Game {
     this.crew = this.ahead = this.penny = this.host = this.alive = null;
   }
   lobby() {
+    if (this.duty) this.offDuty();
     this.career.bonus = 1;
     this.dropCrew();
     if (this.state !== 'title' && this.state !== 'create') this.state = 'menu';
@@ -608,7 +611,7 @@ class Game {
       const dx = e.clientX - p.x, dy = e.clientY - p.y;
       p.x = e.clientX;
       p.y = e.clientY;
-      if (this.state === 'aim') {
+      if (this.state === 'aim' || this.state === 'read') {
         this.aim += dx * (this.club.head === 'putter' ? 0.0011 : 0.0024);
         this.lineDirty = true;
       } else if (this.state === 'walk' || this.state === 'drive') {
@@ -893,7 +896,7 @@ class Game {
     this.putBall(true);
     this.address();
     const b = this.career.board, k = `pin${q.n}`;
-    this.say(`${b[k] ? `${q.name}. Closest to the pin is ${b[k].v} feet, ${b[k].who}.` : `Hole ${q.n}, ${q.name}. Par ${q.par}.`}${this.dotSay(this.round.i)}`, 3600);
+    this.say(`${b[k] ? `${q.name}. Closest to the pin is ${b[k].v} feet, ${b[k].who}.` : `Hole ${q.n}, ${q.name}. Par ${q.par}.`}${this.cutSay(this.round.i)}${this.dotSay(this.round.i)}`, 3600);
     this.teach();
   }
 
@@ -905,7 +908,7 @@ class Game {
   // ---------- on foot and in the cart ----------
   toWalk() {
     this.state = 'walk';
-    this.hudIs(this.mode === 'green' ? 'stroll' : '');
+    this.hudIs(this.mode === 'green' || this.duty ? 'stroll' : '');
     if (this.man.root.parent !== this.world.scene) this.world.scene.add(this.man.root);
     this.man.root.scale.setScalar(this.man.look.height || 1);
     this.stand();
@@ -1057,7 +1060,7 @@ class Game {
   // how far to the cart. Nobody gets a club out of one that is rolling, and nobody drives one that is in the lake
   cartGap(p, still) {
     const k = this.cart;
-    return k.gone || this.mode === 'green' || (k.loose && !still) ? 1e9 : Math.hypot(p.x - k.x, p.z - k.z);
+    return k.gone || this.mode === 'green' || this.duty || (k.loose && !still) ? 1e9 : Math.hypot(p.x - k.x, p.z - k.z);
   }
   // stand on the brake, then step out
   hopOut() {
@@ -1068,6 +1071,7 @@ class Game {
     const st = this.state, c = this.course;
     if (st !== 'walk' && st !== 'drive') return;
     if (this.mode === 'green') return this.strolling();
+    if (this.duty) return; // see duty.js
     if (this.stuck_) {
       this.eFn = this.dFn = null;
       return this.action();
@@ -1487,6 +1491,7 @@ class Game {
     const f = this.fixing;
     if (f.s.k === 'find') return this.pickStep(dt);
     if (f.s.k === 'pet') return this.petStep(dt);
+    if (f.s.k === 'cut') return this.cutStep(dt);
     f.t += dt;
     if (f.s.k === 'sand') return this.rakeStep(dt);
     // a green gets worked in from the edges with a divot tool, then tapped flat. Fairway turf is just pressed back
@@ -2008,6 +2013,7 @@ class Game {
     $('#club').hidden = true;
     this.action();
     this.card();
+    this.puttedOn(this.round.i);
     if (this.town) this.town.holedOut(s);
     if (this.crew) this.crew.holedOut(s);
     else this.tally();
@@ -2169,6 +2175,7 @@ class Game {
       if (f.win) this.sfx.win();
     }
     const kept_ = this.keepTape(tot);
+    this.tellCuts();
     if (r.gh) {
       const f = this.crew.finish(r, info.k, (v) => C.earn(v));
       [head, text] = [f.head, f.text];
@@ -2572,6 +2579,7 @@ class Game {
     // flag comes out for short putts
     if (this.round) this.world.pinFlags[this.round.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
     this.markStep(dt);
+    if (this.duty) this.dutyStep(dt);
     if (this.crew) this.crew.tick(dt);
     if (this.ahead) this.ahead.tick(dt);
     if (this.town) this.town.tick(dt);
@@ -2713,9 +2721,9 @@ class Game {
       look.set(b.x, b.y - lerp(0.1, 0.78, T), b.z);
       fov = lerp(44, 56, T);
     } else if (st === 'fix') {
-      const sand = this.fixing.s.k === 'sand', pet = this.fixing.s.k === 'pet', a = this.me.yaw + (this.fixing.s.k === 'mark' ? 0.8 : 1.1) * -this.man.side, y = c.heightAt(this.me.x, this.me.z), r = lerp(2.1, 2.7, T) + (sand ? 1.9 : pet ? lerp(0.3, 1.0, T) : 0), mid = sand ? 0.32 : 0.5;
+      const sand = this.fixing.s.k === 'sand', pet = this.fixing.s.k === 'pet', dig = this.fixing.s.k === 'cut', a = this.me.yaw + (this.fixing.s.k === 'mark' ? 0.8 : 1.1) * -this.man.side, y = c.heightAt(this.me.x, this.me.z), r = lerp(2.1, 2.7, T) + (sand ? 1.9 : pet ? lerp(0.3, 1.0, T) : dig ? 1.1 : 0), mid = sand ? 0.32 : 0.5;
       pos.set(this.me.x + Math.sin(a) * r, y + (sand ? 1.6 : 1.05), this.me.z + Math.cos(a) * r);
-      look.set(lerp(this.me.x, this.fixing.s.x, mid), y + lerp(0.34, 0.2, T) + (sand ? 0.35 : pet ? 0.2 : 0), lerp(this.me.z, this.fixing.s.z, mid));
+      look.set(lerp(this.me.x, this.fixing.s.x, mid), y + lerp(0.34, 0.2, T) + (sand ? 0.35 : pet ? 0.2 : dig ? 0.45 : 0), lerp(this.me.z, this.fixing.s.z, mid));
       k = kl = 4;
     } else if (st === 'walk' || st === 'drive') {
       this.orbitT += dt;
@@ -2763,12 +2771,17 @@ class Game {
       const far = putt ? Math.max(this.toPin, 3) : 60;
       look.set(b.x + dx * far, putt ? lerp(y, c.pin.y, 0.8) + lerp(-0.12, -0.5, T) * (far / 4) : y + lerp(0.5, -5.2, T), b.z + dz * far);
       fov = putt ? lerp(40, 50, T) : lerp(44, 54, T);
-      if (st === 'aim' && this.crouch) {
+      if ((st === 'aim' || st === 'read') && this.crouch) {
         const p = c.pin, L = Math.max(this.toPin, 1), ux = (p.x - b.x) / L, uz = (p.z - b.z) / L, near = this.crouch === 1;
         pos.set(near ? b.x - ux * 1.9 : p.x + ux * 1.9, 0, near ? b.z - uz * 1.9 : p.z + uz * 1.9);
         pos.y = c.heightAt(pos.x, pos.z) + 0.36;
         look.set(near ? p.x : b.x, (near ? c.pin.y : y) + 0.12, near ? p.z : b.z);
         fov = lerp(34, 46, T);
+      }
+      if (st === 'read' && this.duty && this.duty.mate.sim) {
+        const s = this.duty.mate.sim;
+        look.set(lerp(s.x, c.pin.x, 0.4), lerp(s.y, c.pin.y, 0.4), lerp(s.z, c.pin.z, 0.4));
+        k = 2.4;
       }
       if (st === 'fly' || st === 'done') {
         const s = this.sim, f = this.fly, d = Math.hypot(s.x - pos.x, s.z - pos.z);
@@ -2889,7 +2902,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

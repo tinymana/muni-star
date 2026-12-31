@@ -54,6 +54,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The dog.** Something out on 4 at Mulligan has been chewing on golf balls. Do a couple of favors, follow it through five more, and he is yours: a mutt nobody else has, named by you. He rides in the cart, sits while you swing, runs ahead to your ball in the rough and barks, digs up other people's, brings back one you lost now and then, sees off Brenda and does not care for Chip Pemberton. Pet him and your heart goes easier on that hole. He outlives a retired golfer, and other players see him.
 - **Your locker.** A steel door with your name on it. Cups, holes in one, every ball you ever picked up, your markers, a polo for each course you beat, pictures taped inside the door. Tap anything to hear about it, and put three things up front. Tap a name on the season, record or crew lists, or a golfer on the course, and you can look in theirs and leave them a ball. The clubhouse gives you one after five nines.
 - **The practice green.** The town square. Six little holes with a flag each, and everybody at that course who came to putt is on it with you, live, along with a couple of the regulars. Putt or chip from wherever you are standing. Walk up to somebody and putt them for a dollar: one putt each, closest wins, double or nothing after that. Or ask them to go and play nine. The clubhouse tells you when somebody is out there, and Friends has a link that says meet me there.
+- **Work you can do.** Two of the jobs are ones you play. On the greens crew you cut tomorrow's holes at Mulligan: walk three greens, find a fair spot, lean on the cutter, and tomorrow everybody plays them and sees who did it. As a caddie you read five putts for one of the regulars and get tipped when they drop. Clock out whenever you like.
 - **Ghosts.** Every nine you finish is written down swing by swing. Pick one from Play a ghost, on the course, and somebody you can see through plays it next to you: the same flags, the same wind, his ball in the air when yours is. Play your own best, anybody on the list, or a name you know. Your friends hear about it when you beat theirs, and they can come and get it back. Dare a friend from the end of a round to send yours.
 - **The range cart** picks up the balls. Hitting it pays five times a day.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
@@ -142,10 +143,11 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/notes.js` | Hole notes measured off the course, the pin sheet, the regulars' advice |
 | `src/ahead.js` | The group in front of you |
 | `src/sky.js` | Night and rain: light, sky, floodlights, wet ground |
+| `src/duty.js` | The greens crew, the caddie, and the holes other people cut |
 | `src/practice.js`, `src/yard.js` | The practice green, who is on it, and putting them for a dollar |
 | `src/react.js` | Emoji reactions |
 | `src/merch.js`, `src/studio.js` | Pro shop goods and their product pictures |
-| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql`, `db/fund.sql`, `db/ace.sql`, `db/locker.sql`, `db/ghost.sql`, `db/green.sql` | The database, run in that order in the Supabase SQL editor |
+| `db/muni.sql`, `db/records.sql`, `db/seasons.sql`, `db/regulars.sql`, `db/town.sql`, `db/fund.sql`, `db/ace.sql`, `db/locker.sql`, `db/ghost.sql`, `db/green.sql`, `db/cuts.sql` | The database, run in that order in the Supabase SQL editor |
 | `src/audio.js` | Effects, the starter's voice, ambience and music. `LINES` holds what he says |
 
 `dev/golfer.html` and `dev/world.html` are viewers for the golfer and the course.

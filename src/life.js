@@ -19,12 +19,13 @@ export const JOBS = [
   { id: 'sub', name: 'Substitute teacher', pay: 60, week: 'DDDDD--', call: 0.65, eye: 0.3, about: 'They call at six in the morning. Or they do not.' },
   { id: 'dentist', name: 'Dentist', pay: 62, week: 'DD-DD--', eye: 0.5, about: 'Closed Wednesdays. All dentists golf on Wednesdays.' },
   { id: 'dj', name: 'Wedding DJ', pay: 78, week: '----LLL', eye: 0.7, about: 'Weekdays free. Weekends belong to the bride.' },
-  { id: 'greens', name: 'Greens crew at Mulligan', pay: 30, week: 'EEEEEE-', eye: 0.45, home: 'mulligan', about: 'Up at five. You play Mulligan for free.' },
+  { id: 'greens', name: 'Greens crew at Mulligan', pay: 30, week: 'EEEEEE-', eye: 0.45, home: 'mulligan', play: 1, about: 'You cut tomorrow\u2019s holes, and everybody plays them. Mulligan is free.' },
   { id: 'ride', name: 'Rideshare driver', pay: 24, week: 'FFFFFFF', eye: 0, about: 'Work whenever. Your car smells like other people.' },
   { id: 'realty', name: 'Real estate agent', pay: 180, week: '--D--DD', luck: 0.4, eye: 0.25, about: 'Big check or no check. Mostly no check.' },
   { id: 'pizza', name: 'Pizza delivery', pay: 39, week: '--LLLLL', eye: 0.3, about: 'No twilight golf. All the pizza you can stand.' },
   { id: 'office', name: 'Regional manager of something', pay: 50, week: 'DDDDD--', eye: 0.55, about: 'Your boss golfs. That is not good news.' },
   { id: 'duck', name: 'Duck mascot, used car lot', pay: 60, week: '----DDD', eye: 0.4, about: 'It is hot in there. Kids hit you.' },
+  { id: 'caddie', name: 'Caddie', pay: 26, week: 'E-EE-EE', eye: 0.4, play: 1, about: 'You read the putts. They hit them. They tip when it drops.' },
 ];
 export const jobOf = (id) => JOBS.find((j) => j.id === id) || null;
 const RAISE = 0.08, EVERY = 15, MAX = 6, FIRED = 3;
@@ -129,6 +130,8 @@ export const Life = {
   offers() {
     const L = this.life, r = seed(L, 99), pool = JOBS.filter((j) => j.id !== L.job && j.id !== L.last), out = [];
     while (out.length < 3) out.push(pool.splice(Math.floor(r() * pool.length), 1)[0]);
+    // one of the three is always work you can do yourself
+    if (!out.some((j) => j.play)) { const q = pool.filter((j) => j.play); if (q.length) out[Math.floor(r() * 3)] = q[Math.floor(r() * q.length)]; }
     return out;
   },
   hire(id) {

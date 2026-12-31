@@ -24,7 +24,7 @@ export function readTape(d, own) {
   const t = d && d.tape, u = t && t.u, k = (d && d.kit) || {};
   if (!t || typeof t !== 'object' || !COURSES.some((c) => c.id === (d.course || t.c))) return null;
   const me = t.me, unit = (a, n) => Array.isArray(a) && a.length >= n && a.every((v) => num(v, 1) && v >= 0);
-  if (!Array.isArray(me) || me.length !== 9 || !me.every((v) => Number.isInteger(v) && v > 0 && v < 15) || !u || !unit(u.pins, 9) || !unit(u.wind, 2) || !Array.isArray(t.s) || t.s.length !== 9) return null;
+  if (!Array.isArray(me) || me.length !== 9 || !me.every((v) => Number.isInteger(v) && v > 0 && v < 15) || !u || !Array.isArray(u.pins) || u.pins.length < 9 || !u.pins.every((v) => (num(v, 1) && v >= 0) || (Array.isArray(v) && v.length === 2 && v.every((x) => num(x, 3000)))) || !unit(u.wind, 2) || !Array.isArray(t.s) || t.s.length !== 9) return null;
   const swing = (q) => Array.isArray(q) && q.length === 17 && Number.isInteger(q[0]) && CLUBS[q[0]] && q.slice(0, 16).every((v) => num(v, 4000)) && q.slice(4, 7).every((v) => num(v, 130)) && Array.isArray(q[16]) && q[16].length < 40 && q[16].every((v) => num(v, 1e5)) && q[13] > 0.2 && q[13] < 4;
   if (!t.s.every((H) => Array.isArray(H) && H.length && H.length < 15 && H.every(swing))) return null;
   const sky = Array.isArray(u.sky) ? [u.sky[0] ? 1 : 0, u.sky[1] ? 1 : 0] : [0, 0], n = called(d.name || t.n);

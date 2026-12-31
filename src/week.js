@@ -22,7 +22,7 @@ Object.assign(Menus.prototype, {
       h('p', {}, !J ? 'You are between jobs. Nobody is waiting for you.' : T.ev && T.ev.paid ? '' : T.flex ? 'Work whenever you like.' : T.works ? `You work ${T.shift}.` : T.ev && T.ev.holiday ? '' : 'Day off.', T.text ? ` ${T.text}` : ''),
       J && strip(J, T.wd),
       h('div', { class: 'cols' },
-        J && T.code !== '-' ? h('button', { class: 'btn', onclick: go(() => C.work()) }, T.flex ? 'Just drive today' : 'Go to work') : h('button', { class: 'btn', onclick: go(() => C.work()) }, 'Skip to tomorrow'),
+        J && T.code !== '-' ? h('button', { class: 'btn', onclick: J.play && !(T.ev && T.ev.paid) ? () => { G.sfx.tick(); G.clockIn(J.id); } : go(() => C.work()) }, T.flex ? 'Just drive today' : 'Go to work') : h('button', { class: 'btn', onclick: go(() => C.work()) }, 'Skip to tomorrow'),
         h('button', { class: 'btn', onclick: () => (L.look === L.day ? this.jobs() : this.desk()) }, L.look === L.day ? 'You have job offers' : J ? `${J.name.split(',')[0]}, $${pay}` : 'Find a job')));
   },
   // what a course costs today, for the corner of its picture
