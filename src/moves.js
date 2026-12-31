@@ -170,6 +170,26 @@ export const MOVES = {
     const h = mid(m, 'r');
     propped(m, h.clone().add(V(0, -0.09, 0)), V(-0.34 - h.x, -h.y, 0.24 - h.z));
   } },
+  // ---------- the ones that come with the faces. Nobody owns these ----------
+  laugh: { t: 'Laughing', slot: 'face', secs: 3.4, go(m, u, t) {
+    // both hands on the end of the club, holding on to it
+    const k = env(u, 0.14, 0.86), ha = Math.abs(sin(t * 10.5)) * k * (0.55 + 0.45 * sin(t * 1.9)), back = smoothstep(0.5, 0.62, u) * (1 - smoothstep(0.72, 0.84, u));
+    stand(m, { py: 0.988 - 0.02 * k - 0.012 * ha, pz: -0.05 * k, pbend: lerp(1.5, 8, k), cbend: lerp(3, lerp(30, -4, back), k) + 6 * ha, cside: 3 * sin(t * 2.3) * k, footL: { x: 0.17, z: 0, yaw: 20 }, footR: { x: -0.17, z: 0, yaw: -20 }, hands: (s) => mix(m, s, V(s === 'l' ? 0.035 : -0.035, 0.93 + 0.01 * ha, s === 'l' ? 0.37 : 0.33), k), thumbs: [-0.8, 0.1, 0.5], curl: 0.5, pole: [0.9, -0.3, -0.5], look: V(0.6 * sin(t * 2.1) * k, lerp(1.5, lerp(0.5, 3.4, back), k), lerp(8, 2.6, k)) });
+    const h = mid(m, 'r').lerp(mid(m, 'l'), 0.5);
+    propped(m, h.clone().add(V(0, -0.06, 0)), V(-h.x, -h.y, 0.4 - h.z));
+  } },
+  gasp: { t: 'Shocked', slot: 'face', secs: 3, go(m, u, t) {
+    // hands on the head, and the club can lie where it fell
+    const k = env(u, 0.13, 0.84);
+    stand(m, { py: 0.988 - 0.015 * k, cbend: lerp(3, -5, k), cyaw: 6 * sin(t * 1.7) * k, footL: { x: 0.16, z: 0.03, yaw: 18 }, footR: { x: -0.16, z: -0.03, yaw: -18 }, hands: (s) => mix(m, s, V(s === 'l' ? 0.098 : -0.098, 0.118, 0.045).applyQuaternion(m.T.head.q).add(m.T.head.p), k), thumbs: k > 0.4 ? [0.1, -0.5, -0.8] : null, curl: 0.12, pole: [1, -0.25, 0.2], look: V(1.4 * sin(t * 1.7) * k, 1.5, 6) });
+    propped(m, V(-0.42, 0.03, 0.02), V(0.12, -0.004, 1));
+  } },
+  quack: { t: 'Duck', slot: 'face', secs: 3.2, go(m, u, t) {
+    // thumbs in the armpits, and flap
+    const k = env(u, 0.12, 0.88), f = 0.5 - 0.5 * Math.cos(t * 15), w = sin(t * 7.5);
+    stand(m, { px: 0.05 * w * k, py: 0.988 - 0.09 * k, pside: 7 * w * k, pbend: lerp(1.5, 9, k), cbend: lerp(3, 13, k), cside: -5 * w * k, footL: { x: 0.15, z: 0.02, y: 0.045 * Math.max(0, -w) * k, yaw: 30 }, footR: { x: -0.15, z: 0.02, y: 0.045 * Math.max(0, w) * k, yaw: -30 }, hands: (s) => mix(m, s, V(s === 'l' ? -0.035 : 0.035, -0.12, 0.115).applyQuaternion(m.qChest).add(m.T[`upperarm_${s}`].p), k), thumbs: [-0.6, 0.6, 0.4], curl: 0.85, pole: [1, lerp(-0.9, 0.55, f), -0.15], look: V(0.8 * w * k, 1.35, 4) });
+    propped(m, V(-0.44, 0.03, -0.02), V(0.1, -0.004, 1));
+  } },
 };
 export const SLOTS = { swing: 'Before you swing', putt: 'Before you putt', make: 'When it drops', miss: 'When it does not' };
 

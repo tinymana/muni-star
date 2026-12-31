@@ -56,8 +56,8 @@ export class Cart {
   place(x, z, yaw) {
     this.x = x;
     this.z = z;
-    this.yaw = yaw;
-    this.v = 0;
+    this.yaw = this.way = yaw;
+    this.v = this.slide = 0;
     this.settle(1);
   }
 
@@ -75,7 +75,13 @@ export class Cart {
     this.ax = damp(this.ax, (this.v - v0) / Math.max(dt, 1e-3), 6, dt);
     const lim = 0.62 / (1 + Math.abs(this.v) * 0.17);
     this.yaw -= (Math.tan(this.steer * lim) / 1.6) * this.v * dt;
-    let nx = this.x + Math.sin(this.yaw) * this.v * dt, nz = this.z + Math.cos(this.yaw) * this.v * dt;
+    // on standing water the nose swings round and the cart keeps going where it was going
+    if (this.slide > 0) {
+      this.slide -= dt;
+      this.yaw += this.spin * Math.min(1, this.slide) * dt * 1.7;
+      this.way += Math.atan2(Math.sin(this.yaw - this.way), Math.cos(this.yaw - this.way)) * (1 - Math.exp(-1.5 * dt));
+    } else this.way = this.way === undefined ? this.yaw : this.way + Math.atan2(Math.sin(this.yaw - this.way), Math.cos(this.yaw - this.way)) * (1 - Math.exp(-14 * dt));
+    let nx = this.x + Math.sin(this.way) * this.v * dt, nz = this.z + Math.cos(this.way) * this.v * dt;
     let hit = 0;
     for (const t of c.treesNear(nx, nz)) {
       const dx = nx - t.x, dz = nz - t.z, d = Math.hypot(dx, dz), r = t.tr + 0.95;

@@ -423,6 +423,7 @@ function clothMaterial(c, rough, normalMap, look, at, k = 0, d = null) {
       diffuseColor.rgb *= 1.0 - 0.42 * clamp(sg, -0.35, 1.0);
       diffuseColor.rgb = mix(diffuseColor.rgb, uDen > 0.5 ? vec3(0.62, 0.34, 0.10) : cc * 1.25 + 0.03, st * (uDen > 0.5 ? 0.9 : 0.55));
       if (uBk.w > 0.0 && vRest.z < -0.02) { vec2 bq = vec2(-vRest.x * uFlip / uBk.y, (vRest.y - uBk.x) / uBk.z) + 0.5; if (bq.x > 0.0 && bq.x < 1.0 && bq.y > 0.0 && bq.y < 1.0) { vec4 bt = texture2D(uBack, bq); diffuseColor.rgb = mix(diffuseColor.rgb, bt.rgb * mix(0.94, 1.0, wv), bt.a * 0.96); } }
+      diffuseColor.rgb *= diffuse; // white, until it gets wet
       ${SEWN}`,
     // cotton has a soft bloom at the edges
     after: `float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0); reflectedLight.indirectDiffuse += diffuseColor.rgb * rim * 0.16;`,

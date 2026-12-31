@@ -3,15 +3,31 @@ import { h, $ } from './ui.js';
 
 export const FACES = ['\u{1F44F}', '\u{1F525}', '\u{1F602}', '\u{1F62C}', '\u{1F631}', '\u{1F986}'];
 const NAMES = ['Applause', 'Fire', 'Laughing', 'Yikes', 'Shocked', 'Duck'];
+// and what your golfer does about it: tips the cap, puts the club up, holds on to it laughing, slumps, grabs his head, or flaps
+export const BODY = ['tip', 'raise', 'laugh', 'slump', 'gasp', 'quack'];
+const SOLO = 7; // on your own the button is only there for a moment after a shot
 // what a regular sends back
 const BACK = [[1, 0], [0, 1], [2, 3], [2, 3], [4, 0], [5, 5]];
 
 export const React = {
-  // the button is there whenever somebody else is
+  // the button is there whenever somebody else is, and for a few seconds after every shot when nobody is
+  among() {
+    return !!this.crew || !!(this.town && this.town.emo);
+  },
   reactBar() {
-    const on = (!!this.crew || !!(this.town && this.town.emo)) && !!this.round && !$('#hud').hidden;
+    const on = (this.among() || this.feelT > this.t) && !!this.round && !$('#hud').hidden;
     $('#emo').hidden = !on;
     this.faces_(false);
+  },
+  feeling() {
+    this.feelT = this.t + SOLO;
+    if (!this.among()) this.reactBar();
+  },
+  // once a frame
+  feltStep() {
+    if (!this.feelT || this.t < this.feelT || !$('#emos').hidden) return;
+    this.feelT = 0;
+    if (!this.among()) this.reactBar();
   },
   faces_(open) {
     const e = $('#emos');
@@ -30,9 +46,14 @@ export const React = {
   react(i) {
     const now = performance.now();
     this.faces_(false);
-    if ((!this.crew && !this.town) || now - (this.reactAt || -1e9) < 900) return;
+    if (!this.round || !FACES[i] || now - (this.reactAt || -1e9) < 900) return;
     this.reactAt = now;
-    this.showFace('You', i);
+    if (this.among()) this.showFace('You', i);
+    else this.sfx.pop();
+    // over the ball he keeps still. Everywhere else he means it
+    if (!['walk', 'done', 'holed'].includes(this.state)) return;
+    this.act(BODY[i]);
+    this.mv.face = true;
     if (this.crew && this.crew.react) this.crew.react(i);
     if (this.town) this.town.say({ k: 'e', e: i });
   },
@@ -48,7 +69,7 @@ export const React = {
       mate.tag.querySelectorAll('em').forEach((x) => x.remove());
       mate.tag.append(p);
       setTimeout(() => p.remove(), 2600);
-      if (i < 2 && mate.mode === 'stand') mate.joy = 1.9;
+      if (mate.mode === 'stand') mate.do(BODY[i]);
     }
     this.sfx.pop();
   },

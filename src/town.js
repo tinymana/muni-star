@@ -5,6 +5,7 @@ import { Line } from './net.js';
 import { shown } from './history.js';
 import { S } from './course.js';
 import { toPar } from './util.js';
+import { heard } from './unruly.js';
 
 const FULL = 14, NEAR = 230, FAR = 300, GONE = 50; // people on one line, metres to appear and to disappear, seconds of silence
 const r2 = (v) => Math.round(v * 100) / 100, r4 = (v) => Math.round(v * 1e5) / 1e5, num = (v, a, b) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : 0);
@@ -113,6 +114,7 @@ export class Town {
     if (m.k === 'p') this.where(p, m);
     else if (m.k === 'e') M && M.far() < 90 && this.often(p, 'e', 0.6) && G.showFace(p.name, m.e | 0, M);
     else if (m.k === 'mv') M && this.often(p, 'mv', 1.2) && M.do(String(m.m));
+    else if (m.k === 'bk') M && this.often(p, 'bk', 1) && heard(G, M.far());
     else if (m.k === 'q') M && M.far() < 90 && this.often(p, 'q', 1) && G.sfx.horn(M.cart && M.cart.skin.on.horn);
     else if (m.k === 's') M && this.shotOf(p, M, m);
     else if (m.k === 'k') M && M.q && p.shot === m.id && M.q.spins.length < 40 && M.q.spins.push([m.t | 0, num(m.b, -9, 9), num(m.v, -9, 9)]);

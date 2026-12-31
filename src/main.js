@@ -23,6 +23,7 @@ import { MATES } from './cause.js';
 import { Plans } from './plan.js';
 import { Temper, Fuss } from './temper.js';
 import { Wild } from './wild.js';
+import { Unruly } from './unruly.js';
 import { Finds, Wrong } from './finds.js';
 import { chipOf } from './locals.js';
 import { Ahead } from './ahead.js';
@@ -437,7 +438,8 @@ class Game {
     if (this.finds) this.finds.dispose();
     if (this.temper) this.temper.dispose();
     if (this.wild) this.wild.dispose();
-    this.wild = this.town = this.story = this.finds = this.wrong = this.temper = this.stuck_ = null;
+    if (this.rogue) this.rogue.dispose();
+    this.rogue = this.wild = this.town = this.story = this.finds = this.wrong = this.temper = this.stuck_ = null;
     if (this.ring) this.hangUp();
     this.unchat();
     this.crew = this.ahead = this.penny = this.host = this.alive = null;
@@ -767,6 +769,8 @@ class Game {
     this.temper = this.ahead ? new Temper(this) : null;
     if (this.wild) this.wild.dispose();
     this.wild = r && this.finds && !LITE && r.plan.wild >= 0 ? new Wild(this) : null;
+    if (this.rogue) this.rogue.dispose();
+    this.rogue = r ? new Unruly(this) : null;
   }
 
   // the round is saved after every shot, so a phone call does not cost you a record
@@ -849,6 +853,7 @@ class Game {
     if (this.finds) this.finds.hole(i);
     if (this.temper) this.temper.hole(i);
     if (this.wild) this.wild.hole(i);
+    if (this.rogue) this.rogue.hole(i);
     this.card();
   }
 
@@ -912,10 +917,11 @@ class Game {
     this.camYaw = this.cart.yaw;
     this.sfx.bump(0.3);
     if (this.crew) this.crew.getIn();
+    if (this.rogue) this.rogue.caught();
     this.hint('drive', 'Push up to go, down to brake. Your ball is out there somewhere.', 6000);
   }
-  getOut() {
-    const k = this.cart, s = this.course;
+  getOut(braked) {
+    const k = this.cart, s = this.course, v = k.v;
     let best = null;
     // step off beside the bags, on the side nearer to where you are going, so the cart is never in the way
     const to = this.teed && this.ball ? this.ball : this.hole ? { x: this.hole.tee[0], z: this.hole.tee[1] } : null, n = to && (to.x - k.x) * Math.cos(k.yaw) - (to.z - k.z) * Math.sin(k.yaw) < 0 ? -1 : 1;
@@ -929,6 +935,7 @@ class Game {
     this.toWalk();
     this.snap = false;
     if (this.crew && this.crew.P) this.crew.getOut();
+    if (this.rogue) this.rogue.left(v, braked);
     this.hint('bag', 'Tap the clubs on the cart to take one out.', 5000, () => this.state === 'walk' && this.held === null);
   }
 
@@ -993,6 +1000,11 @@ class Game {
     if (!this.teed) return Math.hypot(p.x - q.tee[0], p.z - q.tee[1]) < 30;
     return !!b && !this.canPutt(b) && Math.hypot(p.x - b.x, p.z - b.z) < 9;
   }
+  // how far to the cart. Nobody gets a club out of one that is rolling, and nobody drives one that is in the lake
+  cartGap(p, still) {
+    const k = this.cart;
+    return k.gone || (k.loose && !still) ? 1e9 : Math.hypot(p.x - k.x, p.z - k.z);
+  }
   // stand on the brake, then step out
   hopOut() {
     if (Math.abs(this.cart.v) < 2.2) this.getOut();
@@ -1022,7 +1034,7 @@ class Game {
         if (a && this.wild && this.wild.blocked) a = fa = null;
       }
     }
-    if (st === 'walk' && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 22) [b, fb] = ['Drive', () => this.getIn()];
+    if (st === 'walk' && this.cartGap(p, 1) < (this.cart.loose ? 3.4 : 22)) [b, fb] = [this.cart.loose ? 'Grab it' : 'Drive', () => this.getIn()];
     else if (st === 'drive' && Math.abs(this.cart.v) < 2.2) [b, fb] = ['Get out', () => this.getOut()];
     const p2 = this.penny && this.penny.near(p, st) && (st === 'walk' || Math.abs(this.cart.v) < 2.2) ? () => this.penny.menu() : null;
     this.dFn = st === 'drive' ? p2 : null;
@@ -1034,7 +1046,7 @@ class Game {
     if (!a && b) [a, fa, b, fb] = [b, fb, null, null];
     this.action(a, fa, b, fb);
     // on a keyboard, E takes the next step: a club if you still need one, then the ball, then the cart
-    const bag = st === 'walk' && this.wantClub() && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 8;
+    const bag = st === 'walk' && this.wantClub() && this.cartGap(p) < 8;
     this.eFn = bag ? () => this.openBag() : fa;
     badge(bag);
     if (st === 'drive' && c.surfaceAt(this.cart.x, this.cart.z) === S.GREEN && !this.scold) {
@@ -1465,7 +1477,7 @@ class Game {
       q.set(thing.x, this.course.heightAt(thing.x, thing.z), thing.z);
       got = at(E, 14);
     }
-    B.hidden = !(on && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 8);
+    B.hidden = !(on && this.cartGap(p) < 8);
     if (!B.hidden) {
       this.bagAt(q);
       bag = at(B, 10);
@@ -1776,6 +1788,7 @@ class Game {
     const s = this.sim, c = this.course, f = this.fly, b = this.prev;
     if (this.mode === 'range') return this.rangeShot();
     if (this.mode === 'green') return this.greenShot();
+    this.feeling();
     if (this.wrong) return this.notMine();
     if (this.crew && this.crew.scr) return this.crew.myBall(s);
     if (s.mode === 'holed') return this.holed();
@@ -2065,7 +2078,8 @@ class Game {
     if (this.finds) this.finds.dispose();
     if (this.temper) this.temper.dispose();
     if (this.wild) this.wild.dispose();
-    this.wild = this.temper = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
+    if (this.rogue) this.rogue.dispose();
+    this.rogue = this.wild = this.temper = this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
     this.state = 'card';
     this.hud(false);
     this.sfx.setScene('menu');
@@ -2435,7 +2449,7 @@ class Game {
       if (hit > 1.2) this.sfx.bump(hit / 6);
       if (this.hop && Math.abs(this.cart.v) < 1.3) {
         this.hop = false;
-        this.getOut();
+        this.getOut(true);
       } else this.sfx.motor(this.cart.v, true, this.cart.surface === S.PATH ? 0.5 : 1);
     } else if (st === 'create' || st === 'menu' || st === 'title') this.stand();
     if (st !== 'drive') this.cart.skin.tick(dt, 0, 0, 0);
@@ -2463,6 +2477,8 @@ class Game {
     if (this.finds) this.finds.tick(dt);
     if (this.temper) this.temper.tick(dt);
     if (this.wild) this.wild.tick(dt);
+    if (this.rogue) this.rogue.tick(dt);
+    this.feltStep();
     if (this.penny) this.penny.tick(dt);
     if (this.host) this.host.tick(dt);
     if (this.alive) this.alive.tick(dt);
@@ -2602,7 +2618,8 @@ class Game {
       const s = st === 'walk' ? this.stick.read() : null, ahead = s ? Math.max(0, s.y / (Math.hypot(s.x, s.y) || 1)) : 1;
       if (mv) this.camYaw += wrap(yaw - this.camYaw) * (1 - Math.exp(-(st === 'walk' ? 1.7 : 3.4) * ahead * dt));
       this.peek = damp(this.peek || 0, this.upT > 0 && !mv && st === 'walk' ? 0.62 : 0, 5, dt);
-      const a = this.camYaw + this.orbit - this.peek * this.man.side + this.visit * 0.5, y = c.heightAt(px.x, px.z), r = st === 'walk' ? 3.7 - this.peek * 1.1 + this.visit * 0.6 : 5.4 + Math.abs(this.cart.v) * 0.07, up = (st === 'walk' ? 1.75 : 2.35) + this.tilt * 2.4;
+      this.mug = damp(this.mug || 0, st === 'walk' && !mv && this.mv && this.mv.face && this.mv.t < MOVES[this.mv.id].secs - 0.6 ? 1 : 0, 4.2, dt || 0.016); // come round and see your face
+      const a0 = this.camYaw + this.orbit - this.peek * this.man.side + this.visit * 0.5, a = a0 + (this.mug > 0.01 ? this.mug * wrap(this.me.yaw + Math.PI - 0.45 * this.man.side - a0) : 0), y = c.heightAt(px.x, px.z), r = st === 'walk' ? 3.7 - this.peek * 1.1 + this.visit * 0.6 : 5.4 + Math.abs(this.cart.v) * 0.07, up = (st === 'walk' ? 1.75 : 2.35) + this.tilt * 2.4;
       // with the cart parked between you and the camera, look over its roof
       let over = 0;
       if (st === 'walk') {

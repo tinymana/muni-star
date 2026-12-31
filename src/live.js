@@ -5,6 +5,7 @@ import { after } from './locals.js';
 import { S } from './course.js';
 import { hcpAt } from './history.js';
 import { h, $ } from './ui.js';
+import { heard } from './unruly.js';
 import { toPar, toYards } from './util.js';
 
 const sum = (a) => a.reduce((x, y) => x + y, 0);
@@ -181,6 +182,7 @@ export class Live {
       if (this.mine) this.say(this.mine);
       return;
     }
+    if (m.k === 'bk') return void (M.live && heard(G, M.far()));
     if (m.k === 'q') return void (M.live && M.far() < 90 && G.sfx.horn(M.cart && M.cart.skin.on.horn));
     if (m.k === 'e') {
       // no more than one every half second from anybody

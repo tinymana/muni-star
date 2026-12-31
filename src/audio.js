@@ -195,6 +195,13 @@ export class Sfx {
     this.afar = o;
     this.sync();
   }
+  // one more of those, as loud as it is close
+  near(n, g) {
+    g = Math.round(g * 25) / 25;
+    if (((this.afar || {})[n] || 0) === g) return;
+    this.afar = { ...this.afar, [n]: g };
+    this.sync();
+  }
   // the same, down a phone line
   onPhone(who, k) {
     if (!this.ctx) return 0;
@@ -418,6 +425,15 @@ export class Sfx {
     else if (kind === 'truck') [92, 116, 139].forEach((f) => { n(f, 0, 0.9, 0.2); n(f * 2, 0, 0.9, 0.08); });
     else if (kind === 'tune') [[523, 0, 0.12], [523, 0.14, 0.12], [784, 0.28, 0.2], [659, 0.5, 0.12], [784, 0.64, 0.12], [1047, 0.78, 0.42]].forEach(([f, t, d]) => { n(f, t, d, 0.1, 'square'); n(f * 0.75, t, d, 0.05, 'square'); });
     else [0, 0.2].forEach((t, i) => { n(410, t, 0.14 + i * 0.08, 0.09, 'square'); n(518, t, 0.14 + i * 0.08, 0.07, 'square'); });
+  }
+  // the thing every cart does when it goes backwards
+  backup(g = 1) {
+    this.tone(1245, 0.36, { type: 'square', gain: 0.085 * g });
+    this.tone(1249, 0.36, { gain: 0.1 * g });
+  }
+  squeak() {
+    const f = 1750 + Math.random() * 350;
+    this.tone(f, 0.1, { type: 'triangle', gain: 0.045, f1: f * 1.35 });
   }
   bump(k = 1) {
     this.tone(90, 0.16, { gain: 0.3 * Math.min(k, 1), f1: 45 });
