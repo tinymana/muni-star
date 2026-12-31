@@ -61,6 +61,7 @@ import { League } from './league.js';
 import { RecCenter } from './rec.js';
 import { Afoot } from './foot.js';
 import { Lot, Parked } from './lot.js';
+import { Trunk } from './hot.js';
 import { Yards } from './yards.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
@@ -879,6 +880,7 @@ class Game {
     const c = this.course, q = (this.hole = c.holes[i]);
     this.round.i = i;
     if (this.foot) this.trudge(i);
+    if (i && !this.round.cup) this.hotHole();
     c.setPin(this.pins[i]);
     this.strokes = 0;
     this.hs = { f: null, g: 0, p: 0 };
@@ -1650,6 +1652,7 @@ class Game {
   mods() {
     const M = this.career.mods(this.club);
     if (this.round && this.round.clean && this.round.i < 3) M.spin *= 1.08; // somebody wiped the grooves
+    if (this.round && !this.round.cup) this.hotMods(M);
     if (this.foot) M.power *= 1 - 0.035 * this.weary();
     return M;
   }
@@ -2977,7 +2980,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

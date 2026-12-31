@@ -11,6 +11,7 @@ import { h, $ } from './ui.js';
 import { dayNo } from './day.js';
 import { localsOf } from './locals.js';
 import { golfBag } from './foot.js';
+import { ricky } from './hot.js';
 import { SKINS, HAIRCOL, FABRIC } from './human.js';
 import { clamp, makeRng } from './util.js';
 
@@ -82,6 +83,8 @@ export class Lot {
     // yours. Everybody's first car was one of these
     const g = G.career.g, q = (this.mine = new Car(G.world, 'camellia', '#c9bd9f', { trunk: true, dull: 0.75, plate: tags(g) }));
     this.put(q, 2 * this.side, 1);
+    // somebody else has his trunk open
+    if (ricky(this.id) || G.forceRicky) this.ricky = this.put(new Car(G.world, 'magnum', '#3a1f24', { trunk: true, rim: 1, dull: 0.5, plate: 'RICKY 1' }), 1 * this.side, -1);
     this.stick(q);
   }
   dir(u, v) {
@@ -124,7 +127,7 @@ export class Lot {
     for (const row of [1, -1]) for (let k = -3; k <= 3; k++) if (!(row === 1 && Math.abs(k - 2 * this.side) < 2 && k !== 2 * this.side - this.side)) free.push([k, row]);
     free.sort(() => r() - 0.5);
     L.slice(0, G.world.quality > 0.6 ? 8 : 5).forEach((id, i) => {
-      if (!free[i] || (free[i][1] === 1 && free[i][0] === 2 * this.side)) return;
+      if (!free[i] || (free[i][1] === 1 && free[i][0] === 2 * this.side) || (free[i][1] === -1 && free[i][0] === this.side && (ricky(this.id) || G.forceRicky))) return;
       const q = new Car(G.world, id, rich && r() < 0.6 ? LOUD[Math.floor(r() * LOUD.length)] : PAINT[Math.floor(r() * PAINT.length)], { rim: Math.floor(r() * 4), dull: rich ? 0 : r() * 0.6, plate: `${String.fromCharCode(65 + r() * 26, 65 + r() * 26)}${Math.floor(100 + r() * 899)}` });
       this.put(q, ...free[i], (r() - 0.5) * 0.3);
       q.g.updateMatrixWorld(true);
@@ -185,11 +188,17 @@ export class Lot {
     const q = this.mine, d = q.L / 2 + 0.75;
     return { x: q.px + Math.sin(q.yaw) * d, z: q.pz + Math.cos(q.yaw) * d, yaw: q.yaw + Math.PI };
   }
+  // leaning over somebody's trunk. low: how much of the bottom of the picture is taken
+  into(q, u, low = 0) {
+    const y = q.g.position.y, s = Math.sin(q.yaw), c = Math.cos(q.yaw), at = (a, v, h) => [q.px + a * c + v * s, y + h, q.pz - a * s + v * c];
+    return { from: at(u, q.L / 2 + 0.95, 2.5), to: at(0, q.tub.z + 0.12 + low, q.tub.y - low * 0.4) };
+  }
   tick(dt) {
     const c = this.G.cam.position, far = hyp(c.x - this.x, c.z - this.z);
     this.root.visible = far < 260;
     if (far > 60) return;
     this.mine.tick(dt);
+    if (this.ricky) this.ricky.tick(dt);
     const st = this.G.state;
     if (st === 'walk') this.solid(this.G.me, 0.3);
     if (st === 'drive') this.solid(this.G.cart, 0.75);
@@ -254,6 +263,7 @@ export const Parked = {
     d.boss.load().then(() => { if (this.duty === d && d.boss.live) d.boss.put(hut.x, hut.z, hut.yaw); });
     this.sfx.line(`bag_${id}`);
     this.sfx.line('start');
+    this.rickyIn(d);
     this.sfx.setScene('play');
     // off to one side of it, so you can see in
     const t = P.tail, y = P.mine.yaw, w = -0.75 * e;
@@ -297,7 +307,9 @@ export const Parked = {
       P.mine.want = 0;
       setTimeout(() => this.sfx.bump(0.7), 260);
     }
+    const deal = this.rickyStep(dt, D);
     if (this.dip || !$('#call').hidden || d.busy) return this.action();
+    if (deal && st === 'walk' && d.step !== 'bag') return this.act2(...deal, ...skip);
     if (st === 'walk' && d.step === 'trunk' && D(T) < 1.9) return this.act2('Pop the trunk', () => this.popTrunk(), ...skip);
     if (st === 'walk' && d.step === 'bag') return this.act2(P.mine.up > 0.7 ? 'Get your clubs' : null, () => this.takeBag(), ...skip);
     if (st === 'walk' && d.step === 'guy' && d.guy.live && D(d.guy) < 3.2) return this.act2('Say hi', () => this.meetGuy(), ...skip);
@@ -311,8 +323,7 @@ export const Parked = {
     const d = this.duty;
     d.step = 'bag';
     this.lot.mine.want = 1;
-    const q = this.lot.mine, y = q.g.position.y, s = Math.sin(q.yaw), c = Math.cos(q.yaw), at = (u, v, h) => [q.px + u * c + v * s, y + h, q.pz - u * s + v * c];
-    d.view = { from: at(0.5 * this.lot.side, q.L / 2 + 0.95, 2.5), to: at(0, q.tub.z + 0.12, q.tub.y) };
+    d.view = this.lot.into(this.lot.mine, 0.5 * this.lot.side);
     this.sfx.bump(0.35);
     this.sfx.tick();
   },
@@ -411,6 +422,7 @@ export const Parked = {
   lotOver(d) {
     this.unchat();
     this.action();
+    this.rickyOut(d);
     d.guy.dispose();
     d.boss.dispose();
     if (d.boot) d.boot.g.dispose();
