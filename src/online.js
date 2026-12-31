@@ -191,7 +191,7 @@ Object.assign(Menus.prototype, {
     const G = this.g, box = h('input', { type: 'text', maxlength: 5, placeholder: 'Code', 'aria-label': 'Tournament code', autocapitalize: 'characters', autocomplete: 'off', value: code, class: 'code' }), list = h('div', {}, h('p', {}, 'Looking for your tournaments'));
     const join = async (e) => { e && e.preventDefault(); const v = await this.ask(form.querySelector('button'), () => G.net.mine('cup', { p_code: box.value, p_do: 'join' })); if (v) this.cup(v); };
     const form = h('form', { class: 'form row', onsubmit: join }, box, h('button', { class: 'btn go', type: 'submit' }, 'Join'));
-    this.page('Tournaments', h('p', {}, 'Up to sixteen players, one round each, play it any time before the deadline.'), h('p', { class: 'note', role: 'alert' }), form, go('Host a tournament', () => this.cupNew(), 'wide'), h('h2', { style: 'margin-top:22px' }, 'Yours'), list);
+    this.page('Tournaments', h('p', {}, 'Up to sixteen players, one round each, play it any time before the deadline.'), h('p', { class: 'note', role: 'alert' }), form, go('Host a tournament', () => this.cupNew(), 'wide'), h('button', { class: 'btn wide', style: 'margin-top:10px', onclick: () => { G.sfx.tick(); this.league(); } }, 'League night, every Wednesday'), h('h2', { style: 'margin-top:22px' }, 'Yours'), list);
     if (code) return void join();
     const d = await this.ask(null, () => G.net.mine('cups'));
     list.replaceChildren(...(d && d.cups && d.cups.length ? d.cups.map((c) => h('button', { class: `item${c.over ? ' done' : ''}`, onclick: () => this.cup(c) }, h('div', {}, h('b', {}, c.name), h('small', {}, `${courseInfo(c.course).name}, ${c.field.length} in, ${left(c.ends)}`), !c.over && c.me && !c.me.done ? h('small', { class: 'next' }, c.me.started ? `You are through ${c.me.card.length}` : 'You have not played yet') : null), h('div', { class: 'v' }, c.me && c.me.done ? String(sum(c.me.card)) : ''))) : [h('p', {}, d ? 'None yet. Host one, or ask a friend for a code.' : '')]));
@@ -242,12 +242,13 @@ Object.assign(Menus.prototype, {
 
   // somebody sent you a link
   door() {
-    const q = new URLSearchParams(location.search), g = q.get('g'), cup = q.get('cup'), crew = q.get('crew'), ghost = q.get('ghost'), green = q.get('green');
-    if (!g && !cup && !crew && !ghost && !green) return false;
+    const q = new URLSearchParams(location.search), g = q.get('g'), cup = q.get('cup'), crew = q.get('crew'), ghost = q.get('ghost'), green = q.get('green'), league = q.get('league');
+    if (!g && !cup && !crew && !ghost && !green && !league) return false;
     history.replaceState(null, '', location.pathname);
     if (g) this.friends(g.slice(0, 5));
     else if (cup) this.cups(cup.slice(0, 5));
     else if (ghost) this.ghostDoor(ghost.slice(0, 16), COURSES.some((c) => c.id === q.get('at')) ? q.get('at') : 'mulligan');
+    else if (league) this.league();
     else if (green) {
       const c = COURSES.find((q) => q.id === green) || COURSES[0];
       if (this.g.career.isOpen(c)) this.g.meetAt(c.id);

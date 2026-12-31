@@ -55,6 +55,7 @@ import './online.js';
 import { Board } from './board.js';
 import { Practice } from './practice.js';
 import { Duty } from './duty.js';
+import { League } from './league.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
 import { today, drift, windAt } from './day.js';
@@ -722,7 +723,7 @@ class Game {
     this.handOut();
     if (mode === 'match') this.round.bet = this.makeBet(o.game || 'low', this.round.wager);
     if (mode === 'open') C.g.money -= 100 * k;
-    if (['casual', 'skins', 'match', 'open'].includes(mode)) C.teeOff(this.course.id, this.slot ?? 1, mode === 'open');
+    if (['casual', 'skins', 'match', 'open'].includes(mode) && !this.round.league) C.teeOff(this.course.id, this.slot ?? 1, mode === 'open');
     this.potIn();
     C.g.rounds++;
     if (!C.g.markersSeen) this.freshMarkers();
@@ -742,7 +743,7 @@ class Game {
     else this.say(`Hole ${this.hole.n}, ${this.hole.name}. Par ${this.hole.par}.`, 3600);
     // then the number to beat
     const low = C.board.low, nx = C.next(this.course.id), until = this.t + (mode === 'casual' || mode === 'match' ? 5.6 : 3.6), T = this.round.target;
-    this.board = mode === 'live' ? null : o.ghost ? { at: until, t: o.ghost.own ? `You shot ${o.ghost.tot} here. Same flags, same wind.` : `${o.ghost.name} shot ${o.ghost.tot} here. Same flags, same wind.${this.round.dots && this.round.dots.me.some(Boolean) ? ` You get ${this.round.dots.me.reduce((a, b) => a + b, 0)}.` : ''}` } : { at: until, t: `The record here is ${low.v}, ${low.who}.${nx && nx.v !== low.v ? ` Next for you: ${nx.name}, ${nx.v}.` : T && T > low.v ? ` Break ${T} and you beat your handicap.` : ''}` };
+    this.board = mode === 'live' ? null : this.round.league ? { at: until, t: 'League night. One nine, and your handicap counts.' } : o.ghost ? { at: until, t: o.ghost.own ? `You shot ${o.ghost.tot} here. Same flags, same wind.` : `${o.ghost.name} shot ${o.ghost.tot} here. Same flags, same wind.${this.round.dots && this.round.dots.me.some(Boolean) ? ` You get ${this.round.dots.me.reduce((a, b) => a + b, 0)}.` : ''}` } : { at: until, t: `The record here is ${low.v}, ${low.who}.${nx && nx.v !== low.v ? ` Next for you: ${nx.name}, ${nx.v}.` : T && T > low.v ? ` Break ${T} and you beat your handicap.` : ''}` };
   }
   // strokes for the people who need them, and the score your handicap says you should shoot
   handOut() {
@@ -2046,6 +2047,7 @@ class Game {
     this.doneFor = 0;
     if (r.bet) this.betHole();
     if (r.cup) this.net.mine('cup', { p_code: r.cup, p_do: 'card', p_arg: r.me }, { tries: 5 }).catch(() => {});
+    if (r.league) this.leagueCard();
     if (r.mode === 'skins' || r.kind === 'skins') {
       const best = Math.min(s, ...opp.map(on)), who = [s, ...opp.map(on)].filter((x) => x === best).length;
       let t;
@@ -2176,6 +2178,11 @@ class Game {
     }
     const kept_ = this.keepTape(tot);
     this.tellCuts();
+    if (r.league) {
+      C.d.league = { ...(C.d.league || {}), in: r.league, done: r.league };
+      C.save();
+      lines.unshift('Your league night card is in. The envelopes go out once the last one is.');
+    }
     if (r.gh) {
       const f = this.crew.finish(r, info.k, (v) => C.earn(v));
       [head, text] = [f.head, f.text];
@@ -2376,7 +2383,7 @@ class Game {
   // the ball from Mulligan comes with one of these a round
   redo() {
     const r = this.round;
-    return this.career.orb === 'mulligan' && ['casual', 'skins', 'match', 'open'].includes(r.mode) && !r.mull && this.strokes > 0 && this.state === 'walk' && !!this.prev && !!this.teed && (this.prevN ?? 99) < this.strokes;
+    return this.career.orb === 'mulligan' && !r.league && ['casual', 'skins', 'match', 'open'].includes(r.mode) && !r.mull && this.strokes > 0 && this.state === 'walk' && !!this.prev && !!this.teed && (this.prevN ?? 99) < this.strokes;
   }
   mulligan() {
     this.round.redo = this.round.mull = 1;
@@ -2902,7 +2909,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

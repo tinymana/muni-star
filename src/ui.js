@@ -420,7 +420,7 @@ export class Menus {
         h('button', { class: 'btn quiet', onclick: (e) => { const m = (G.career.d.muted = !G.career.d.muted); G.sfx.setMuted(m); G.career.save(); e.currentTarget.textContent = m ? 'Sound is off' : 'Sound is on'; } }, G.career.d.muted ? 'Sound is off' : 'Sound is on'),
         h('button', { class: 'btn quiet', onclick: (e) => { const on = (G.career.d.town = G.career.d.town === 0 ? 1 : 0); G.career.save(); e.currentTarget.textContent = on ? 'Other golfers: on' : 'Other golfers: off'; } }, G.career.d.town === 0 ? 'Other golfers: off' : 'Other golfers: on'),
         this.gfxButton())));
-    G.pull().then(() => { if (el.isConnected) { G.fetchNews(el); G.fetchGhosts(el); G.fetchGreen(el); G.cutNews(el); this.payday(el); } });
+    G.pull().then(() => { if (el.isConnected) { G.fetchNews(el); G.fetchGhosts(el); G.fetchGreen(el); G.cutNews(el); G.fetchLeague(el); this.payday(el); } });
   }
 
   page(title, ...k) {
