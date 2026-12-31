@@ -366,7 +366,7 @@ export class Menus {
 
   // who wants to know where you are. With nobody at home, nobody rings, and the drink cart comes round more often
   atHome(sex = this.g.career.g.look.sex) {
-    const G = this.g, C = G.career, tip = h('p', { class: 'tip' }), tell = () => (tip.textContent = G.caller === 'none' || G.caller === 'guys' ? `Nobody calls mid-round. ${G.caller === 'none' ? 'Penny' : 'Beau'} brings the drink cart by more often, and you can try your luck.` : `${CALLERS[G.caller][0]} calls once a round to ask where you are.`);
+    const G = this.g, C = G.career, tip = h('p', { class: 'tip' }), tell = () => (tip.textContent = G.caller === 'none' || G.caller === 'guys' ? `Nobody calls mid-round. ${G.caller === 'none' ? 'The cart girls come' : 'The cart guys come'} by more often, and you can try your luck.` : `${CALLERS[G.caller][0]} calls once a round to ask where you are.`);
     tell();
     return h('div', {}, opt('Waiting at home', homes(sex).map((k) => [k, CALLERS[k][0]]), G.caller, (v) => { C.d.caller = v; this.homeSet = true; C.save(); tell(); }), tip);
   }

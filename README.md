@@ -22,7 +22,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Steps.** The watch counts every footfall. A golfer strolls, and breaks into a jog if you hold the stick over with a way to go.
 - **The phone.** Once a round, on the middle holes, somebody at home calls your watch and asks where you are. Answer, or let it ring and hear about it on the next hole. Pick who is waiting at home when you make your golfer, or on your golfer's page: wife, girlfriend, husband, boyfriend, Mom, or cart girls only and cart guys only. With those last two nobody ever calls.
 - **Fabrizio** works the drink cart at every course, about one round in three. He sees what is costing you and pours something for it. Tell him you love the shirt and it is a double. Be rude and he sulks until you make it up to him.
-- **Penny.** The drink cart is parked beside the path on two holes a round. Buy something, ask for news, or tip her $10: the first tip lifts one random stat by five points until you sign your card. With nobody at home, Penny (or Beau) comes round three times instead, and you can flirt: they open, you pick one of three lines. A few good ones and things get cheaper: a quarter off, then half and a number on a napkin, then nothing at all. It takes longer the older you get, unless you tip well.
+- **Penny.** The drink cart is parked beside the path on two holes a round. Buy something, ask for news, or tip her $10: the first tip lifts one random stat by five points until you sign your card. Two women take turns at every course, Penny and Frankie here, and Fabrizio makes three. With nobody at home the cart comes round three times instead, and you can flirt (pick cart guys and it is Beau and the other men): they open, you pick one of three lines. A few good ones and things get cheaper: a quarter off, then half and a number on a napkin, then nothing at all. It takes longer the older you get, unless you tip well.
 - **Watch faces.** Ten in the pro shop, from a pocket digital to a duck. They all tell you the same thing, and they are yours for good.
 - **The cart shop.** Paint, fifteen sets of wheels, motors, horns, and eighteen things to bolt on.
 - **Today.** Pins, wind and forecast are the same for everybody until midnight in Mulligan (Pacific time). Night is up to you, and you can change the rain.
@@ -99,7 +99,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/net.js`, `src/online.js` | Log-in, saving, tournaments, the live line between phones |
 | `src/board.js` | The record board every phone shares |
 | `src/fab.js` | Fabrizio: his lines and his wardrobe |
-| `src/desk.js`, `src/staff.js` | Who works at each course, what they say, and the starter by the first tee |
+| `src/desk.js`, `src/staff.js`, `src/shift.js` | Who works at each course, what they say, and the starter by the first tee |
 | `src/alive.js` | Voices and noises from other holes |
 | `src/moves.js`, `src/routine.js` | The moves golfers do before and after a shot, and the pages you pick moves and markers on |
 | `src/markers.js` | Ball markers |
@@ -125,6 +125,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/blender/build_golfers.sh` builds both golfers. Needs a clone of [MPFB](https://github.com/makehumancommunity/mpfb2) for the base mesh.
 - `tools/blender/hair.py SEX MODELS OUT` fits MakeHuman's hair, eyebrows and lashes to both golfers, one small file for each style. MODELS is the `proxies` folder of the `makehuman-data` npm package. The game fetches a style the first time somebody has it.
 - `tools/staff.py` cuts the recordings of each course's staff. Their looks and words are in `src/staff.js`.
+- `tools/shift.py folder assets/audio` cuts the second woman on each drink cart (`src/shift.js`).
 - `tools/fab.py folder assets/audio` cuts Fabrizio. Run it after the staff.
 - `tools/careers/` plays thousands of rounds with made-up golfers, to set course ratings, how good each regular is, and how long it takes to get to scratch.
 - `tools/blender/props.py <out>` and `plants.py <out>` build the cart, clubs, buildings and plants.

@@ -1,5 +1,6 @@
 // The drink cart, parked beside the path on two holes a round. Pull up, buy something, tip whoever is driving, or, with nobody waiting at home, try your luck.
-// At Mulligan that is Penny or Beau. Every other course has its own two, with their own menu and their own way of talking (staff.js).
+// Two women take turns at every course, each with her own way of talking: Penny and Frankie at Mulligan, and the rest in staff.js and shift.js.
+// Fabrizio works all of them. The men only turn up for somebody who asked for cart guys.
 import { $ } from './ui.js';
 import { Mate } from './mates.js';
 import { PENNY, FREE, FLIRT, SPARK } from './lines.js';
@@ -27,8 +28,11 @@ export class Penny {
     this.k = courseInfo(this.id).k; // a hot dog on the moon is not a Mulligan hot dog
     // with nobody at home to ring you, she comes round once more
     this.r = r.girl || (r.girl = { at: this.free ? [1 + n(2), 4 + n(2), 7] : [1 + n(3), 5 + n(3)], beer: 0, n: 0 });
-    // with somebody at home it could be either of them behind the wheel
-    if (this.r.guy === undefined) this.r.guy = this.free ? +(G.caller === 'guys') : +(Math.random() < 0.5);
+    // the two of them take turns. Whoever you did not see last time you were here
+    if (!this.r.who) {
+      const T = G.career.g.turns || (G.career.g.turns = {});
+      this.r.who = this.r.guy || G.caller === 'guys' ? 'm' : (T[this.id] = T[this.id] === 'f' ? 's' : 'f');
+    }
     // and one of the stops, one round in three, is Fabrizio's. Nobody has ever gone four rounds without him
     const F = this.F = G.career.g.fab || (G.career.g.fab = { n: 0, dry: 0, mad: 0, at: [] });
     if (this.r.fab === undefined) {
@@ -36,12 +40,12 @@ export class Penny {
       F.dry = go ? 0 : F.dry + 1;
       this.r.fab = go ? this.r.at[n(this.r.at.length)] : -1;
     }
-    this.home = this.id === 'mulligan';
+    this.home = this.id === 'mulligan' && this.r.who !== 's'; // Penny and Beau have their words in lines.js
     G.career.lift = this.r.lift || null;
     G.career.liftBy = this.r.by || LIFT;
   }
   get us() {
-    return this.fab ? FABRIZIO : staffOf(this.id)[this.r.guy ? 'm' : 'f'];
+    return this.fab ? FABRIZIO : staffOf(this.id)[this.r.who];
   }
   // cart girls only
   get free() {
@@ -53,7 +57,7 @@ export class Penny {
   // which recording a line is in, and the lines there are to flirt with
   tape(k) {
     if (this.fab) return 'cart_fab';
-    return !this.home ? `cart_${this.id}_${this.r.guy ? 'm' : 'f'}` : this.r.guy ? 'beau' : PENNY[k] ? 'pen' : 'free';
+    return !this.home ? `cart_${this.id}_${this.r.who}` : this.r.who === 'm' ? 'beau' : PENNY[k] ? 'pen' : 'free';
   }
   get flirts() {
     return this.home ? FLIRT : this.us.flirt;
@@ -108,7 +112,7 @@ export class Penny {
     this.tried = false;
     this.poured = this.met = false;
     new Set([this.tape('hi0'), this.tape('free0')]).forEach((k) => this.G.sfx.line(k));
-    const c = this.fab ? FAB_CART.body : PAINT[this.id] || '#0f8f86', m = (this.mate = new Mate(this.G, { name: this.name, look: this.fab ? FAB_LOOK[this.id] || FAB_LOOK.mulligan : this.home ? (this.r.guy ? BEAU : LOOK) : this.us.look, cart: this.fab ? { ...CART, ...FAB_CART } : { ...CART, body: c }, seat: 1, color: c, near: 60 }));
+    const c = this.fab ? FAB_CART.body : PAINT[this.id] || '#0f8f86', m = (this.mate = new Mate(this.G, { name: this.name, look: this.fab ? FAB_LOOK[this.id] || FAB_LOOK.mulligan : this.home ? (this.r.who === 'm' ? BEAU : LOOK) : this.us.look, cart: this.fab ? { ...CART, ...FAB_CART } : { ...CART, body: c }, seat: 1, color: c, near: 60 }));
     m.load().then(() => {
       if (!m.live) return;
       m.put(at.px, at.pz, at.face);
@@ -217,7 +221,7 @@ export class Penny {
     this.close();
     if (this.tried) return void this.says('enough');
     this.tried = true;
-    const seen = C.d.lines || (C.d.lines = []), K = Object.keys(this.flirts), tag = (q) => (this.home ? q : `${this.id}_${q}`), k = pick(K.filter((q) => !seen.includes(tag(q))));
+    const seen = C.d.lines || (C.d.lines = []), K = Object.keys(this.flirts), tag = (q) => (this.home ? q : `${this.id}${this.r.who === 's' ? 's' : ''}_${q}`), k = pick(K.filter((q) => !seen.includes(tag(q))));
     seen.push(tag(k));
     // the ones from here come round again once you have heard nearly all of them
     const mine = seen.filter((q) => K.some((x) => tag(x) === q));

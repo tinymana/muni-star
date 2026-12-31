@@ -1,7 +1,8 @@
-// Who works where. Every course has its own starter, its own marshal and its own two people on the drink cart, and they do not
+// Who works where. Every course has its own starter, its own marshal and its own people on the drink cart, and they do not
 // talk alike. Mulligan's are Walt, Dale, Penny and Beau, whose words live in audio.js, main.js and lines.js. The recordings
 // follow the order of the words here (tools/staff.py reads this file), so new lines go at the end of a list.
 import { FABRIC, SKINS, HAIRCOL, EYES } from './human.js';
+import { SHIFT } from './shift.js';
 
 const split = (keys, text) => Object.fromEntries(keys.split(' ').map((k, i) => [k, text.trim().split('\n')[i].trim()]));
 export const KEYS = {
@@ -551,9 +552,11 @@ for (const c in STAFF) {
   S.id = c;
   S.law.says = split(KEYS.law, LAW[c]);
   S.starter.says = A[c] ? { ...split(KEYS.a, A[c]), ...split(KEYS.b, B[c]) } : WALT;
+  const part = (words, T) => ({ says: { ...split(KEYS.cart, words), ...split(F, flat(T).join('\n')) }, flirt: Object.fromEntries(['a', 'b', 'c'].map((k, i) => [k, { say: T[i][0], ask: T[i].slice(1) }])) });
+  // the second woman on the cart, everywhere (shift.js)
+  S.s = { ...who(SHIFT[c].name, SHIFT[c].look), ...part(SHIFT[c].says, SHIFT[c].talk) };
   if (!CART[c]) continue;
-  const T = TALK[c], says = { ...split(KEYS.cart, CART[c]), ...split(F, flat(T).join('\n')) }, flirt = Object.fromEntries(['a', 'b', 'c'].map((k, i) => [k, { say: T[i][0], ask: T[i].slice(1) }]));
-  for (const k of ['f', 'm']) Object.assign(S[k], { says, flirt });
+  for (const k of ['f', 'm']) Object.assign(S[k], part(CART[c], TALK[c]));
 }
 export const staffOf = (id) => STAFF[id] || STAFF.mulligan;
 // every line somebody has to record, in order: file name, voice, words
