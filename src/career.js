@@ -14,6 +14,7 @@ import { MERCH, dressed, merchPrice, HOME_PAY } from './merch.js';
 import { Growth } from './growth.js';
 import { Climb } from './climb.js';
 import { Cause } from './cause.js';
+import { Bag, ROCK } from './bag.js';
 export { SKILLS };
 
 const KEY = 'munistar.v2';
@@ -238,7 +239,7 @@ export class Career {
   // hat, shirt and ball from the course you are standing on
   get localKit() {
     const w = this.wear, id = this.d.course;
-    return w.hat === id && w.ball === id && String(w.shirt || '').startsWith(`${id}:`);
+    return w.hat === id && this.orb === id && String(w.shirt || '').startsWith(`${id}:`);
   }
   homePay(kind, id = this.d.course) {
     const w = this.wear;
@@ -254,9 +255,10 @@ export class Career {
     return o;
   }
   mods(club) {
-    const q = this.g.gear, orb = this.wear.ball, wood = club.head === 'wood', n = this.now || {}, M = { ...ability(club, this.form, q), wind: [1, 0.88, 0.67][q.ball] * (orb === 'harbor' ? 0.75 : 1), wood };
+    const q = this.g.gear, orb = this.orb, wood = club.head === 'wood', n = this.now || {}, M = { ...ability(club, this.form, q), wind: [1, 0.88, 0.67][q.ball] * (orb === 'harbor' ? 0.75 : 1), wood };
     if (n.c === 'moon') suited(M);
     if (orb === 'quarry') M.power *= 1.03;
+    if (this.rock) M.power *= ROCK; // off the range, and it goes like it
     if (orb === 'coyote') M.rough *= 0.67;
     this.traits.forEach((t) => t.mod && t.mod(M, n, club));
     return M;
@@ -402,7 +404,7 @@ export class Career {
   }
 }
 
-Object.defineProperties(Career.prototype, { ...Object.getOwnPropertyDescriptors(Levels), ...Object.getOwnPropertyDescriptors(Memory), ...Object.getOwnPropertyDescriptors(Life), ...Object.getOwnPropertyDescriptors(Growth), ...Object.getOwnPropertyDescriptors(Cause), ...Object.getOwnPropertyDescriptors(Climb) });
+Object.defineProperties(Career.prototype, { ...Object.getOwnPropertyDescriptors(Levels), ...Object.getOwnPropertyDescriptors(Memory), ...Object.getOwnPropertyDescriptors(Life), ...Object.getOwnPropertyDescriptors(Growth), ...Object.getOwnPropertyDescriptors(Cause), ...Object.getOwnPropertyDescriptors(Bag), ...Object.getOwnPropertyDescriptors(Climb) });
 
 // a local plays a hole
 export function localScore(par, skill, r = Math.random) {

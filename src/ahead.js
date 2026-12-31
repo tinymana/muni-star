@@ -13,19 +13,13 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 const shuffle = (a) => a.map((q) => [Math.random(), q]).sort((x, y) => x[0] - y[0]).map((q) => q[1]);
 
-// one hole a round they are slow, and one more they are only just out of the way
-function pickSlow(H) {
-  const L = shuffle(H.map((q, i) => i).filter((i) => i && H[i].par > 3));
-  return [L[0], L.find((i) => Math.abs(i - L[0]) > 1)];
-}
-
 export class Ahead {
   constructor(G) {
     this.G = G;
     this.t = 0;
     this.blocked = false;
     this.away = true;
-    const r = G.round, A = r.ahead || (r.ahead = { who: null, skip: 0, slow: pickSlow(G.course.holes) });
+    const r = G.round, A = r.ahead || (r.ahead = { who: null, skip: 0, slow: G.planned().slow });
     this.A = A;
     G.sfx.people(G.course.id);
     if (!A.who) {

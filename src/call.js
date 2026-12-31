@@ -30,8 +30,8 @@ export const Phone = {
     if (this.ring) return this.onCall(dt);
     const r = this.round, st = this.state;
     if (!r || r.mode === 'live' || this.mode === 'range' || this.mode === 'green' || !CALLERS[this.caller][1]) return;
-    const P = r.phone || (r.phone = { at: 3 + Math.floor(Math.random() * 3), n: 0 });
-    if (P.done || r.i < P.at) return;
+    const P = r.phone || (r.phone = { at: this.planned().call, n: 0 });
+    if (P.done || P.at < 0 || r.i < P.at || this.hushed()) return;
     if (!P.set) {
       P.set = 1;
       this.sfx.line(CALLERS[this.caller][1]);

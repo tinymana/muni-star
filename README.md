@@ -39,6 +39,8 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **The group ahead.** On your own, two of the regulars are out in front of you. Wait for them, or play through. Hit into them and you owe a hot dog.
 - **Real people.** When you play on your own, everybody else playing that course right now is out there with you. The three nearest you get a body, and you see them walk, drive and swing. Nobody waits and nobody can touch your ball. Walk up to say hi, or play along together: finish three holes or more with somebody and it pays. No chat, only faces, waves and moves. When their owners are away, golfers other people made can turn up as the group ahead. Turn it all off at the bottom of the home page.
 - **Save the muni.** The city wants to sell all six courses for condos. Read the sign by the first tee, get 15 names on a petition, fix the place up until the inspector gives it an A, put $1,000 in the pot, beat the developer's son at Mulligan, and go to the council meeting. The pot is shared: what everybody gives (game money, never real money, and $2 for every repair) buys flower boxes, new flags, string lights, a fountain and fireworks on every course, for everybody.
+- **Balls.** You start with a dozen, and the lake and the fence keep what they catch. The shop sells more. Run out and you play a range ball, five percent shorter. You find one or two of other people's every nine, 50 kinds for the shelf, the regulars' own among them: give those back or make an enemy. Now and then one is lying right by yours. Hit it and that is two strokes.
+- **One thing a hole.** Everything that can happen in a round (the drink cart, the call from home, a slow group, a lost ball, a wedge somebody forgot) is dealt out on the first tee, one to a hole at most, and saved with the round. On pace for the course record from the sixth on, nobody bothers you. Tournaments have none of it.
 - **Gimmes.** Against locals and friends, anything inside three feet can be picked up. That round stays off the record board.
 - **Local knowledge.** Hole notes at level 2, a pin sheet at 5 and a regular's advice at 8, all on the raised watch and all earned course by course.
 - **The wall.** Every golfer you retire hangs there for good, with their final level and the courses they finished.
@@ -97,6 +99,8 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/locals.js`, `src/crew.js` | The 18 regulars, what they say, and matches against them |
 | `src/mates.js`, `src/live.js` | Anybody else on the course, and live play with friends |
 | `src/town.js` | Real people on your course, and playing along with one |
+| `src/plan.js` | Deals out what happens on which hole |
+| `src/bag.js`, `src/finds.js` | Your balls, everybody else's, the shelf, the wrong ball, and things people leave behind |
 | `src/cause.js`, `src/muni.js`, `src/works.js` | Saving the muni: the story, how you play it, and the sign and improvements on the course |
 | `src/net.js`, `src/online.js` | Log-in, saving, tournaments, the live line between phones |
 | `src/board.js` | The record board every phone shares |

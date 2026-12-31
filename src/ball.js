@@ -69,17 +69,18 @@ export function ballMaterial() {
 // A mark is kept as strokes, never as a picture: colour, kind, then points on a 64 by 64 grid, two letters each.
 // 0pAbCd is a line drawn by hand, 1dHh a dot, 2l the line you aim with, 3tID initials. Dots join them up.
 export const INKS = ['#15161a', '#d3261c', '#1f49c8', '#14803c'], INK = ['Black', 'Red', 'Blue', 'Green'];
-const A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', ONE = /^[0-3](p([\w-]{2}){1,400}|d[\w-]{2}|l|t[A-Z0-9]{1,3}|s\d)$/;
+const A64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_', ONE = /^[0-3](p([\w-]{2}){1,400}|d[\w-]{2}|l|t[A-Z0-9]{1,3}|s\d{1,2})$/;
 export const FULL = 900;
 export const at64 = (x, y) => A64[clamp(Math.round(x), 0, 63)] + A64[clamp(Math.round(y), 0, 63)];
 export const strokes = (m) => String(m || '').slice(0, FULL).split('.').filter((s) => ONE.test(s));
 export const clean = (m) => strokes(m).join('.');
 // stamped at the factory, or by somebody with a lot of time
-const SAID = ['PROPERTY OF DUCK', 'RANGE', 'NOT YOURS', 'IF FOUND, KEEP IT', 'WALT'];
+const SAID = ['PROPERTY OF DUCK', 'RANGE', 'NOT YOURS', 'IF FOUND, KEEP IT', 'WALT', 'JUST MARRIED', 'MULLIGAN BANK', 'BIG LOU TIRES', 'DR. MOLAR DENTIST', 'TACO TUESDAY', 'GOODBYE GARY', 'X-OUT', 'HOLE IN ONE 1987', 'MOON 1971', 'SAMPLE 9', 'FOG HARBOR 1962', 'LOCAL 9 UNION MADE', 'BRENDA', 'BALATA 90', 'NO. 1', 'WET PAINT'];
 export const initials = (name) => (String(name || '').toUpperCase().match(/[A-Z0-9]+/g) || ['?']).map((w) => w[0]).slice(0, 2).join('');
 // nobody has drawn anything yet, so it is your initials in black
 export const markOf = (g) => (g ? (g.mark === undefined ? `0t${initials(g.name)}` : g.mark) : '');
 
+const wrapped = (t) => t.split(' ').reduce((L, w) => { const a = L[L.length - 1]; if (a && `${a} ${w}`.length <= 11) L[L.length - 1] = `${a} ${w}`; else L.push(w); return L; }, []);
 // x, y: the middle of the patch. s: how many pixels across it is
 export function drawMark(c, mark, x, y, s) {
   const u = s / 64;
@@ -109,7 +110,7 @@ export function drawMark(c, mark, x, y, s) {
       c.stroke();
     } else if (k === 'l') c.fillRect(-u * 76, -u * 1.5, u * 152, u * 3);
     else {
-      const t = k === 's' ? SAID[+d] || SAID[0] : d, L = t.length > 9 ? [t.slice(0, t.lastIndexOf(' ', 11)), t.slice(t.lastIndexOf(' ', 11) + 1)] : [t], h = k === 't' ? 27 : L.length > 1 ? 12 : 17;
+      const t = k === 's' ? SAID[+d] || SAID[0] : d, L = t.length > 9 ? wrapped(t) : [t], h = k === 't' ? 27 : [17, 12, 11][L.length - 1];
       c.font = `italic 800 ${h * u}px Kanit, 'Arial Black', sans-serif`;
       c.textAlign = 'center';
       c.textBaseline = 'middle';
@@ -123,8 +124,8 @@ export function drawMark(c, mark, x, y, s) {
 const skins = new Map();
 export const PATCH = 1.12; // how wide the drawing is on the ball, in radians
 const FACE = PATCH / TAU; // how much of the way round the mark takes up
-function skin(id, mark, big) {
-  const key = `${id || ''}|${mark || ''}|${big ? 1 : 0}`;
+function skin(id, mark, big, band) {
+  const key = `${id || ''}|${mark || ''}|${big ? 1 : 0}|${band || ''}`;
   let t = skins.get(key);
   if (t) return t;
   const b = id && id !== 'gold' && MERCH[id] ? MERCH[id].ball : null, W = big ? N : 512, H = W / 2, c = document.createElement('canvas'), x = c.getContext('2d'), k = W / 512;
@@ -150,6 +151,11 @@ function skin(id, mark, big) {
     x.font = `700 ${15 * k}px 'Barlow Condensed', sans-serif`;
     x.fillText('2', 384 * k, H / 2 + 11 * k);
   }
+  // a range ball wears a stripe or two all the way round
+  if (band) for (const s of [-1, 1]) {
+    x.fillStyle = band;
+    x.fillRect(0, H / 2 + (s * 52 - 6) * k, W, 12 * k);
+  }
   drawMark(x, mark, 128 * k, H / 2, FACE * W);
   x.globalCompositeOperation = 'multiply';
   x.drawImage(surface().shade, 0, 0, W, H);
@@ -168,7 +174,7 @@ function skin(id, mark, big) {
 // o.mark: what is drawn on it. o.color: a tint for a plain ball. o.big: yours, so it gets the sharp picture
 export function paintBall(mat, id, night, o = {}) {
   const shop = id && MERCH[id], gold = id === 'gold', glow = shop && MERCH[id].ball.glow, plain = o.color || (gold ? '#ffb928' : '#f6f5f0');
-  mat.map = skin(id, o.mark, o.big);
+  mat.map = skin(id, o.mark, o.big, o.band);
   mat.color.set(shop ? '#ffffff' : plain);
   mat.metalness = gold ? 0.9 : 0;
   mat.roughness = gold ? 0.24 : 0.3;

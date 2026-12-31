@@ -27,7 +27,7 @@ export class Penny {
     this.id = G.course.id;
     this.k = courseInfo(this.id).k; // a hot dog on the moon is not a Mulligan hot dog
     // with nobody at home to ring you, she comes round once more
-    this.r = r.girl || (r.girl = { at: this.free ? [1 + n(2), 4 + n(2), 7] : [1 + n(3), 5 + n(3)], beer: 0, n: 0 });
+    this.r = r.girl || (r.girl = { at: [...G.planned().cart], beer: 0, n: 0 });
     // the two of them take turns. Whoever you did not see last time you were here
     if (!this.r.who) {
       const T = G.career.g.turns || (G.career.g.turns = {});
@@ -36,7 +36,7 @@ export class Penny {
     // and one of the stops, one round in three, is Fabrizio's. Nobody has ever gone four rounds without him
     const F = this.F = G.career.g.fab || (G.career.g.fab = { n: 0, dry: 0, mad: 0, at: [] });
     if (this.r.fab === undefined) {
-      const go = F.dry >= 3 || Math.random() < 0.34;
+      const go = this.r.at.length > 0 && (F.dry >= 3 || Math.random() < 0.34);
       F.dry = go ? 0 : F.dry + 1;
       this.r.fab = go ? this.r.at[n(this.r.at.length)] : -1;
     }

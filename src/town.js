@@ -80,7 +80,7 @@ export class Town {
   // who you are, as far as everybody else needs to know
   card() {
     const G = this.G, C = G.career, { back, ...look } = C.look || {}, me = this.here || { x: 0, z: 0, yaw: 0 };
-    return { n: G.net.me ? G.net.me.name : '', L: look, c: { ...(C.g.cart ? C.g.cart.on : {}) }, o: C.wear.ball || (C.g.goldBall ? 'gold' : null), mk: G.markerOf(), h: C.handicap, i: G.round ? G.round.i : 0, t: this.score, x: r2(me.x), z: r2(me.z), y: r2(me.yaw), m: G.state === 'drive' ? 'd' : 'w', v: 0 };
+    return { n: G.net.me ? G.net.me.name : '', L: look, c: { ...(C.g.cart ? C.g.cart.on : {}) }, o: C.skin[0], mk: G.markerOf(), h: C.handicap, i: G.round ? G.round.i : 0, t: this.score, x: r2(me.x), z: r2(me.z), y: r2(me.yaw), m: G.state === 'drive' ? 'd' : 'w', v: 0 };
   }
 
   // ---------- hearing ----------

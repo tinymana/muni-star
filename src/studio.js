@@ -116,13 +116,46 @@ export class Studio {
     });
   }
   // one ball, mark towards you. close: right up against it, to draw on
-  ball(id, mark, close) {
-    return this.take(`ball:${id || ''}:${mark || ''}:${close ? 1 : 0}`, close ? 300 : 148, close ? 300 : 148, async () => {
+  // o: the colour and stripe of a ball that came from somewhere else
+  ball(id, mark, close, o = {}) {
+    return this.take(`ball:${id || ''}:${mark || ''}:${close ? 1 : 0}:${o.color || ''}${o.band || ''}`, close ? 300 : 148, close ? 300 : 148, async () => {
       const w = this.G.world, m = w.ballMat.clone(), b = new THREE.Mesh(w.ball.geometry, m);
-      paintBall(m, id, false, { mark, big: true });
+      paintBall(m, id, false, { mark, big: true, ...o });
       m.envMap = w.env;
       if (!close) b.rotation.set(0.1, -0.1, 0.06);
       return { o: b, at: [0, 0, 0], from: [0, 0, 1], fov: (360 / Math.PI) * Math.atan(BALL_R * (close ? Math.sin(PATCH / 2) : 1.04)), done: () => m.dispose() };
+    });
+  }
+  // three, twelve, or the pole that gets one back out of the lake
+  pack(k) {
+    const w = this.G.world, [orb, mark, , o] = this.G.career.skin;
+    return this.take(`pack:${k}:${orb || ''}:${mark}:${o.color || ''}`, 150, 120, async () => {
+      const m = w.ballMat.clone(), g = new THREE.Group(), std = (color, roughness, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness, envMap: w.env, envMapIntensity: metalness ? 1 : 0.4 });
+      paintBall(m, orb, false, { mark, ...o });
+      m.envMap = w.env;
+      if (k === 'pole') {
+        const steel = std('#c9ced3', 0.25, 0.9), add = (geo, mat, x, y, z = 0) => { const e = new THREE.Mesh(geo, mat); e.position.set(x, y, z); g.add(e); return e; };
+        for (let i = 0; i < 4; i++) add(new THREE.CylinderGeometry(0.0042 + i * 0.0014, 0.0042 + i * 0.0014, 0.075, 14), steel, 0, 0.06 + i * 0.07);
+        add(new THREE.CylinderGeometry(0.0115, 0.0125, 0.075, 16), std('#c5281f', 0.8), 0, 0.345);
+        for (let i = 0; i < 3; i++) add(new THREE.TorusGeometry(0.0215, 0.0022, 8, 28).rotateX(Math.PI / 2 + (i - 1) * 0.5), std('#dfff00', 0.5), 0, 0.004);
+        add(new THREE.SphereGeometry(BALL_R, 28, 20), m, 0, 0.002);
+        g.rotation.z = -0.62;
+        return { o: g, at: [0.085, 0.13, 0], from: [0.1, 0.2, 0.95], fov: 21, done: () => m.dispose() };
+      }
+      const n = k === 'dozen' ? [4, 3] : [3, 1], box = std('#1d4634', 0.75), lip = std('#dfff00', 0.6), W = n[0] * 0.045 + 0.008, D = n[1] * 0.045 + 0.008, tall = 0.024;
+      for (let i = 0; i < n[0]; i++) for (let j = 0; j < n[1]; j++) {
+        const b = new THREE.Mesh(w.ball.geometry, m);
+        b.position.set((i - (n[0] - 1) / 2) * 0.045, 0.004, (j - (n[1] - 1) / 2) * 0.045);
+        b.rotation.set(-0.5 + ((i * 7 + j * 5) % 5) * 0.12, 0.2 - ((i * 3 + j) % 4) * 0.14, 0);
+        g.add(b);
+      }
+      for (const [x, z, a, c] of [[0, D / 2, W, 0.003], [0, -D / 2, W, 0.003], [W / 2, 0, 0.003, D], [-W / 2, 0, 0.003, D]]) {
+        const s = new THREE.Mesh(new THREE.BoxGeometry(a, tall, c), box), t = new THREE.Mesh(new THREE.BoxGeometry(a + 0.0008, 0.003, c + 0.0008), lip);
+        s.position.set(x, -0.007, z);
+        t.position.set(x, 0.0065, z);
+        g.add(s, t);
+      }
+      return { o: g, at: [0, -0.002, 0], from: [0.1, 0.24, 0.3], fov: k === 'dozen' ? 30 : 23, done: () => m.dispose() };
     });
   }
   trinket(id) {

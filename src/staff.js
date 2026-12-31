@@ -354,7 +354,8 @@ const B = {
     I held your tee time. I held it for eleven days.`,
 };
 // what Walt picked up saying since
-export const WALT = { dawn: 'First one out. Mind the dew.', twi: "Last tee time. She's had a long day. Be nice to her.", walk: 'Walking, huh? Good for you. Good luck with the hills.', reg0: "Hey, you. You're up.", reg1: 'There you are. I was about to give your spot away.', reg2: "Your time's always your time, partner. Go on." };
+export const WALT = { ducks: 'I said, do not feed the ducks.', lost0: 'Somebody\u2019s been looking for that all morning. Here.', lost1: 'An honest golfer. I ought to frame you.', lost2: 'That\u2019s Duck\u2019s. It\u2019s always Duck\u2019s.', sunk: 'Did you just park my cart in the lake?', rolling: 'Cart\u2019s rolling! Somebody grab it!', breakfast: 'Breakfast ball. Go ahead. I didn\u2019t see a thing.', pot: 'That\u2019s the whole ace pot, folks!', coyote: 'Coyote\u2019s got your ball. Let him have it.', gull: 'That gull does that to everybody.',
+  dawn: 'First one out. Mind the dew.', twi: "Last tee time. She's had a long day. Be nice to her.", walk: 'Walking, huh? Good for you. Good luck with the hills.', reg0: "Hey, you. You're up.", reg1: 'There you are. I was about to give your spot away.', reg2: "Your time's always your time, partner. Go on." };
 
 // ---------- the marshals ----------
 const LAW = {

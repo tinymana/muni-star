@@ -20,6 +20,8 @@ import { Penny } from './penny.js';
 import { Town, together, folks } from './town.js';
 import { Muni, Story } from './muni.js';
 import { MATES } from './cause.js';
+import { Plans } from './plan.js';
+import { Finds, Wrong } from './finds.js';
 import { chipOf } from './locals.js';
 import { Ahead } from './ahead.js';
 import { $, h, Pad, Stick, Watch, Menus, firstLook } from './ui.js';
@@ -228,11 +230,12 @@ class Game {
   }
   repaint() {
     const C = this.career, g = C.g, w = this.world;
-    paintBall(w.ballMat, g ? C.wear.ball || (g.goldBall ? 'gold' : null) : null, this.sky.n, { mark: markOf(g), big: true });
+    const [orb, mark, , o] = C.skin;
+    paintBall(w.ballMat, orb, this.sky.n, { mark, big: true, ...o });
     w.spinBall.wear(w.ballMat);
     // the ball on the swing pad is yours too
     this.padKey = null;
-    if (g && !LITE) this.studio.ball(C.wear.ball || (g.goldBall ? 'gold' : null), markOf(g)).then((u) => $('#pad').style.setProperty('--ball', `url(${u})`)).catch(() => {});
+    if (g && !LITE) this.studio.ball(orb, mark, false, o).then((u) => $('#pad').style.setProperty('--ball', `url(${u})`)).catch(() => {});
   }
   // and it is the very ball at your feet, seen from right above: if it rolled to a stop on its clean side, a clean side is what you see
   padBall() {
@@ -425,7 +428,8 @@ class Game {
     if (this.alive) this.alive.dispose();
     if (this.town) this.town.dispose();
     if (this.story) this.story.dispose();
-    this.town = this.story = null;
+    if (this.finds) this.finds.dispose();
+    this.town = this.story = this.finds = this.wrong = null;
     if (this.ring) this.hangUp();
     this.unchat();
     this.crew = this.ahead = this.penny = this.host = this.alive = null;
@@ -490,7 +494,7 @@ class Game {
     this.pad.show(false);
     this.stick.show(false);
     this.action();
-    $('#tagBag').hidden = $('#tagFix').hidden = $('#mind').hidden = $('#shape').hidden = true;
+    $('#tagBag').hidden = $('#tagFix').hidden = $('#tagFind').hidden = $('#mind').hidden = $('#shape').hidden = true;
   }
   // a line the starter actually says, with its caption
   talk(k, ms) {
@@ -617,6 +621,7 @@ class Game {
     $('#club').addEventListener('click', () => (this.mode === 'range' ? this.state === 'aim' && this.openBag() : this.swapPutter()));
     $('#tagBag').addEventListener('click', () => this.openBag());
     $('#tagFix').addEventListener('click', () => this.fix());
+    $('#tagFind').addEventListener('click', () => this.grab());
     $('#watch').addEventListener('click', () => this.raiseWatch());
     $('#horn').addEventListener('click', () => this.honk());
     $('#emo').addEventListener('click', () => this.toggleFaces());
@@ -735,6 +740,7 @@ class Game {
   // on your own out there, you are not the only ones out there
   lookAhead() {
     const r = this.round;
+    if (r) this.planned();
     if (this.penny) this.penny.dispose();
     this.penny = r && !LITE ? new Penny(this) : null;
     if (this.host) this.host.dispose();
@@ -747,13 +753,15 @@ class Game {
     if (this.town) this.town.dispose();
     this.town = r && !r.cup && ['casual', 'open', 'skins', 'match'].includes(r.mode) && !LITE && this.career.d.town !== 0 && navigator.onLine !== false ? new Town(this) : null;
     this.story = r && !r.cup && ['casual', 'open', 'skins', 'match'].includes(r.mode) ? new Story(this) : null;
+    if (this.finds) this.finds.dispose();
+    this.finds = r && !r.cup && ['casual', 'open', 'skins', 'match'].includes(r.mode) ? new Finds(this) : null;
   }
 
   // the round is saved after every shot, so a phone call does not cost you a record
   keep() {
     const r = this.round;
     if (r && this.crew) r.crew = this.crew.save();
-    if (r && r.mode !== 'live') this.career.d.round = { course: this.course.id, r, pins: this.pins, wind: this.wind, sky: this.sky, strokes: this.strokes, hs: this.hs, ball: this.teed ? this.ball : null, lie: this.lie };
+    if (r && r.mode !== 'live') this.career.d.round = { course: this.course.id, r, pins: this.pins, wind: this.wind, sky: this.sky, strokes: this.strokes, hs: this.hs, ball: this.teed ? (this.wrong ? this.wrong.ball : this.ball) : null, lie: this.lie };
     if (r && r.mode === 'live') this.career.d.live = { code: this.crew.code, i: r.i, strokes: this.strokes, ball: this.teed ? this.ball : null, hs: this.hs, rid: r.rid, gimme: r.gimme };
     if (r && r.cup) this.career.d.cups[r.cup] = this.career.d.round;
     this.career.save();
@@ -826,6 +834,7 @@ class Game {
     if (this.ahead) this.ahead.hole(i);
     if (this.penny) this.penny.hole(i);
     if (this.alive) this.alive.hole(i);
+    if (this.finds) this.finds.hole(i);
     this.card();
   }
 
@@ -989,6 +998,9 @@ class Game {
       } else if (this.ball) {
         const sf = c.surfaceAt(this.ball.x, this.ball.z), putt = (have && CLUBS[this.held].head === 'putter') || sf === S.GREEN || sf === S.FRINGE || (!have && this.canPutt());
         if (Math.hypot(p.x - this.ball.x, p.z - this.ball.z) < (putt ? 5 : have ? 9 : 2.6)) [a, fa] = [putt ? 'Putt it' : 'Play it', have || putt ? () => this.address() : no];
+        // there are two of them down there. The nearer one is the one you are about to hit
+        const other = !putt && this.finds && this.finds.trap(p, have);
+        if (other) [a, fa] = ['Play it', have ? () => this.playWrong(other) : no];
       }
     }
     if (st === 'walk' && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 22) [b, fb] = ['Drive', () => this.getIn()];
@@ -998,7 +1010,7 @@ class Game {
     if (p2 && !a) [a, fa] = ['Drink cart', p2];
     const met = st === 'walk' && !a && this.town && !this.town.open && this.town.close;
     if (met) [a, fa] = ['Say hi', () => this.town.menu(met)];
-    const told = st === 'walk' && !a && this.story && this.story.prompt(p);
+    const told = st === 'walk' && !a && ((this.finds && this.finds.prompt(p)) || (this.story && this.story.prompt(p)));
     if (told) [a, fa] = told;
     if (!a && b) [a, fa, b, fb] = [b, fb, null, null];
     this.action(a, fa, b, fb);
@@ -1166,6 +1178,7 @@ class Game {
 
   stepAway() {
     if (this.state !== 'aim') return;
+    this.rightBall();
     $('#mind').hidden = $('#shape').hidden = true;
     this.crouch = 0;
     this.man.root.visible = true;
@@ -1384,6 +1397,7 @@ class Game {
   }
   fixStep(dt) {
     const f = this.fixing;
+    if (f.s.k === 'find') return this.pickStep(dt);
     f.t += dt;
     if (f.s.k === 'sand') return this.rakeStep(dt);
     // a green gets worked in from the edges with a divot tool, then tapped flat. Fairway turf is just pressed back
@@ -1424,7 +1438,14 @@ class Game {
       t.e.style.transform = `translate(${t.x}px, ${t.y}px) translate(-50%, -100%)`;
       t.e.style.setProperty('--ax', `${clamp(t.on - t.x, 22 - t.half, t.half - 22)}px`);
     };
-    let bag = null, fix = null;
+    let bag = null, fix = null, got = null;
+    const thing = st === 'walk' && this.finds ? this.finds.tag(this.me) : null, E = $('#tagFind');
+    E.hidden = !thing;
+    if (thing) {
+      if (E.textContent !== thing.t) E.textContent = thing.t;
+      q.set(thing.x, this.course.heightAt(thing.x, thing.z), thing.z);
+      got = at(E, 14);
+    }
     B.hidden = !(on && Math.hypot(p.x - this.cart.x, p.z - this.cart.z) < 8);
     if (!B.hidden) {
       this.bagAt(q);
@@ -1439,13 +1460,13 @@ class Game {
       fix = at(F, 12);
     }
     // beside the golfer, never on top of them
-    if (st === 'walk' && (bag || fix)) {
+    if (st === 'walk' && (bag || fix || got)) {
       const y = this.course.heightAt(p.x, p.z);
       q.set(p.x, y + 1.8, p.z).project(this.cam);
       const mx = (q.x * 0.5 + 0.5) * w, top = (0.5 - q.y * 0.5) * k;
       q.set(p.x, y, p.z).project(this.cam);
       const low = (0.5 - q.y * 0.5) * k;
-      for (const t of [bag, fix]) {
+      for (const t of [bag, fix, got]) {
         const r = t ? (low - top) * 0.2 + t.half : 0;
         if (!t || t.y < top || t.y - 46 > low || Math.abs(t.x - mx) >= r) continue;
         const s = t.on >= mx ? 1 : -1, fits = (d) => mx + d * r > t.half + 8 && mx + d * r < w - t.half - 8;
@@ -1456,6 +1477,10 @@ class Game {
     if (bag && fix && Math.abs(bag.x - fix.x) < bag.half + fix.half + 6 && Math.abs(bag.y - fix.y) < 60) {
       if (fix.y - 60 >= 150) bag.y = fix.y - 60;
       else fix.y = bag.y + 60;
+    }
+    if (got) {
+      for (const t of [bag, fix]) if (t && Math.abs(t.x - got.x) < t.half + got.half + 6 && Math.abs(t.y - got.y) < 60) got.y = t.y + 60;
+      put(got);
     }
     if (bag) put(bag);
     if (fix) put(fix);
@@ -1726,11 +1751,12 @@ class Game {
     const s = this.sim, c = this.course, f = this.fly, b = this.prev;
     if (this.mode === 'range') return this.rangeShot();
     if (this.mode === 'green') return this.greenShot();
+    if (this.wrong) return this.notMine();
     if (this.crew && this.crew.scr) return this.crew.myBall(s);
     if (s.mode === 'holed') return this.holed();
     const off = wrap(Math.atan2(s.x - b.x, -(s.z - b.z)) - Math.atan2(f.dir.x, -f.dir.z));
     if (s.mode === 'water') {
-      const float = this.career.wear.ball === 'lagoon' && !this.round.bob;
+      const float = this.career.orb === 'lagoon' && !this.round.bob;
       if (float) this.round.bob = 1;
       else this.strokes++;
       this.round.lost = (this.round.lost || 0) + 1;
@@ -1741,7 +1767,9 @@ class Game {
       if (bad()) [x, z] = [b.x, b.z];
       this.ball = { x, z };
       if (f.at) this.weigh(f.at, { surf: c.surfaceAt(x, z), d: Math.hypot(x - c.pin.x, z - c.pin.z), pen: float ? 0 : 1 }, f.at.tee);
-      this.shout(float ? 'It floats' : 'Wet', float ? 'The Bobber saves you a stroke. That was the one.' : 'One stroke');
+      // within reach of a pole, or gone for good
+      const reach = !float && !!this.career.d.pole && Math.hypot(s.x - s.lastDry.x, s.z - s.lastDry.z) < 4.5, left = float || reach ? '' : this.dropOne();
+      this.shout(float ? 'It floats' : 'Wet', float ? 'The Bobber saves you a stroke. That was the one.' : `One stroke. ${reach ? 'The pole gets it back.' : left}`.trim());
       this.sfx.groan();
       this.sfx.voice('wet');
       this.teeShot(null);
@@ -1753,7 +1781,7 @@ class Game {
       this.round.lost = (this.round.lost || 0) + 1;
       this.ball = { ...b };
       if (f.at) this.weigh(f.at, { surf: f.at.surf, d: f.at.d, pen: 1 }, f.at.tee);
-      this.shout('Out of bounds', 'One stroke');
+      this.shout('Out of bounds', `One stroke. ${this.dropOne()}`.trim());
       this.sfx.voice(this.moon ? 'houston' : 'ob') || this.sfx.groan();
       if (this.alive) this.alive.yard();
       this.putBall(f.fromTee);
@@ -1797,6 +1825,7 @@ class Game {
     if (this.town) this.town.rest(this.ball.x, this.ball.z);
     if (this.tooMany()) return;
     this.putBall(false);
+    if (this.finds) this.finds.rest(this.ball);
     this.keep();
     const g = Math.hypot(this.ball.x - this.me.x, this.ball.z - this.me.z);
     if (g < 13 || (f.near && g < 26 && c.surfaceAt(this.ball.x, this.ball.z) === S.GREEN)) return this.address();
@@ -1804,11 +1833,20 @@ class Game {
     this.found = false;
     this.me.yaw = Math.atan2(f.dir.x, f.dir.z);
     this.toWalk();
-    if (this.career.has('eagle') || this.career.wear.ball === 'moon') this.showBall(1e9);
+    if (this.career.has('eagle') || this.career.orb === 'moon') this.showBall(1e9);
     this.card();
     this.hint('find', 'Check your watch for the yardage. The ball you have to find yourself.', 6500);
   }
 
+  // one less in the bag. Tournaments hand you all the balls you need
+  dropOne() {
+    const r = this.round;
+    if (!r || r.cup) return '';
+    if (this.finds) this.finds.r.gone = (this.finds.r.gone || 0) + 1;
+    const was = this.career.stray, t = this.career.loseBall();
+    if (was !== this.career.stray) this.repaint();
+    return t;
+  }
   tooMany() {
     const m = this.hole.par * 2 + 2;
     if (this.strokes < m) return false;
@@ -1994,8 +2032,11 @@ class Game {
     if (this.host) this.host.dispose();
     if (this.alive) this.alive.dispose();
     if (this.town) this.town.dispose();
+    const kept = this.finds ? this.finds.sum() : [];
+    kept.forEach(([t]) => lines.push(t));
     if (this.story) this.story.dispose();
-    this.ahead = this.penny = this.host = this.alive = this.town = this.story = null;
+    if (this.finds) this.finds.dispose();
+    this.ahead = this.penny = this.host = this.alive = this.town = this.story = this.finds = null;
     this.state = 'card';
     this.hud(false);
     this.sfx.setScene('menu');
@@ -2048,6 +2089,8 @@ class Game {
       setTimeout(() => this.sfx.voice('climb'), lag);
     }
     if (post.pay) setTimeout(() => this.sfx.cash(), 900);
+    const word = kept.find((q) => q[1]);
+    if (word && !old && !lag) setTimeout(() => this.sfx.speak('start', word[1]), 700);
     if (old) {
       this.fireworks(this.lobbyAt[0], this.lobbyAt[1], 8);
       this.sfx.applause(1);
@@ -2185,7 +2228,7 @@ class Game {
   // the ball from Mulligan comes with one of these a round
   redo() {
     const r = this.round;
-    return this.career.wear.ball === 'mulligan' && ['casual', 'skins', 'match', 'open'].includes(r.mode) && !r.redo && this.strokes > 0 && this.state === 'walk' && !!this.prev && !!this.teed && (this.prevN ?? 99) < this.strokes;
+    return this.career.orb === 'mulligan' && ['casual', 'skins', 'match', 'open'].includes(r.mode) && !r.redo && this.strokes > 0 && this.state === 'walk' && !!this.prev && !!this.teed && (this.prevN ?? 99) < this.strokes;
   }
   mulligan() {
     this.round.redo = 1;
@@ -2202,7 +2245,7 @@ class Game {
   // you can ride straight to a ball you have laid eyes on
   known() {
     const p = this.spot();
-    if (this.ball && (this.career.has('eagle') || this.career.wear.ball === 'moon' || Math.hypot(this.ball.x - p.x, this.ball.z - p.z) < 30)) this.found = true;
+    if (this.ball && (this.career.has('eagle') || this.career.orb === 'moon' || Math.hypot(this.ball.x - p.x, this.ball.z - p.z) < 30)) this.found = true;
     return !!this.found;
   }
   jump(p, tee) {
@@ -2382,6 +2425,7 @@ class Game {
     if (this.ahead) this.ahead.tick(dt);
     if (this.town) this.town.tick(dt);
     if (this.story) this.story.tick(dt);
+    if (this.finds) this.finds.tick(dt);
     if (this.penny) this.penny.tick(dt);
     if (this.host) this.host.tick(dt);
     if (this.alive) this.alive.tick(dt);
@@ -2668,7 +2712,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {
