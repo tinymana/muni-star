@@ -41,7 +41,7 @@ import { Ghost, Tapes } from './ghost.js';
 import { Alive } from './alive.js';
 import { Routine, TAUGHT } from './routine.js';
 import { Marking, MARKERS } from './markers.js';
-import { MOVES, drift as sway } from './moves.js';
+import { MOVES, drift as sway, parts } from './moves.js';
 import { Road } from './road.js';
 import { LADDER } from './climb.js';
 import { bindKeys, badge } from './keys.js';
@@ -62,6 +62,8 @@ import { RecCenter } from './rec.js';
 import { Afoot } from './foot.js';
 import { Lot, Parked } from './lot.js';
 import { Trunk } from './hot.js';
+import { Fling, teach } from './fling.js';
+import { Delay } from './delay.js';
 import { Yards } from './yards.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
@@ -739,6 +741,7 @@ class Game {
     this.handOut();
     if (mode === 'match') this.round.bet = this.makeBet(o.game || 'low', this.round.wager);
     if (mode === 'open') C.g.money -= 100 * k;
+    this.stormOn(this.round);
     if (this.clean) this.round.clean = 1;
     this.clean = 0;
     if (mode === 'casual' && !o.live && !o.ghost && !this.round.league && this.afoot) this.round.foot = 1;
@@ -881,6 +884,7 @@ class Game {
     this.round.i = i;
     if (this.foot) this.trudge(i);
     if (i && !this.round.cup) this.hotHole();
+    this.clubHole(i);
     c.setPin(this.pins[i]);
     this.strokes = 0;
     this.hs = { f: null, g: 0, p: 0 };
@@ -1145,7 +1149,10 @@ class Game {
     if (met) [a, fa] = ['Say hi', () => this.town.menu(met)];
     const told = st === 'walk' && !a && ((this.finds && this.finds.prompt(p)) || (this.story && this.story.prompt(p)) || (this.errand && this.errand.prompt(p)));
     if (told) [a, fa] = told;
+    const mine = st === 'walk' && this.clubPrompt(p);
+    if (mine) [b, fb, a, fa] = [a, fa, ...mine];
     if (!a && b) [a, fa, b, fb] = [b, fb, null, null];
+    if (st === 'walk' && this.mayFling()) [b, fb] = ['Throw it', () => this.fling()];
     this.action(a, fa, b, fb);
     // on a keyboard, E takes the next step: a club if you still need one, then the ball, then the cart
     const bag = st === 'walk' && this.wantClub() && this.cartGap(p) < 8;
@@ -1652,7 +1659,7 @@ class Game {
   mods() {
     const M = this.career.mods(this.club);
     if (this.round && this.round.clean && this.round.i < 3) M.spin *= 1.08; // somebody wiped the grooves
-    if (this.round && !this.round.cup) this.hotMods(M);
+    if (this.round && !this.round.cup) this.hotMods(M), this.vented(M);
     if (this.foot) M.power *= 1 - 0.035 * this.weary();
     return M;
   }
@@ -1773,6 +1780,7 @@ class Game {
     this.strokes++;
     if (putt) this.hs.p++;
     if (this.round) this.used(putt);
+    if (this.round && !putt) this.round.vent = 0;
     this.shot = (this.shot || 0) + 1;
     const w = this.windVec(this.mods().wind);
     this.sim = new BallSim(c, w, { onEvent: (t, d) => this.onBall(t, d), cupMul: this.career.cup(this.toPin) });
@@ -1930,6 +1938,7 @@ class Game {
       const reach = !float && !!this.career.d.pole && Math.hypot(s.x - s.lastDry.x, s.z - s.lastDry.z) < 4.5, left = float || reach ? '' : this.dropOne();
       this.shout(float ? 'It floats' : 'Wet', float ? 'The Bobber saves you a stroke. That was the one.' : `One stroke. ${reach ? 'The pole gets it back.' : left}`.trim());
       this.sfx.groan();
+      this.steam();
       this.bad1st(S.WATER);
       this.sfx.voice('wet');
       this.teeShot(null);
@@ -1942,6 +1951,7 @@ class Game {
       this.ball = { ...b };
       if (f.at) this.weigh(f.at, { surf: f.at.surf, d: f.at.d, pen: 1 }, f.at.tee);
       this.bad1st(S.OB);
+      this.steam();
       this.shout('Out of bounds', `One stroke. ${this.dropOne()}`.trim());
       this.sfx.voice(this.moon ? 'houston' : 'ob') || this.sfx.groan();
       if (this.alive) this.alive.yard();
@@ -2148,6 +2158,7 @@ class Game {
 
   after() {
     const r = this.round;
+    if (this.hornDue()) return;
     if (r.i < 8) {
       this.beginHole(r.i + 1);
       const t = this.hole.tee, K = this.foot ? { x: t[0], z: t[1] } : this.cart, far = !this.foot && Math.hypot(K.x - this.me.x, K.z - this.me.z) > 20;
@@ -2645,6 +2656,7 @@ class Game {
     // flag comes out for short putts
     if (this.round) this.world.pinFlags[this.round.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
     this.markStep(dt);
+    this.flingStep(dt);
     if (this.lot) this.lot.tick(dt);
     if (this.duty) this.dutyStep(dt);
     if (this.crew) this.crew.tick(dt);
@@ -2980,7 +2992,8 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk, Fling, Delay);
+teach(parts.stand, parts.mix, parts.inHand);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
 async function renderer() {

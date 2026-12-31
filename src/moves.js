@@ -221,6 +221,7 @@ export function hold(m, g) {
 // what everybody else does
 export const SIG = { duck: 'sky', tiny: 'hitch', pak: 'tip', dusty: 'stare', rattler: 'sword', lupe: 'raise', skip: 'cane', renfro: 'shoulders', nell: 'bow', boomer: 'snap', walt: 'hips', gwen: 'plumb', gator: 'knees', maxie: 'twostep', finch: 'fingers', zip: 'moonwalk', reyes: 'point', kess: 'mic' };
 // and for everybody else out there
+export const parts = { stand, mix, inHand };
 export const Actor = {
   // a regular has one thing they always do. For anything else there is throwing your arms up
   feel(who, slot) {

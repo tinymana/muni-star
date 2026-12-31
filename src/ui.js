@@ -433,7 +433,8 @@ export class Menus {
     const G = this.g, g = G.career.g;
     this.put(h('div', { class: 'sheet' }, h('h2', {}, 'Take a club'), h('div', { class: 'bag' }, G.clubs.filter((c) => c.head !== 'putter' || G.mode !== 'range').map((c) => {
       const y = G.career.yardage(c.id), mine = G.clubs.indexOf(c) === (G.mode === 'range' ? G.ci : held);
-      return h('button', { class: 'btn' + (mine ? ' held' : ''), 'aria-current': mine ? 'true' : null, onclick: () => done(G.clubs.indexOf(c)) }, h('b', {}, c.short.toUpperCase()), h('small', {}, c.head === 'putter' ? 'roll it' : y ? String(y) : '--'), this.parts(c, 'em'));
+      const lost = G.round && G.round.flung && G.clubs[G.round.flung.k] === c;
+      return h('button', { class: 'btn' + (mine ? ' held' : ''), 'aria-current': mine ? 'true' : null, disabled: lost || null, onclick: () => done(G.clubs.indexOf(c)) }, h('b', {}, c.short.toUpperCase()), h('small', {}, c.head === 'putter' ? 'roll it' : y ? String(y) : '--'), this.parts(c, 'em'));
     })), h('button', { class: 'btn wide', onclick: () => done(null), 'data-back': true }, 'Leave them')));
     const b = this.el.querySelectorAll('.bag .btn');
     if (document.body.classList.contains('pc')) (b[last] || b[0]).focus();
