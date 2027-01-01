@@ -364,6 +364,11 @@ export class Career {
     const n = (READY[k] || [])[this.g.gear[k] + 1] || 0;
     return this.rung < n ? n : null;
   }
+  // good enough already, only not enough cards yet
+  held(k) {
+    const n = this.tooSoon(k);
+    return n !== null && !!this.unsure && this.stepAt() >= n;
+  }
   buy(k) {
     const g = this.g, t = GEAR[k].tiers[g.gear[k] + 1], p = t && this.price(t[1]);
     if (!t || g.money < p || this.tooSoon(k) !== null) return false;

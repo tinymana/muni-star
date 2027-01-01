@@ -19,7 +19,7 @@ Object.assign(Menus.prototype, {
     const G = this.g, C = G.career, L = C.log, H = C.handicap, a = C.habits, real = L.filter((q) => !q.x).length, use = USE(Math.min(real, 20));
     const holes = COURSES.filter((c) => C.isOpen(c) && C.g.holes && C.g.holes[c.id] && C.g.holes[c.id].some(Boolean));
     this.page('Handicap card',
-      h('div', { class: 'hcp' }, h('b', {}, shown(H)), h('div', {}, h('strong', {}, C.g.name), h('span', {}, H === null ? 'Finish nine holes and you have a handicap.' : real < 3 ? `A first guess from ${real === 1 ? 'one round' : 'two rounds'}. It settles after three.` : `Over eighteen, from your best ${use[0] === 1 ? 'round' : `${use[0]} rounds`} of the last ${Math.min(real, 20)}. Harder courses count for more.`, C.lowest !== null && h('em', {}, C.lowest === H ? 'The lowest it has been.' : `Lowest ${shown(C.lowest)}.`)))),
+      h('div', { class: 'hcp' }, h('b', {}, shown(H)), h('div', {}, h('strong', {}, C.g.name), h('span', {}, H === null ? 'Finish nine holes and you have a handicap.' : real < 3 ? `A first guess from ${real === 1 ? 'one round' : 'two rounds'}. It settles after three, and that is when it opens doors.` : `Over eighteen, from your best ${use[0] === 1 ? 'round' : `${use[0]} rounds`} of the last ${Math.min(real, 20)}. Harder courses count for more.`, C.lowest !== null && h('em', {}, C.lowest === H ? 'The lowest it has been.' : `Lowest ${shown(C.lowest)}.`)))),
       this.climbLine(C.climb),
       a && h('div', { class: 'trio' }, stat(a.f === null ? '--' : `${Math.round(a.f * 100)}%`, 'Fairways'), stat(`${a.g.toFixed(1)}`, 'Greens of 9'), stat(a.u.toFixed(1), 'Putts')),
       h('h2', { style: 'margin-top:20px' }, L.length > 1 ? `Last ${Math.min(L.length, 10)} rounds` : 'Your rounds'),
@@ -38,7 +38,7 @@ Object.assign(Menus.prototype, {
   // big number on the clubhouse and golfer pages
   badge() {
     const C = this.g.career, H = C.handicap, t = C.climb, was = t.length > 1 ? t[t.length - 2] : null, d = was === null || H === null ? 0 : Math.round((H - was) * 10) / 10;
-    return h('button', { class: 'badge', onclick: () => this.road() }, h('b', {}, shown(H)), h('span', {}, 'Handicap', h('small', {}, H === null ? 'Finish nine to get one' : `${STEPS[C.rung].t}${d ? `, ${Math.abs(d).toFixed(1)} ${d < 0 ? 'better' : 'worse'} last round` : ''}`)));
+    return h('button', { class: 'badge', onclick: () => this.road() }, h('b', {}, shown(H)), h('span', {}, 'Handicap', h('small', {}, H === null ? 'Finish nine to get one' : C.guess ? `${C.cardsToGo} and it opens doors` : `${STEPS[C.rung].t}${d ? `, ${Math.abs(d).toFixed(1)} ${d < 0 ? 'better' : 'worse'} last round` : ''}`)));
   },
   oldCard(q) {
     const c = courseInfo(q.c), box = h('div', {});

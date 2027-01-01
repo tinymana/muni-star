@@ -1038,7 +1038,7 @@ class Game {
   wayToGo() {
     const p = this.me, c = this.course, q = this.hole, near = (x, z, r) => Math.hypot(p.x - x, p.z - z) < r;
     if ((!this.foot && near(this.cart.x, this.cart.z, 6)) || c.surfaceAt(p.x, p.z) === S.GREEN) return false;
-    return this.teed ? !(this.ball && near(this.ball.x, this.ball.z, 6)) : !near(q.tee[0], q.tee[1], 6);
+    return this.teed ? !(this.ball && near(this.ball.x, this.ball.z, 6)) : !q || !near(q.tee[0], q.tee[1], 6); // no hole yet in the parking lot
   }
   // stop on a sprinkler head and it tells you how far. That is how everybody did it before watches
   sprinkler() {
@@ -1826,7 +1826,11 @@ class Game {
     this.sw.F = putt ? clamp(this.sw.top, 0.12, 1) : clamp(power * 1.12, 0.2, 1) * (this.shape === 'punch' ? 0.5 : 1);
     if (this.round) this.shape = 'normal';
     this.shapeBar();
-    this.sfx.impact(this.club.head, Math.min(putt ? power * 1.4 : power, 1), this.club.id, this.lie === S.SAND);
+    // dead center: a straight flick in good time, no help from a racing heart, a decent lie, and the strike itself was true
+    const pure = putt ? Math.abs(slip) < 0.04 && Math.abs(strike) < 0.05 : Math.abs(slip) < 0.07 && tempo > 0.97 && Math.abs(jump) < 0.2 && Math.abs(strike) < 0.03 && this.sw.top > 0.25 && this.sw.top < 1.04 && [S.TEE, S.FAIRWAY, S.FRINGE].includes(this.lie) && !this.buried;
+    this.fly.pure = pure;
+    this.sfx.impact(this.club.head, Math.min(putt ? power * 1.4 : power, 1), this.club.id, this.lie === S.SAND, pure);
+    if (pure && !putt && navigator.vibrate) navigator.vibrate(16);
     const y = c.heightAt(b.x, b.z);
     if (this.lie === S.SAND) {
       this.world.burst(b.x, y, b.z, this.fly.dir, 'sand');

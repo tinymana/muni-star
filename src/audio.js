@@ -55,6 +55,7 @@ export class Sfx {
       this.map = await (await fetch('assets/audio/index.json')).json();
       const get = (n) => this.file(n);
       await get('sfx');
+      get('strike');
       get('voice');
       get('motor');
       if (this.crowd && this.map[this.crowd]) get(this.crowd);
@@ -492,8 +493,14 @@ export class Sfx {
   whoosh(power = 1) {
     this.play('whoosh', 0.18 + 0.4 * power, { rate: 0.8 + power * 0.3 }) || this.noise(0.28, { f0: 500, f1: 2600, q: 0.8, gain: 0.1 + 0.16 * power, attack: 0.12 });
   }
-  impact(head, power = 1, id = '', sand = false) {
-    const r = 0.96 + Math.random() * 0.08, p = clamp(power, 0.05, 1);
+  // clean: out of the middle of the face. You hear it before you see it
+  impact(head, power = 1, id = '', sand = false, clean = Math.random() < 0.35) {
+    const r = 0.96 + Math.random() * 0.08, p = clamp(power, 0.05, 1), at = { sheet: 'strike', rate: 0.985 + Math.random() * 0.03 };
+    if (!sand && this.buf.strike) {
+      const wood = head === 'wood', k = wood ? 'driver' : ['PW', 'GW', 'SW', 'LW'].includes(id) || p < 0.4 ? 'wedge' : 'iron';
+      if (wood && id !== 'DR') at.rate *= 0.93;
+      if (head === 'putter' ? clean && this.play('putt', 0.1 + 0.34 * p, at) : this.play(clean ? k : `off${k}`, (clean ? 0.3 : 0.24) + 0.58 * p, at)) return;
+    }
     if (sand && head !== 'putter') {
       if (this.play('blast', 0.45 + 0.5 * p, { rate: r })) return;
     } else if (head === 'putter') {

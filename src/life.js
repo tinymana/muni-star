@@ -77,13 +77,13 @@ export function dayOf(L, open) {
     const q = seed(L, 7 + COURSES.indexOf(c));
     t[c.id] = SLOTS.map((s, i) => {
       const full = q() > [0.44, 0.66, 0.62][i] - (end ? 0.14 : 0);
-      let fee = s.fee * c.k * (end ? 1.25 : 1);
-      if (ev && ev.half && at === c.id) fee /= 2;
-      if (J && J.home === c.id) fee = 0;
+      let fee = s.fee * c.k * (end ? 1.25 : 1), why = ''; // why it is not the usual price, in a few words
+      if (ev && ev.half && at === c.id) [fee, why] = [fee / 2, 'Half off, somebody cancelled'];
+      if (J && J.home === c.id) [fee, why] = [0, 'You work here'];
       fee = Math.round(fee);
-      if (ev && ev.free) fee = 0;
-      if (ev && ev.tow && c.id !== 'mulligan') fee += ev.tow;
-      return { i, fee, full: full || (!!ev && ((ev.only && at !== c.id) || (!!ev.shut && at === c.id))), busy: !!(ev && ev.off && ev.off.includes(i)), work: S.off.includes(i) };
+      if (ev && ev.free) [fee, why] = [0, 'A buddy owes you one'];
+      if (ev && ev.tow && c.id !== 'mulligan') [fee, why] = [fee + ev.tow, `With a $${ev.tow} tow`];
+      return { i, fee, why, full: full || (!!ev && ((ev.only && at !== c.id) || (!!ev.shut && at === c.id))), busy: !!(ev && ev.off && ev.off.includes(i)), work: S.off.includes(i) };
     });
     if (ev && (ev.half || ev.only) && at === c.id) t[c.id].forEach((s) => (s.full = false));
   }
@@ -107,14 +107,15 @@ export const Life = {
   today_() {
     const L = this.life;
     const T = L && dayOf(L, COURSES.filter((c) => this.isOpen(c)).map((c) => c.id));
-    if (T && this.muni.ch > 5 && T.t.mulligan) T.t.mulligan.forEach((s) => (s.fee = 0)); // you saved the place
+    if (T && this.muni.ch > 5 && T.t.mulligan) T.t.mulligan.forEach((s) => ([s.fee, s.why] = [0, 'You saved the place']));
     // the starter keeps one back for people he knows, and once you are one of the regulars you pay half
+    const half = (q, why) => q.fee && ([q.fee, q.why] = [Math.round(q.fee / 2), q.why.startsWith('Half') ? 'Half off, twice' : why]);
     if (T) for (const c in T.t) {
       const k = this.known(c), s = k > 0 && !(T.ev && (T.ev.shut || T.ev.only)) && T.t[c].find((q) => q.full && !q.busy && !q.work);
       if (s) [s.full, s.kept] = [false, 1];
-      if (k > 3) T.t[c].forEach((q) => (q.fee = Math.round(q.fee / 2)));
+      if (k > 3) T.t[c].forEach((q) => half(q, 'Half off for regulars'));
     }
-    if (T) for (const c in T.t) if (punched(c)) T.t[c].forEach((q) => (q.fee = Math.round(q.fee / 2)));
+    if (T) for (const c in T.t) if (punched(c)) T.t[c].forEach((q) => half(q, 'Half off, punched greens'));
     if (T && this.has('guy')) Object.values(T.t).flat().forEach((s) => (s.fee = Math.round(s.fee * 0.75)));
     if (T) Object.values(T.t).flat().forEach((s) => {
       s.cart = shed(s.fee);

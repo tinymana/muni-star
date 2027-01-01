@@ -30,7 +30,7 @@ Object.assign(Menus.prototype, {
   road() {
     const G = this.g, C = G.career, H = C.handicap, at = C.rung, V = C.rival, n = C.need_(G.course.id), next = STEPS[at + 1], out = next && next.prove && H !== null && H <= next.at;
     this.page('The road to scratch',
-      h('div', { class: 'hcp' }, h('b', {}, shown(H)), h('div', {}, h('strong', {}, STEPS[at].t), h('span', {}, H === null ? 'Sign one card and you are on the road.' : out ? `Scratch has to be proved. You have ${C.proven.length} of 6 courses.` : next ? `${(H - next.at).toFixed(1)} to go to ${next.t}.` : 'The end of the road. Nice view.'))),
+      h('div', { class: 'hcp' }, h('b', {}, shown(H)), h('div', {}, h('strong', {}, STEPS[at].t), h('span', {}, H === null ? 'Sign one card and you are on the road.' : C.guess ? `Still a guess. ${C.cardsToGo} and it starts opening doors.` : out ? `Scratch has to be proved. You have ${C.proven.length} of 6 courses.` : next ? `${(H - next.at).toFixed(1)} to go to ${next.t}.` : 'The end of the road. Nice view.'))),
       n && h('p', { class: 'next' }, `Shoot ${n.t} or better at ${courseInfo(G.course.id).name} and you drop to ${shown(n.to)}.`),
       V && h('button', { class: 'rival', onclick: () => this.locals && G.course.id === V.c ? this.locals() : this.play() }, h('img', { alt: '', 'data-face': V.id }), h('span', {}, h('small', {}, 'Just ahead of you'), h('b', {}, V.name), h('em', {}, `${shown(V.i)} at ${courseInfo(V.c).name}`))),
       h('div', { class: 'road' }, STEPS.map((q, i) => h('div', { class: i < at ? 'done' : i === at ? 'here' : '' }, h('b', {}, i ? shown(q.at) : ''), h('span', {}, h('strong', {}, q.t), i <= at + 1 || !q.course ? q.open : 'Something opens.')))),

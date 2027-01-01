@@ -13,7 +13,7 @@ import { localsOf } from './locals.js';
 import { golfBag } from './foot.js';
 import { ricky } from './hot.js';
 import { SKINS, HAIRCOL, FABRIC } from './human.js';
-import { clamp, makeRng } from './util.js';
+import { clamp, lerp, makeRng } from './util.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), hyp = Math.hypot, STALL = 2.75, DEEP = 6.1, HUT = [-18, 262];
 // who works the bag drop. Said out loud, in this order. Recorded (tools/lot.py)
@@ -81,7 +81,7 @@ export class Lot {
     this.side = (tee[0] - this.x) * ux + (tee[1] - this.z) * uz > 0 ? 1 : -1; // the end nearest the first tee is where people go in and out
     this.fill();
     // yours. Everybody's first car was one of these
-    const g = G.career.g, q = (this.mine = new Car(G.world, 'camellia', '#c9bd9f', { trunk: true, dull: 0.75, plate: tags(g) }));
+    const g = G.career.g, q = (this.mine = new Car(G.world, 'camellia', '#c9bd9f', { trunk: true, full: true, dull: 0.75, plate: tags(g) }));
     this.put(q, 2 * this.side, 1);
     // somebody else has his trunk open
     if (ricky(this.id) || G.forceRicky) this.ricky = this.put(new Car(G.world, 'magnum', '#3a1f24', { trunk: true, rim: 1, dull: 0.5, plate: 'RICKY 1' }), 1 * this.side, -1);
@@ -191,7 +191,9 @@ export class Lot {
   // leaning over somebody's trunk. low: how much of the bottom of the picture is taken
   into(q, u, low = 0) {
     const y = q.g.position.y, s = Math.sin(q.yaw), c = Math.cos(q.yaw), at = (a, v, h) => [q.px + a * c + v * s, y + h, q.pz - a * s + v * c];
-    return { from: at(u, q.L / 2 + 0.95, 2.5), to: at(0, q.tub.z + 0.12 + low, q.tub.y - low * 0.4) };
+    // a phone held upright has to stand back to get all of it in, and look a little low so the buttons are not in the way
+    const t = this.G.tall, b = lerp(0.42, 0.95, t), h = lerp(2.25, 3.15, t);
+    return { from: at(u, q.L / 2 + b, h), to: at(u * 0.2, q.tub.z + lerp(0.02, 0.12, t) + low, q.tub.y + 0.1 - low * 0.4) };
   }
   tick(dt) {
     const c = this.G.cam.position, far = hyp(c.x - this.x, c.z - this.z);
@@ -214,9 +216,31 @@ export class Lot {
 }
 
 export const Parked = {
+  // nobody has ever swung a club here
+  brandNew() {
+    return !this.career.nines && !this.career.g.rounds;
+  },
+  // straight to the first tee with a cart full of clubs. The parking lot can wait for the second round
+  firstNine() {
+    this.slot = 1;
+    this.afoot = false;
+    this.weather();
+    this.startRound('casual');
+    this.onTee();
+  },
+  // ball on a peg, driver in your hands. Everything else can be learned on the way to it
+  onTee() {
+    if (this.crew || !this.round || this.round.i) return;
+    const t = this.hole.tee;
+    this.me = { x: t[0], z: t[1], yaw: 0 };
+    this.held = this.lastClub = 0;
+    this.teeUp();
+    this.snap = true;
+  },
   // once a day at each course. After that you know where everything is
   viaLot(go) {
     const C = this.career, id = this.course.id, day = `${dayNo()}`;
+    if (this.brandNew()) return go(), this.onTee();
     if (!this.lot || (C.d.lot || {})[id] === day) return go();
     C.d.lot = { ...(C.d.lot || {}), [id]: day };
     C.save();
@@ -276,7 +300,7 @@ export const Parked = {
     this.camYaw += 0.3 * e;
     d.boot = golfBag(this.world, C.cart, this.man, C.g.name.split(' ')[0].toUpperCase());
     const T = P.mine.tub;
-    d.boot.g.position.set(-0.14, T.y + 0.14, T.z);
+    d.boot.g.position.set(-0.1, T.y + 0.135, T.z - 0.165);
     d.boot.g.rotation.set(0.1, 0, -Math.PI / 2 + 0.05);
     P.mine.g.add(d.boot.g);
     this.snap = true;
@@ -309,6 +333,18 @@ export const Parked = {
       P.mine.want = 0;
       setTimeout(() => this.sfx.bump(0.7), 260);
     }
+    // the bag drop is behind you, so you look round, and whoever works there keeps waving until you come over
+    if (st === 'walk' && d.step === 'guy' && d.guy.live) {
+      const to = Math.atan2(d.guy.x - me.x, d.guy.z - me.z), s = this.stick.read(), k = 1 - Math.exp(-3.4 * dt), by = (a) => Math.atan2(Math.sin(a), Math.cos(a)) * k;
+      if (hyp(s.x, s.y) > 0.08) d.turn = 0;
+      if (d.turn) {
+        d.turn = Math.max(0, d.turn - dt);
+        me.yaw += by(to - me.yaw);
+        this.camYaw += by(to - this.camYaw);
+        this.orbit -= this.orbit * k;
+      }
+      if ((d.wave = (d.wave || 0) - dt) < 0) d.guy.hi = 2.4, d.wave = 6.5;
+    }
     const deal = this.rickyStep(dt, D);
     if (this.dip || !$('#call').hidden || d.busy) return this.action();
     if (deal && st === 'walk' && d.step !== 'bag') return this.act2(...deal, ...skip);
@@ -325,7 +361,7 @@ export const Parked = {
     const d = this.duty;
     d.step = 'bag';
     this.lot.mine.want = 1;
-    d.view = this.lot.into(this.lot.mine, 0.5 * this.lot.side);
+    d.view = this.lot.into(this.lot.mine, 0.16 * this.lot.side);
     this.sfx.bump(0.35);
     this.sfx.tick();
   },
@@ -334,11 +370,12 @@ export const Parked = {
     d.step = 'guy';
     d.view = null;
     d.bag = true;
+    d.turn = 2.4;
     d.boot.g.dispose();
     d.boot = null;
     this.sfx.clubs();
     const w = GUYS[this.course.id].name;
-    this.hint('bagdrop', `${w} takes them from here.`, 3600, () => !!this.duty && this.duty.step === 'guy');
+    this.hint('bagdrop', `That is ${w}, waving. Walk over and hand them your clubs.`, 4200, () => !!this.duty && this.duty.step === 'guy');
   },
   // a line, out loud if there is a recording of it
   guySays(k) {

@@ -392,7 +392,7 @@ export class Menus {
     G.preview(look, 'Body');
     // trouble first, then what helps, then the one everybody waits for
     cards.replaceChildren(...L);
-    this.put(h('div', { class: 'sheet' }, ...[h('h1', {}, name), h('p', {}, `This is who you are, and there is nobody else like you. ${STATS.find((q) => q[0] === r.star)[1]} comes easy. The rest takes a career.`), st, cards, magic ? h('p', { style: 'color:var(--lime)' }, 'With a name like that, every gate in the city is open.') : null, h('button', { class: 'btn go wide', onclick: () => G.toRange() }, 'Find your yardages'), h('button', { class: 'btn wide', onclick: () => this.home(), 'data-back': true }, 'Go to the clubhouse')].filter(Boolean)));
+    this.put(h('div', { class: 'sheet' }, ...[h('h1', {}, name), h('p', {}, `This is who you are, and there is nobody else like you. ${STATS.find((q) => q[0] === r.star)[1]} comes easy. The rest takes a career.`), st, cards, magic ? h('p', { style: 'color:var(--lime)' }, 'With a name like that, every gate in the city is open.') : null, G.brandNew() ? h('button', { class: 'btn go wide', onclick: () => G.firstNine() }, 'Go to the first tee') : null, h('button', { class: G.brandNew() ? 'btn wide' : 'btn go wide', onclick: () => G.toRange() }, 'Find your yardages'), h('button', { class: 'btn wide', onclick: () => this.home(), 'data-back': true }, 'Go to the clubhouse')].filter(Boolean)));
     requestAnimationFrame(() => setTimeout(() => st.forEach((s) => ($('i', s).style.cssText = `--v:${$('i', s).dataset.v}`)), 60));
     const here = this.el;
     L.forEach((e, i) => setTimeout(() => {
@@ -455,7 +455,7 @@ export class Menus {
     this.page('Where to?', bar, h('div', { class: 'tiles' }, COURSES.map((c) => {
       const open = C.isOpen(c), low = C.boardOf(c.id).low, own = C.d.world ? low.mine : low.who === C.g.name, best = C.best(c.id), nx = C.next(c.id);
       const wtf = c.tier === 'WTF' && !open, n = C.levelAt(c.id), art = h('img', { class: 'art', alt: '', src: `assets/art/course_${c.id}.jpg` });
-      if (!open) return h('div', { class: `tile shut${wtf ? ' wtf' : ''}` }, art, h('em', {}, c.tier), h('div', {}, h('b', {}, wtf ? '???' : c.name), h('small', {}, c.need.text)));
+      if (!open) return h('div', { class: `tile shut${wtf ? ' wtf' : ''}` }, art, h('em', {}, c.tier), h('div', {}, h('b', {}, wtf ? '???' : c.name), h('small', {}, C.gate(c))));
       const fee = T && this.tag(c.id, T);
       return h('button', { class: `tile${fee && fee.shut ? ' full_' : ''}`, disabled: !!fee && fee.shut && !(C.raking(T) === c.id), onclick: () => { G.sfx.tick(); G.go(c.id); } }, art, h('img', { class: 'crest', alt: '', src: crestUrl(c.id) }), h('em', {}, c.tier, fee && h('i', {}, ...(C.raking(T) === c.id ? ['Bring a rake'] : [fee.text, fee.sub && h('small', {}, fee.sub)]))), h('div', {}, h('b', {}, c.name), h('small', {}, `${own ? `You hold the record, ${low.v}` : `Record ${low.v}, ${low.who}`}${best ? `. Your best ${best}` : ''}`), nx && h('small', { class: 'next' }, `Beat ${poss(nx.name)} ${nx.v} for $${nx.pay}`), h('i', { class: 'pips', role: 'img', 'aria-label': n >= TOP ? 'All ten levels' : `Level ${n} of ${TOP}` }, Array.from({ length: TOP }, (_, i) => h('u', { class: i < n ? 'on' : '' })))));
     })), this.recDoor(), C.d.free && C.nines > 1 ? h('button', { class: 'btn wide quiet', style: 'margin-top:14px', onclick: () => { C.d.free = 0; if (C.life) C.life.new = C.life.job ? 0 : 1; C.save(); this.play(); } }, 'Turn real life on: jobs, green fees, tee times') : null);
@@ -593,13 +593,13 @@ export class Menus {
     const clubs = () => {
       box.replaceChildren(...Object.keys(GEAR).map((k) => {
         const q = GEAR[k], i = g.gear[k], n = q.tiers[i + 1], show = n ? i + 1 : i;
-        return card(k, G.studio.gear(k, show), q.tiers[show][0], n ? (C.tooSoon(k) !== null ? `Handicap ${STEPS[C.tooSoon(k)].at}` : `$${C.price(n[1])}`) : 'Yours, best there is', { own: !n });
+        return card(k, G.studio.gear(k, show), q.tiers[show][0], n ? (C.tooSoon(k) !== null ? (C.held(k) ? 'After three cards' : `Handicap ${STEPS[C.tooSoon(k)].at}`) : `$${C.price(n[1])}`) : 'Yours, best there is', { own: !n });
       }));
       const k = sel, q = k && GEAR[k], i = k && g.gear[k], n = k && q.tiers[i + 1];
       blurb.textContent = !k ? 'Tap something to see what it does.' : n ? `${n[2]}. You have ${q.tiers[i][0].toLowerCase()}.${k === 'driver' ? ' It flies differently, so hit it on the range again.' : ''}` : 'Nothing better in the shop.';
       const soon = n ? C.tooSoon(k) : null;
       if (soon !== null) {
-        blurb.textContent += ` The pro will not sell you these until your handicap is ${STEPS[soon].at}.`;
+        blurb.textContent += C.held(k) ? ` Your handicap is good enough, but the pro wants to see three cards first. ${C.cardsToGo} to go.` : ` The pro will not sell you these until your handicap is ${STEPS[soon].at}.`;
         act.textContent = 'See the road to scratch';
         act.disabled = false;
         act.onclick = () => this.road();
@@ -730,7 +730,7 @@ export class Menus {
   // one course's ten
   lane(c, shown) {
     const C = this.g.career, open = C.isOpen(c), n = C.levelAt(c.id), P = Object.entries(PERKS[c.id]), nx = P.find(([l]) => +l > n), q = C.lv.c[c.id] || { xp: 0 };
-    if (!open && !n) return h('div', { class: 'lane shut' }, h('div', { class: 'top' }, h('em', {}, '?'), h('div', {}, h('b', {}, c.tier === 'WTF' ? '???' : c.name), h('small', {}, c.need.text))));
+    if (!open && !n) return h('div', { class: 'lane shut' }, h('div', { class: 'top' }, h('em', {}, '?'), h('div', {}, h('b', {}, c.tier === 'WTF' ? '???' : c.name), h('small', {}, C.gate(c)))));
     return h('details', { class: `lane${n >= TOP ? ' all' : ''}`, open: shown.has(c.id) || null, ontoggle: (e) => shown[e.currentTarget.open ? 'add' : 'delete'](c.id) }, h('summary', { class: 'top' }, h('img', { alt: '', src: crestUrl(c.id) }), h('div', {}, h('b', {}, c.name), h('small', {}, n >= TOP ? 'All ten done' : `${q.xp} of ${need(n)} to level ${n + 1}`)), h('span', {}, String(n)), h('i', { class: 'pips' }, Array.from({ length: TOP }, (_, i) => h('u', { class: i < n ? 'on' : '', style: i === n ? `--v:${(q.xp / need(n)) * 100}` : null })))),
       P.map(([l, [k, t, d]]) => h('div', { class: `item${C.opened(k) ? '' : ' shut'}${nx && nx[0] === l ? ' soon' : ''}` }, h('div', {}, h('b', {}, t), h('small', {}, d)), h('div', { class: 'v' }, l))));
   }
@@ -783,7 +783,7 @@ export class Menus {
     this.put(h('div', { class: 'full' }, h('div', { class: 'in' }, h('h1', {}, o.head), h('p', {}, o.text),
       h('table', { class: 'score' }, row('Hole', pars.map((_, i) => i + 1), 'head'), row('Par', pars, 'par'), row(C.g.name, o.me, 'me', o.dots), o.opp.map((p) => row(p.name, p.scores, '', p.dots))), o.dots ? h('p', { class: 'tip' }, 'A dot is a stroke given on that hole.') : null,
       full ? h('div', { class: 'trio' }, stat(`${fw.filter((q) => q.f).length}/${fw.length}`, 'Fairways'), stat(`${st.filter((q) => q.g).length}/9`, 'Greens in reg'), stat(String(tot(st.map((q) => q.p))), 'Putts')) : null,
-      o.hc && o.hc.now !== null ? h('div', { class: 'badge flat' }, h('b', {}, hcp(o.hc.now)), h('span', {}, 'Handicap', h('small', {}, o.hc.was === null ? 'Your first. It settles after three rounds' : o.hc.low ? 'The lowest it has ever been' : o.hc.now === o.hc.was ? 'Same as before' : `${Math.abs(o.hc.now - o.hc.was).toFixed(1)} ${o.hc.now < o.hc.was ? 'better' : 'worse'} than before`))) : null,
+      o.hc && o.hc.now !== null ? h('div', { class: 'badge flat' }, h('b', {}, hcp(o.hc.now)), h('span', {}, 'Handicap', h('small', {}, C.guess ? `${o.hc.was === null ? 'Your first guess' : 'Still a guess'}. ${C.cardsToGo} and it opens doors` : o.hc.low ? 'The lowest it has ever been' : o.hc.now === o.hc.was ? 'Same as before' : `${Math.abs(o.hc.now - o.hc.was).toFixed(1)} ${o.hc.now < o.hc.was ? 'better' : 'worse'} than before`))) : null,
       o.lines.map((l) => h('p', { class: 'news' }, l)),
       h('div', { class: 'pays' }, o.post.lines.map(([t, v]) => h('div', {}, h('span', {}, t), h('b', {}, `$${v}`)))),
       o.steps > 0 && h('p', {}, `You walked ${o.steps.toLocaleString('en-US')} ${o.steps === 1 ? 'step' : 'steps'}, ${miles(o.walk)}.`),

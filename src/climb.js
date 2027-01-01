@@ -15,6 +15,9 @@ export const STEPS = [
   { at: 0.4, t: 'Scratch', open: 'Your name on the wall, in gold.', prove: true },
   { at: -3, t: 'Muni Star', open: 'There is nothing left to open. There is only you.', prove: true },
 ];
+// how many cards before the handicap opens anything. One hot nine used to open half the city
+export const SURE = 3;
+const WORDS = ['No', 'One', 'Two', 'Three'];
 // every regular in the city, worst first. Somebody is always just ahead of you
 export const LADDER = Object.entries(LOCALS_BY).flatMap(([c, L]) => L.map((w) => ({ id: w.id, name: w.name, c, i: INDEX18[w.id], look: w.look, tag: w.tag }))).sort((a, b) => b.i - a.i);
 
@@ -34,10 +37,27 @@ export const Climb = {
     STEPS.forEach((q, i) => { if (H <= q.at && (!q.prove || this.proven.length === COURSES.length)) n = i; });
     return n;
   },
-  // the best you have ever been is what opens doors. Nobody takes a course back
+  // cards still to sign before the number means anything
+  get unsure() {
+    return Math.max(0, SURE - this.log.filter((q) => !q.x).length);
+  },
+  // the same, for saying out loud. Somebody who opened a few doors before this was a rule hears nothing about it
+  get guess() {
+    return this.g.rung ? 0 : this.unsure;
+  },
+  get cardsToGo() {
+    const n = this.unsure;
+    return n === 1 ? 'One more card' : `${WORDS[n]} more cards`;
+  },
+  // what it says on a gate that is still shut
+  gate(c) {
+    const H = this.handicap, q = STEPS.find((s) => s.course === c.id);
+    return q && H !== null && H <= q.at && this.unsure ? `Good enough. ${this.cardsToGo} to prove it.` : c.need.text;
+  },
+  // the best you have ever been is what opens doors, once there are enough cards to believe it. Nobody takes a course back
   get rung() {
     const g = this.g;
-    return g ? Math.max(g.rung || 0, this.stepAt()) : 0;
+    return g ? Math.max(g.rung || 0, this.unsure ? 0 : this.stepAt()) : 0;
   },
   // after a round: anything new
   stepUp() {

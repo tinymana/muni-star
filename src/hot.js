@@ -95,7 +95,7 @@ export const Trunk = {
     const d = this.duty, C = this.career, g = C.g, q = C.d.deal, club = HOT[q.club], left = [['club', `${club[0][0].toUpperCase()}${club[0].slice(1)}, $${club[1]}`, club[1]], ['balls', 'A dozen balls, $9', 9], ['bag', 'Mystery bag, $15', 15]].filter(([k]) => !q.got.includes(k));
     if (!left.length) return void this.rickySays('done');
     // you lean in
-    d.view = this.lot.into(this.lot.ricky, -0.3 * this.lot.side, 0.5);
+    d.view = this.lot.into(this.lot.ricky, -0.16 * this.lot.side, 0.5);
     const end = () => { this.unchat(); this.sfx.tick(); d.view = null; };
     this.chat(C.d.cousin ? 'Cousin Ricky' : 'Some guy', `You have $${g.money}`, [...left.map(([k, t, v]) => [t, () => { end(); this.rickySell(k, v); }]), ['Walk away', () => { end(); this.rickySays('no'); }, 'no']], 'law');
   },

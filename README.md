@@ -50,7 +50,9 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Levels.** Ten at every course, sixty in all, earned only by playing there. Thirty stat points along the way, six rewards a course (tracers, paint, horns, a discount, an extra spin, local knowledge) and a gold ball at sixty. All gone when you retire.
 - **Career stats.** Aces down to doubles, fairways, greens, putts, longest drive and putt, matches, money, records held and steps walked, all on one page.
 - **It opens up slowly.** The season and the cart shop open after your first nine, jobs and green fees start with your third round, and crews and tournaments open after your third nine.
-- **The handicap card.** You have a handicap from your first nine, and it settles after three. Every nine you finish is kept: how your handicap has moved, your last ten rounds, fairways, greens and putts, and your best and average on every hole. The hole you are standing on shows on the raised watch.
+- **Solid contact.** Catch one in the middle of the face and you hear it before you see it: a crack, a little ring, and the course giving some of it back. Off the middle is shorter and duller. It takes a straight flick in good time, a decent lie and a true strike, so a new golfer gets one in six and a great one gets most of them.
+- **The very first round** starts on the first tee with a driver in your hands. The parking lot, the trunk and the bag drop come in on round two.
+- **The handicap card.** You have a handicap from your first nine, and it settles after three. Until three cards are in it opens nothing: no courses, no clubs. Every nine you finish is kept: how your handicap has moved, your last ten rounds, fairways, greens and putts, and your best and average on every hole. The hole you are standing on shows on the raised watch.
 - **The group ahead.** On your own, two of the regulars are out in front of you. Wait for them, or play through. Hit into them and you owe a hot dog.
 - **Real people.** When you play on your own, everybody else playing that course right now is out there with you. The three nearest you get a body, and you see them walk, drive and swing. Nobody waits and nobody can touch your ball. Walk up to say hi, or play along together: finish three holes or more with somebody and it pays. No chat, only faces, waves and moves. When their owners are away, golfers other people made can turn up as the group ahead. Turn it all off at the bottom of the home page.
 - **Save the muni.** The city wants to sell all six courses for condos. Read the sign by the first tee, get 15 names on a petition, fix the place up until the inspector gives it an A, put $1,000 in the pot, beat the developer's son at Mulligan, and go to the council meeting. The pot is shared: what everybody gives (game money, never real money, and $2 for every repair) buys flower boxes, new flags, string lights, a fountain and fireworks on every course, for everybody.
@@ -87,9 +89,9 @@ All nine holes, par 36.
 | Mulligan Municipal | Easy | 3,087 | Always |
 | Coyote Wash | Medium | 3,208 | Always |
 | Fog Harbor Links | Hard | 3,462 | Always |
-| The Old Quarry | Very hard | 3,514 | Your handicap is 16 or better |
-| Lost Ball Lagoon | Insane | 3,153 | Your handicap is 11 or better |
-| Tranquility Muni | WTF | 4,588 | Your handicap is 4 or better |
+| The Old Quarry | Very hard | 3,514 | Three cards in, and your handicap is 16 or better |
+| Lost Ball Lagoon | Insane | 3,153 | Three cards in, and your handicap is 11 or better |
+| Tranquility Muni | WTF | 4,588 | Three cards in, and your handicap is 4 or better |
 
 Tranquility Muni is on the moon: 60% gravity, no air, so no curve and no wind. You swing in a space suit there, so everything is wilder. It keeps its own yardage book. Every hole at Lost Ball Lagoon has a drop zone. Unlocks stay when you retire a golfer. Naming a golfer "Mulligan" opens every course.
 
@@ -170,6 +172,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/judges.js` | The three by the ninth green |
 | `src/afar.js` | What you hear from a long way off, and the little plane |
 | `src/car.js` | The cars, and a trunk that opens |
+| `src/boot.js` | The inside of the trunk, and everything that has been rolling around in it |
 | `src/foot.js` | Walking: the bag on your back, tired legs, "Walk to it" |
 | `src/manners.js` | Who minds your divots at each course, what it costs, and marking your ball |
 | `src/yards.js` | Yardage discs, 150 stakes and numbered sprinkler heads |
@@ -209,6 +212,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/asks.py folder lines.json assets/audio` cuts the favors, as read out by whoever wrote the card, and the dog. Run it after the others.
 - `tools/locker.py folder assets/audio` cuts the locker door. Run it last.
 - `tools/calls.py folder assets/audio [who ...]` cuts the phone calls, Penny and both bosses. The words come from `src/lines.js`.
+- `tools/strike.py folder assets/audio [preview.mp3]` builds the sound of a pure strike and of one off the middle, for every kind of club.
 - `tools/judges.py folder assets/audio` cuts Dot, Vito and Stan (`src/judges.js`) and the far off sounds (`src/afar.js`).
 - `node tools/clash.mjs src` checks that no two parts of the game use the same method name. Run it after adding a new one.
 - `tools/weather.py folder assets/audio` adds the rain, the crickets and the thunder. Run it after the voices.

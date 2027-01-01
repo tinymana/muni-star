@@ -2,6 +2,7 @@
 // The nose points down -z. The trunk opens.
 import * as THREE from 'three';
 import { mergeGeometries } from './fuse.js';
+import { fitOut } from './boot.js';
 
 const P = {
   hatch: { nose: 0.66, hood: 0.9, cowl: 0.27, rf: 0.42, rr: 0.8, deckT: 0.965, deck: 0.95, tail: 0.93, belt: 0.9, roofW: 0.74, taperF: 0.83, taperR: 0.9, cp: 0.76, bulge: 0.018, clear: 0.2, crown: 0.045, rake: 0.25, rearRake: 0.08, doors: 2 },
@@ -135,12 +136,9 @@ function buildCar(d, o) {
     add('lid', lid);
     out.hinge = { y: top(S[a]) + p.crown * 0.6, z: tz(S[a]) };
     // carpet, and the tub it is stuck to
-    const w = wid(0.9) * 0.8, z1 = tz(S[a]) - 0.16, z2 = tz(S[b]) - 0.005, y0 = clear + 0.2, y1 = Math.min(top(S[a]), top(S[b])) - 0.025;
-    const wall = (A, B) => { const e = new THREE.BufferGeometry(); e.setAttribute('position', new THREE.Float32BufferAttribute([...A[0], ...A[1], ...B[0], ...B[1]], 3)); e.setIndex([0, 1, 2, 1, 3, 2]); e.computeVertexNormals(); e.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); add('carpet', e); };
-    wall([[-w, y0, z1], [w, y0, z1]], [[-w, y0, z2], [w, y0, z2]]);
-    for (const s of [-1, 1]) wall([[s * w, y0, z1], [s * w, y0, z2]], [[s * w, y1, z1], [s * w, y1, z2]]);
-    for (const z of [z1, z2]) wall([[-w, y0, z], [w, y0, z]], [[-w, y1, z], [w, y1, z]]);
-    out.tub = { w, y: y0, z: (z1 + z2) / 2, d: z2 - z1, lip: y1 };
+    const w = wid(0.9) * 0.8, z1 = Math.max(tz(S[a]) - 0.16, R + ar * 1.05 + 0.012), z2 = tz(S[b]) - 0.005, y1 = Math.min(top(S[a]), top(S[b])) - 0.025, y0 = Math.max(clear + 0.2, y1 - 0.235); // clear of the wheel wells, and no deeper than you can see into
+    const loop = [...rows[a].slice(6, 13), ...rows.slice(a + 1, b).map((q) => q[12]), ...rows[b].slice(6, 13).reverse(), ...rows.slice(a + 1, b).reverse().map((q) => q[6])];
+    out.tub = { w, y: y0, z: (z1 + z2) / 2, d: z2 - z1, lip: y1, loop };
   }
   for (const t of [0, 1]) {
     const q = prof(t).map((k) => k), rr = q.map((k) => [-1, -0.5, 0, 0.5, 1].map((f) => {
@@ -404,11 +402,7 @@ export class Car {
     const dim = new THREE.Mesh(new THREE.PlaneGeometry(W * 1.34, L * 1.16).rotateX(-Math.PI / 2), (M.dim = new THREE.MeshBasicMaterial({ map: smudge(), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4, color: 0x000000 })));
     dim.position.y = 0.012;
     g.add(dim);
-    if (this.lid) {
-      // the underside, and the two arms that hold it up
-      const in_ = new THREE.Mesh(this.lid.geometry.clone().scale(0.93, 1, 0.94).translate(0, -0.03, 0.02), M.carpet);
-      this.lid.add(in_);
-    }
+    if (this.lid) fitOut(this, o);
   }
   // new tags
   tag(t) {
@@ -425,6 +419,7 @@ export class Car {
     if (!this.lid || Math.abs(this.up - this.want) < 1e-4) return;
     this.up += (this.want - this.up) * (1 - Math.exp(-(this.want ? 5 : 9) * dt));
     this.lid.rotation.x = -1.12 * this.up;
+    this.M.tub.emissiveIntensity = 0.16 * this.up; // the lamp comes on with the lid
   }
   dispose() {
     this.g.removeFromParent();

@@ -389,7 +389,7 @@ Object.assign(Menus.prototype, {
     const G = this.g, c = courseInfo(id);
     this.page('Play a ghost', h('p', { class: 'note', role: 'alert' }), h('p', {}, `Looking for ${poss(name)} round`), h('button', { class: 'btn wide', onclick: () => this.ghosts(G.course.id) }, 'Other ghosts'));
     const el = this.el.firstElementChild;
-    if (!G.career.isOpen(c)) return void this.note(`${c.name} is not open to you yet. ${c.need ? c.need.text : ''}`);
+    if (!G.career.isOpen(c)) return void this.note(`${c.name} is not open to you yet. ${c.need ? G.career.gate(c) : ''}`);
     const d = await this.ask(null, () => G.net.call('ghost', { p_token: G.net.me ? G.net.me.token : null, p_do: 'get', p_name: name, p_course: id, p_kind: kind }));
     if (!el.isConnected) return;
     const g = d && readTape(d);

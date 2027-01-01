@@ -30,7 +30,9 @@ Object.assign(Menus.prototype, {
     const S = T.t[id], ok = S.filter(legal), sick = S.filter(free);
     if (!sick.length) return { shut: true, text: 'Full today' };
     const L = [...(ok.length ? ok : sick)].sort((a, b) => a.fee - b.fee), low = L[0].fee, cost = low ? `$${low}` : 'Free';
-    return ok.length ? { shut: false, text: `${cost}${L.some((s) => s.fee !== low) ? ' and up' : ''}` } : { shut: false, text: `${cost} at ${SLOTS[S.indexOf(L[0])].at}`, sub: 'if you call in sick' };
+    // a price that is not the usual one says why. So does a dear one, when only the dear tee time is left
+    const only = ok.length === 1 && low ? `Only ${SLOTS[S.indexOf(L[0])].name.toLowerCase()} is left` : '', sub = L[0].why || only;
+    return ok.length ? { shut: false, text: `${cost}${L.some((s) => s.fee !== low) ? ' and up' : ''}`, sub } : { shut: false, text: `${cost} at ${SLOTS[S.indexOf(L[0])].at}`, sub: 'if you call in sick' };
   },
   // dawn, midday or twilight, and whether you ride. pick hears which one, what it costs, and if walking it is all you can cover
   slots(id, pick, foot) {
