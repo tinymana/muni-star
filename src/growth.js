@@ -65,7 +65,7 @@ export const Growth = {
       if (!g.trouble) g.trouble = t.trouble;
     }
     // and whatever their handicap already deserves is open from the start
-    if (g.rung === undefined && (g.log || []).length) this.stepUp();
+    if (g.rung === undefined && (g.log || []).length) this.stepUp(true);
   },
   // how quickly this one learns that
   learns(k) {

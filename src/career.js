@@ -364,10 +364,10 @@ export class Career {
     const n = (READY[k] || [])[this.g.gear[k] + 1] || 0;
     return this.rung < n ? n : null;
   }
-  // good enough already, only not enough cards yet
+  // how many more cards before the pro sells you that, when the handicap is good enough already
   held(k) {
     const n = this.tooSoon(k);
-    return n !== null && !!this.unsure && this.stepAt() >= n;
+    return n !== null && this.due(n) ? this.cardsTo(n) : 0;
   }
   buy(k) {
     const g = this.g, t = GEAR[k].tiers[g.gear[k] + 1], p = t && this.price(t[1]);

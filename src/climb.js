@@ -17,7 +17,7 @@ export const STEPS = [
 ];
 // how many cards before the handicap opens anything. One hot nine used to open half the city
 export const SURE = 3;
-const WORDS = ['No', 'One', 'Two', 'Three'];
+const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten'], cards = (n) => `${WORDS[n] || n} more card${n === 1 ? '' : 's'}`;
 // every regular in the city, worst first. Somebody is always just ahead of you
 export const LADDER = Object.entries(LOCALS_BY).flatMap(([c, L]) => L.map((w) => ({ id: w.id, name: w.name, c, i: INDEX18[w.id], look: w.look, tag: w.tag }))).sort((a, b) => b.i - a.i);
 
@@ -46,22 +46,29 @@ export const Climb = {
     return this.g.rung ? 0 : this.unsure;
   },
   get cardsToGo() {
-    const n = this.unsure;
-    return n === 1 ? 'One more card' : `${WORDS[n]} more cards`;
+    return cards(this.unsure);
+  },
+  // and before this step opens, if the handicap stays where it is. One card opens one step, so a hot start climbs quickly but still climbs
+  cardsTo(n) {
+    return Math.max(0, this.unsure - 1) + n - this.rung;
+  },
+  // good enough for it already, only not enough cards yet
+  due(n) {
+    return n > this.rung && this.stepAt() >= n;
   },
   // what it says on a gate that is still shut
   gate(c) {
-    const H = this.handicap, q = STEPS.find((s) => s.course === c.id);
-    return q && H !== null && H <= q.at && this.unsure ? `Good enough. ${this.cardsToGo} to prove it.` : c.need.text;
+    const n = STEPS.findIndex((s) => s.course === c.id);
+    return this.due(n) ? `Good enough. Hold it for ${cards(this.cardsTo(n)).toLowerCase()}.` : c.need.text;
   },
-  // the best you have ever been is what opens doors, once there are enough cards to believe it. Nobody takes a course back
+  // how far up you have been let. Nobody takes a course back
   get rung() {
-    const g = this.g;
-    return g ? Math.max(g.rung || 0, this.unsure ? 0 : this.stepAt()) : 0;
+    return (this.g && this.g.rung) || 0;
   },
-  // after a round: anything new
-  stepUp() {
-    const g = this.g, was = g.rung || 0, now = this.rung, out = [];
+  // after a card: one step up at the most, if the handicap is good enough and there are cards enough to believe it.
+  // all: a golfer from before there were steps gets everything he already earned
+  stepUp(all) {
+    const g = this.g, was = this.rung, fit = this.unsure ? 0 : this.stepAt(), now = Math.max(was, all ? fit : Math.min(fit, was + 1)), out = [];
     g.rung = now;
     for (let i = was + 1; i <= now; i++) {
       out.push(STEPS[i]);

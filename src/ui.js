@@ -593,13 +593,13 @@ export class Menus {
     const clubs = () => {
       box.replaceChildren(...Object.keys(GEAR).map((k) => {
         const q = GEAR[k], i = g.gear[k], n = q.tiers[i + 1], show = n ? i + 1 : i;
-        return card(k, G.studio.gear(k, show), q.tiers[show][0], n ? (C.tooSoon(k) !== null ? (C.held(k) ? 'After three cards' : `Handicap ${STEPS[C.tooSoon(k)].at}`) : `$${C.price(n[1])}`) : 'Yours, best there is', { own: !n });
+        return card(k, G.studio.gear(k, show), q.tiers[show][0], n ? (C.tooSoon(k) !== null ? (C.held(k) ? `Hold for ${C.held(k)} card${C.held(k) === 1 ? '' : 's'}` : `Handicap ${STEPS[C.tooSoon(k)].at}`) : `$${C.price(n[1])}`) : 'Yours, best there is', { own: !n });
       }));
       const k = sel, q = k && GEAR[k], i = k && g.gear[k], n = k && q.tiers[i + 1];
       blurb.textContent = !k ? 'Tap something to see what it does.' : n ? `${n[2]}. You have ${q.tiers[i][0].toLowerCase()}.${k === 'driver' ? ' It flies differently, so hit it on the range again.' : ''}` : 'Nothing better in the shop.';
       const soon = n ? C.tooSoon(k) : null;
       if (soon !== null) {
-        blurb.textContent += C.held(k) ? ` Your handicap is good enough, but the pro wants to see three cards first. ${C.cardsToGo} to go.` : ` The pro will not sell you these until your handicap is ${STEPS[soon].at}.`;
+        blurb.textContent += C.held(k) ? ` Your handicap is good enough, but the pro wants to see you hold it for ${C.held(k) === 1 ? 'one more card' : `${C.held(k)} more cards`}.` : ` The pro will not sell you these until your handicap is ${STEPS[soon].at}.`;
         act.textContent = 'See the road to scratch';
         act.disabled = false;
         act.onclick = () => this.road();

@@ -43,7 +43,7 @@ import { Routine, TAUGHT } from './routine.js';
 import { Marking, MARKERS } from './markers.js';
 import { MOVES, drift as sway, parts } from './moves.js';
 import { Road } from './road.js';
-import { LADDER } from './climb.js';
+import { LADDER, STEPS } from './climb.js';
 import { bindKeys, badge } from './keys.js';
 import { Radio } from './radio.js';
 import { Brag } from './brag.js';
@@ -2213,7 +2213,8 @@ class Game {
     C.d.nine = (C.d.nine || 0) + 1;
     const hc = C.sign({ c: info.id, par, me: r.me, st: r.st || [], mode: r.cup ? 'cup' : r.mode, sky: this.sky, redo: r.redo });
     // further down the road, or past somebody on it
-    const ups = C.stepUp(), opened = ups.filter((q) => q.course).map((q) => courseInfo(q.course)), passed = hWas === null || hc.now === null ? [] : LADDER.filter((q) => q.i < hWas && q.i >= hc.now);
+    const ups = r.redo ? [] : C.stepUp(), opened = ups.filter((q) => q.course).map((q) => courseInfo(q.course)), passed = hWas === null || hc.now === null ? [] : LADDER.filter((q) => q.i < hWas && q.i >= hc.now);
+    if (ups.length && C.due(C.rung + 1)) lines.unshift(`Your handicap is ahead of you. Hold it for one more card and you are a ${STEPS[C.rung + 1].t}.`);
     ups.forEach((q) => lines.unshift(`You are a ${q.t} now. ${q.course ? `${courseInfo(q.course).name} is open.` : q.open}`));
     const shared = together(r);
     if (shared >= 3) lines.push(`${shared} holes with ${r.pal.name === 'Guest' ? 'a guest' : r.pal.name}, $${C.earn(shared * 5 * info.k)}.`);
