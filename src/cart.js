@@ -68,18 +68,20 @@ export class Cart {
     this.steer = damp(this.steer, steer, 7, dt);
     const g = c.gradAt(this.x, this.z, this.gr || (this.gr = {})), fx = Math.sin(this.yaw), fz = Math.cos(this.yaw), slope = g.x * fx + g.z * fz;
     const want = throttle >= 0 ? throttle * top : throttle * 2.6;
+    this.brake(throttle, sf);
     const rate = Math.abs(want) < Math.abs(this.v) || Math.sign(want) !== Math.sign(this.v) ? (throttle < -0.1 && this.v > 0.4 ? 3.2 : 1.1) : 1.25;
     const v0 = this.v;
-    this.v = damp(this.v, want, rate, dt) - slope * 2.4 * dt * (Math.abs(this.v) > 0.1 || throttle ? 1 : 0);
+    // locked wheels do not slow down the way brakes do. They just rub
+    this.v = (this.locked ? Math.max(0, this.v - this.rub(sf) * dt) : damp(this.v, want, rate, dt)) - slope * 2.4 * dt * (Math.abs(this.v) > 0.1 || throttle ? 1 : 0);
     if (!throttle && Math.abs(this.v) < 0.12) this.v = 0;
     this.ax = damp(this.ax, (this.v - v0) / Math.max(dt, 1e-3), 6, dt);
     const lim = 0.62 / (1 + Math.abs(this.v) * 0.17);
     this.yaw -= (Math.tan(this.steer * lim) / 1.6) * this.v * dt;
     // on standing water the nose swings round and the cart keeps going where it was going
     if (this.slide > 0) {
-      this.slide -= dt;
+      this.slide = Math.abs(this.v) < 0.8 ? 0 : this.slide - dt;
       this.yaw += this.spin * Math.min(1, this.slide) * dt * 1.7;
-      this.way += Math.atan2(Math.sin(this.yaw - this.way), Math.cos(this.yaw - this.way)) * (1 - Math.exp(-1.5 * dt));
+      this.way += Math.atan2(Math.sin(this.yaw - this.way), Math.cos(this.yaw - this.way)) * (1 - Math.exp(-(this.locked ? 0.7 : 1.5) * dt));
     } else this.way = this.way === undefined ? this.yaw : this.way + Math.atan2(Math.sin(this.yaw - this.way), Math.cos(this.yaw - this.way)) * (1 - Math.exp(-14 * dt));
     let nx = this.x + Math.sin(this.way) * this.v * dt, nz = this.z + Math.cos(this.way) * this.v * dt;
     let hit = 0;
@@ -113,6 +115,23 @@ export class Cart {
     return hit;
   }
 
+  // stamp on it at speed and sometimes the back wheels lock: more often on grass than on the path, more often still in the rain.
+  // You go further than you meant to, and you do not arrive facing the way you left
+  brake(throttle, sf) {
+    const hard = throttle < -0.5, k = clamp((this.v - 5) / 6, 0, 1);
+    if (hard && !this.stamped && this.v > 5.2 && !(this.slide > 0) && Math.random() < (sf === S.PATH ? 0.22 + 0.3 * k : 0.32 + 0.4 * k) + (this.wet || 0) * 0.25) {
+      this.locked = true;
+      this.slide = (this.v - 0.8) / this.rub(sf) + 0.1;
+      this.spin = (Math.abs(this.steer) > 0.15 ? -Math.sign(this.steer) : Math.random() < 0.5 ? -1 : 1) * (0.24 + 0.3 * k) * (0.7 + Math.random() * 0.6);
+    }
+    this.stamped = throttle < -0.2 && (this.stamped || hard);
+    if (this.locked && (throttle > -0.2 || !(this.slide > 0))) this.locked = false;
+  }
+
+  rub(sf) {
+    return (sf === S.PATH ? 7.2 : 5.4) * (this.wet ? 0.72 : 1);
+  }
+
   settle(k, dt = 0) {
     const c = this.c, s = Math.sin(this.yaw), q = Math.cos(this.yaw), h = WHEELS.map(([x, z]) => c.heightAt(this.x + x * q + z * s, this.z - x * s + z * q));
     const f = (h[0] + h[1]) / 2, r = (h[2] + h[3]) / 2, a = (h[0] + h[2]) / 2, b = (h[1] + h[3]) / 2;
@@ -137,7 +156,7 @@ export class Cart {
     this.body.rotation.z = clamp(this.steer * this.v * 0.006, -0.045, 0.045);
     this.wheels.forEach((w) => {
       if (w.z > 0) w.p.rotation.y = -this.steer * 0.5;
-      w.spin.rotation.x += (this.v * dt) / 0.236;
+      if (!this.locked || w.z > 0) w.spin.rotation.x += (this.v * dt) / 0.236; // a cart only has brakes at the back
     });
     this.steerSpin.rotation.z = -this.steer * 1.6;
   }

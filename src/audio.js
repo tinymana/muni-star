@@ -466,6 +466,11 @@ export class Sfx {
     const f = 1750 + Math.random() * 350;
     this.tone(f, 0.1, { type: 'triangle', gain: 0.045, f1: f * 1.35 });
   }
+  // the back wheels let go: rubber on the path, or a strip of somebody's fairway
+  skid(kind, k = 1) {
+    this.sheet('skid');
+    this.play(kind, 0.35 + 0.45 * k, { sheet: 'skid', rate: 0.94 + Math.random() * 0.12 }) || this.noise(0.7, kind === 'path' ? { f0: 1400, f1: 900, q: 6, gain: 0.16 } : { f0: 700, f1: 320, q: 0.7, gain: 0.22 });
+  }
   bump(k = 1) {
     this.tone(90, 0.16, { gain: 0.3 * Math.min(k, 1), f1: 45 });
     this.noise(0.12, { f0: 500, q: 0.6, gain: 0.16 * Math.min(k, 1) });

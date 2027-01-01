@@ -326,11 +326,11 @@ function skinMaterial(maps, look, headUv, face, sock) {
       // years outdoors: a darker, redder nose and cheeks, spots, and lines across the forehead and out from the eyes
       float fr = smoothstep(0.02, 0.07, vRest.z), hy = vRest.y - uFk.w;
       skin = mix(skin, skin * vec3(0.93, 0.80, 0.72), uFk.y * (0.35 + 0.65 * s0.g) * fr);
-      float fk = bn(vRest.xy * 640.0) * 0.6 + bn(vRest.xy * 1450.0 + 9.0) * 0.4, fz = exp(-pow(hy + 0.030, 2.0) / 0.00055) * fr * (1.0 - s1.b) * (1.0 - s1.g);
+      float fk = bn(vRest.xy * 640.0) * 0.6 + bn(vRest.xy * 1450.0 + 9.0) * 0.4, fz = exp(-pow(abs(hy + 0.030), 2.0) / 0.00055) * fr * (1.0 - s1.b) * (1.0 - s1.g);
       skin = mix(skin, skin * vec3(0.66, 0.50, 0.42), smoothstep(0.60, 0.72, fk) * fz * uFk.x);
-      float ln = hy - 0.047 + bn(vec2(vRest.x * 26.0, 3.0)) * 0.006, fl = 0.0; for (int i = 0; i < 3; i++) fl = max(fl, exp(-pow((ln - float(i) * 0.0105) / 0.0011, 2.0)));
+      float ln = hy - 0.047 + bn(vec2(vRest.x * 26.0, 3.0)) * 0.006, fl = 0.0; for (int i = 0; i < 3; i++) fl = max(fl, exp(-pow(abs((ln - float(i) * 0.0105) / 0.0011), 2.0)));
       fl *= smoothstep(0.055, 0.025, abs(vRest.x)) * smoothstep(0.35, 0.9, bn(vRest.xy * vec2(70.0, 40.0)) + 0.35);
-      vec2 cf = vec2(abs(vRest.x) - 0.047, hy); float cr = length(cf), ca = atan(cf.y, cf.x); fl = max(fl, exp(-pow((fract(ca * 2.6 + 0.5) - 0.5) / 0.09, 2.0)) * smoothstep(0.003, 0.007, cr) * smoothstep(0.022, 0.010, cr) * step(abs(ca), 0.62));
+      vec2 cf = vec2(abs(vRest.x) - 0.047, hy); float cr = length(cf), ca = atan(cf.y, cf.x); fl = max(fl, exp(-pow(abs((fract(ca * 2.6 + 0.5) - 0.5) / 0.09), 2.0)) * smoothstep(0.003, 0.007, cr) * smoothstep(0.022, 0.010, cr) * step(abs(ca), 0.62));
       skin *= 1.0 - 0.30 * fl * fr * smoothstep(0.35, 1.0, uFk.z);
       skin *= mix(0.22, 1.0, smoothstep(uCol, uCol + 0.03, vRest.y));` : ''}
       ${sock ? `if (vRest.y < uSk.x) { float sy = uSk.x - vRest.y, rib = 0.88 + 0.12 * sin(atan(vRest.x - sign(vRest.x) * uSk.w, vRest.z - uSk.z) * 46.0); skin = (uSk.y > 0.5 && (abs(sy - 0.030) < 0.008 || abs(sy - 0.054) < 0.008) ? uSkB : uSkA) * rib; }` : ''}
@@ -416,7 +416,7 @@ function clothMaterial(c, rough, normalMap, look, at, k = 0, d = null) {
         else if (uPat == 12) { vec3 sq = vec3(abs(vRest.x), vRest.yz) - uSl; float on = step(abs(vRest.x), uSl.x - 0.075); cc = mix(uC, uC2 * (0.9 + 0.14 * step(0.0, sin(vRest.x * 1100.0))), on); if (uK != 1) cc = uC; }
         else if (uPat == 13) { vec2 c0 = vec2(0.02, uWa + 0.21), v0 = vec2(vRest.x, vRest.y) - c0; float rr = length(v0), sw = atan(v0.y, v0.x) + rr * 26.0 + n2(vRest.xy * 40.0) * 0.5, w0 = fract(sw / 6.28318 * 5.0); cc = w0 < 0.25 ? vec3(0.90, 0.24, 0.30) : w0 < 0.45 ? vec3(0.96, 0.72, 0.16) : w0 < 0.65 ? vec3(0.22, 0.62, 0.36) : w0 < 0.85 ? vec3(0.16, 0.44, 0.76) : uC; cc = mix(cc, vec3(0.93), 0.30 * n2(vRest.xy * 60.0)); }
       }
-      if (uDen > 0.5) { float th0 = exp(-pow((abs(vRest.x) - uLg2.x) / 0.045, 2.0)) * smoothstep(uHip.z - 0.02, uHip.z + 0.07, vRest.z), dy = (vRest.y - uLg2.w) / (uLg2.z - uLg2.w); cc = mix(uC * 0.78, uC * 1.25 + 0.10, clamp(th0 * smoothstep(0.35, 0.6, dy) * (1.0 - smoothstep(0.75, 0.92, dy)) * 0.8 + 0.30 * n2(vRest.xy * 30.0) + 0.35 * exp(-pow((dy - 0.02) / 0.03, 2.0)), 0.0, 1.0)); cc += (n2(vec2(vRest.x * 700.0, vRest.y * 2600.0)) - 0.5) * 0.09; }
+      if (uDen > 0.5) { float th0 = exp(-pow(abs((abs(vRest.x) - uLg2.x) / 0.045), 2.0)) * smoothstep(uHip.z - 0.02, uHip.z + 0.07, vRest.z), dy = (vRest.y - uLg2.w) / (uLg2.z - uLg2.w); cc = mix(uC * 0.78, uC * 1.25 + 0.10, clamp(th0 * smoothstep(0.35, 0.6, dy) * (1.0 - smoothstep(0.75, 0.92, dy)) * 0.8 + 0.30 * n2(vRest.xy * 30.0) + 0.35 * exp(-pow(abs((dy - 0.02) / 0.03), 2.0)), 0.0, 1.0)); cc += (n2(vec2(vRest.x * 700.0, vRest.y * 2600.0)) - 0.5) * 0.09; }
       // the weave: little cells for a knit, a fine diagonal for twill
       float wf = 1.0 - smoothstep(0.0003, 0.0011, px()), wv = uK == 2 ? sin((vRest.x + vRest.z - vRest.y * 0.9) * 3400.0) * 0.5 + 0.5 : (sin(vRest.x * 2600.0 + vRest.z * 2600.0) * sin(vRest.y * 2900.0)) * 0.5 + 0.5;
       float st, sg = sewn(st);
@@ -427,7 +427,7 @@ function clothMaterial(c, rough, normalMap, look, at, k = 0, d = null) {
       diffuseColor.rgb *= diffuse; // white, until it gets wet
       ${SEWN}`,
     // cotton has a soft bloom at the edges
-    after: `float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 3.0); reflectedLight.indirectDiffuse += diffuseColor.rgb * rim * 0.16;`,
+    after: `float rim = pow(max(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0), 3.0); reflectedLight.indirectDiffuse += diffuseColor.rgb * rim * 0.16;`,
   });
 }
 // under long trousers, whatever is above the hem is never seen, so it is not drawn where it could poke through
@@ -466,7 +466,7 @@ const badge = (id, at) => ({ uLogo: { value: crest(id || 'none') }, uLg: { value
 const cap = (c, rough, id, at, flip = 1) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: rough, side: THREE.DoubleSide }), { pars: SEW, color: SEWN, uniforms: { ...badge(id, at), uFlip: { value: flip } } });
 // plaited straw, and wool
 const straw = (c) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: 0.82, side: THREE.DoubleSide }), { color: `float sa = atan(vRest.x, vRest.z), sr = length(vRest.xz), sf = 1.0 - smoothstep(0.0006, 0.0024, length(fwidth(vRest))); float sw = sin(sr * 1500.0 + vRest.y * 900.0) * sin(sa * 150.0); diffuseColor.rgb *= mix(0.92, 0.80 + 0.30 * smoothstep(-0.4, 0.5, sw), sf) * (0.92 + 0.12 * sin(sr * 420.0 + vRest.y * 240.0));` });
-const wool = (c, up = 1) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, side: THREE.DoubleSide }), { color: `float sa = atan(vRest.x, vRest.z), k = sin(sa * ${up ? '110.0' : '84.0'}) * 0.5 + 0.5, v = sin(vRest.y * 1500.0 + k * 3.0) * 0.5 + 0.5, wf = 1.0 - smoothstep(0.0006, 0.0022, length(fwidth(vRest))); diffuseColor.rgb *= mix(0.92, 0.70 + 0.26 * k + 0.12 * v, wf);`, after: 'float rim = pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5); reflectedLight.indirectDiffuse += diffuseColor.rgb * rim * 0.3;' });
+const wool = (c, up = 1) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: 0.95, side: THREE.DoubleSide }), { color: `float sa = atan(vRest.x, vRest.z), k = sin(sa * ${up ? '110.0' : '84.0'}) * 0.5 + 0.5, v = sin(vRest.y * 1500.0 + k * 3.0) * 0.5 + 0.5, wf = 1.0 - smoothstep(0.0006, 0.0022, length(fwidth(vRest))); diffuseColor.rgb *= mix(0.92, 0.70 + 0.26 * k + 0.12 * v, wf);`, after: 'float rim = pow(max(1.0 - abs(dot(normal, normalize(vViewPosition))), 0.0), 2.5); reflectedLight.indirectDiffuse += diffuseColor.rgb * rim * 0.3;' });
 const plain = (c, rough = 0.8, metal = 0, hem = 0) => patch(new THREE.MeshStandardMaterial({ color: c, roughness: rough, metalness: metal, side: THREE.DoubleSide }), hem ? { uniforms: { uHem: { value: hem } }, pars: 'uniform float uHem;', color: 'if (vRest.y > uHem) discard;' } : {});
 // hair is drawn twice: first the thick of it, solid, then the loose ends over the top, see-through. o.edge is the second of the two
 const strand = (c) => { const k = col(c), q = k.getHSL({}); return q.h > 0.01 && q.h < 0.13 ? k.setHSL(q.h + 0.012, q.s * 0.74, q.l) : k; };
@@ -1448,13 +1448,27 @@ export class Human {
   }
 
   // down to mend the ground. k 0 standing, 1 all the way down. dip pushes the hand in, (ax, az) moves it around the mark
-  kneel(k, dip = 0, ax = 0, az = 0, ay = 0) {
-    this.relaxed({
+  // tool: something short and pointed in the right hand, worked in at the edges and leaned toward the middle. flat: then the fist pats it down
+  kneel(k, dip = 0, ax = 0, az = 0, ay = 0, tool = null) {
+    const o = ({
       px: 0, py: lerp(0.985, 0.55, k), pz: -0.16 * k, pyaw: 0, pbend: lerp(3, 46, k), cyaw: 14 * k, cbend: lerp(4, 62, k), cside: 0,
       footL: { x: 0.12, z: 0.1 * k, y: 0, yaw: 8, pitch: 0 }, footR: { x: -0.13, z: -0.26 * k, y: 0, yaw: -8, pitch: 38 * k },
       hands: { l: [lerp(0.27, 0.15, k), lerp(0.86, 0.42, k), lerp(0.06, 0.34, k)], r: [lerp(-0.27, -0.03 + ax, k), lerp(0.86, 0.15 + ay - dip * 0.05, k), lerp(0.06, 0.36 + az, k)] },
       look: V(0, lerp(1.45, ay, k), lerp(14, 0.5, k)), curl: 0.3,
     });
+    if (tool) {
+      const u = tool.flat, d = V(lerp(-ax * 7, 0.55, u), lerp(-1, -0.12, u), lerp(0.22 - az * 7, 0.8, u)).normalize(), f = V(1, 0, 0), s0 = this.fist || 0.09;
+      f.addScaledVector(d, -f.dot(d)).normalize();
+      // where the middle of the fist goes: a tool's length up from the turf, or just off it
+      const at = V(ax, lerp(0.04 - dip * 0.065, 0, u), 0.4 + az).addScaledVector(d, -0.1 * (1 - u)).add(V(0, u * (0.1 - dip * 0.058), 0));
+      const qc = Q().setFromRotationMatrix(_m.makeBasis(f, V().copy(d).negate(), V().crossVectors(d, f))), w = at.addScaledVector(d, -s0).add(this.hold.r.W.clone().applyQuaternion(qc));
+      o.hands.r = [lerp(-0.27, w.x, k), lerp(0.86, w.y, k), lerp(0.06, w.z, k)];
+      Object.assign(o, { py: lerp(0.985, 0.47, k), pz: -0.1 * k, pbend: lerp(3, 52, k), cbend: lerp(4, 76, k) }); // right down there with it
+      o.club = d.toArray();
+      o.face = f.toArray();
+    }
+    this.relaxed(o);
+    if (tool) this.fist = V().subVectors(this.T.middle_02_r.p, this.hands).dot(this.clubDir);
   }
 
   // standing at the edge of a bunker with a rake. k is how far into the pose, u how far out the rake is, 0 to 1

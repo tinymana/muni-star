@@ -50,6 +50,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Levels.** Ten at every course, sixty in all, earned only by playing there. Thirty stat points along the way, six rewards a course (tracers, paint, horns, a discount, an extra spin, local knowledge) and a gold ball at sixty. All gone when you retire.
 - **Career stats.** Aces down to doubles, fairways, greens, putts, longest drive and putt, matches, money, records held and steps walked, all on one page.
 - **It opens up slowly.** The season and the cart shop open after your first nine, jobs and green fees start with your third round, and crews and tournaments open after your third nine.
+- **Skids.** Stand on the cart's brake at speed and now and then the back wheels lock: about half the time flat out, more in the rain, never at a crawl. You go a good bit further, end up crooked, and leave two lines that are there for the rest of the round.
 - **Solid contact.** Catch one in the middle of the face and you hear it before you see it: a crack, a little ring, and the course giving some of it back. Off the middle is shorter and duller. It takes a straight flick in good time, a decent lie and a true strike, so a new golfer gets one in six and a great one gets most of them.
 - **The very first round** starts on the first tee with a driver in your hands. The parking lot, the trunk and the bag drop come in on round two.
 - **The handicap card.** You have a handicap from your first nine, and it settles after three. Until three cards are in it opens nothing: no courses, no clubs. The third card opens one step of the road, and every card after that one more at the most. Every nine you finish is kept: how your handicap has moved, your last ten rounds, fairways, greens and putts, and your best and average on every hole. The hole you are standing on shows on the raised watch.
@@ -172,6 +173,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/judges.js` | The three by the ninth green |
 | `src/afar.js` | What you hear from a long way off, and the little plane |
 | `src/car.js` | The cars, and a trunk that opens |
+| `src/skid.js` | Tire marks, torn grass and the noise when the cart lets go. The sliding itself is in `src/cart.js` |
 | `src/boot.js` | The inside of the trunk, and everything that has been rolling around in it |
 | `src/foot.js` | Walking: the bag on your back, tired legs, "Walk to it" |
 | `src/manners.js` | Who minds your divots at each course, what it costs, and marking your ball |
@@ -212,6 +214,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/asks.py folder lines.json assets/audio` cuts the favors, as read out by whoever wrote the card, and the dog. Run it after the others.
 - `tools/locker.py folder assets/audio` cuts the locker door. Run it last.
 - `tools/calls.py folder assets/audio [who ...]` cuts the phone calls, Penny and both bosses. The words come from `src/lines.js`.
+- `tools/skid.py folder assets/audio` cuts the cart's skids.
 - `tools/strike.py folder assets/audio [preview.mp3]` builds the sound of a pure strike and of one off the middle, for every kind of club.
 - `tools/judges.py folder assets/audio` cuts Dot, Vito and Stan (`src/judges.js`) and the far off sounds (`src/afar.js`).
 - `node tools/clash.mjs src` checks that no two parts of the game use the same method name. Run it after adding a new one.

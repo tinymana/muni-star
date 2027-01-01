@@ -10,7 +10,7 @@ const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 const ENC = /* glsl */ `vec3 dec(vec3 c){ return pow(c, vec3(2.2)) * 1.6; }`;
 export const HAZE = /* glsl */ `
 uniform vec3 uHzA; uniform vec3 uHzB;
-vec3 hazeColor(vec3 d, vec2 sunXZ){ float ca = dot(normalize(d.xz + vec2(1e-5)), sunXZ) * 0.5 + 0.5; float w = pow(ca, 2.2); return mix(uHzA, uHzB, w); }`;
+vec3 hazeColor(vec3 d, vec2 sunXZ){ float ca = clamp(dot(normalize(d.xz + vec2(1e-5)), sunXZ) * 0.5 + 0.5, 0.0, 1.0); float w = pow(ca, 2.2); return mix(uHzA, uHzB, w); }`;
 // clear air still has miles in it: the far trees go pale and blue long before the mountains do
 const airOf = (t) => (t.fog > 1500 && !t.space ? t.fog * 0.5 : t.fog);
 const SUN_XZ = new THREE.Vector2(0, -1);
@@ -165,7 +165,7 @@ class Post {
         if (sun.z > 0.0) { vec2 d = (vUv - sun.xy) * vec2(asp, 1.0); c += flare * exp(-dot(d, d) * 4.0) * sun.z; }
         c = aces(c * 0.74 * exposure); float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, 0.98); c = mix(c, c * vec3(1.03, 1.0, 0.955), 0.8); c += vec3(0.0, 0.006, 0.012) * (1.0 - l) * lift;
         if (high.x > 0.0) { float g = dot(c, vec3(0.299, 0.587, 0.114)); vec3 w = mix(vec3(g), c, 1.0 + 0.55 * high.x); w *= 1.0 + 0.07 * high.x * sin(vec3(0.0, 2.1, 4.2) + high.y + g * 5.0); c = clamp(w, 0.0, 1.0); }
-        vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.42; c = pow(c, vec3(1.0 / 2.2)); float n = fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453); c += (n - 0.5) / 160.0; gl_FragColor = vec4(c * (1.0 - fade), 1.0); }`);
+        vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.42; c = pow(max(c, 0.0), vec3(1.0 / 2.2)); float n = fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453); c += (n - 0.5) / 160.0; gl_FragColor = vec4(c * (1.0 - fade), 1.0); }`);
   }
   size(w, h) {
     const o = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
@@ -442,7 +442,7 @@ export class World {
         .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
           { // sun through the leaves: from behind them, round their edges, and a little on the side turned away. Deep in the crown it is dark
             vec3 sv = (viewMatrix * vec4(uSunDir, 0.0)).xyz, vd = normalize(vViewPosition); float occ = clamp(vCol.g * 2.0, 0.0, 1.15), deep = smoothstep(0.35, 0.95, occ);
-            if (!bark) { float back = pow(max(dot(vd, -sv), 0.0), 3.0), thru = pow(clamp(0.5 - dot(normal, sv) * 0.5, 0.0, 1.0), 2.0) * 0.40, rim = pow(1.0 - abs(dot(vd, normal)), 3.0) * (0.24 - 0.20 * dot(vd, sv)); reflectedLight.directDiffuse += diffuseColor.rgb * uBackC * (0.12 + thru + rim + back * 0.88) * occ; }
+            if (!bark) { float back = pow(max(dot(vd, -sv), 0.0), 3.0), thru = pow(clamp(0.5 - dot(normal, sv) * 0.5, 0.0, 1.0), 2.0) * 0.40, rim = pow(max(1.0 - abs(dot(vd, normal)), 0.0), 3.0) * (0.24 - 0.20 * dot(vd, sv)); reflectedLight.directDiffuse += diffuseColor.rgb * uBackC * (0.12 + thru + rim + back * 0.88) * occ; }
             reflectedLight.directDiffuse *= mix(0.42, 1.0, deep); reflectedLight.indirectDiffuse *= mix(0.62, 1.12, deep); }`)
         .replace('void main() {', 'float textureQueryLodSafe(vec2 u){ vec2 t = u * vec2(2048.0, 1536.0); vec2 a = dFdx(t), b = dFdy(t); return max(0.0, 0.5 * log2(max(dot(a, a), dot(b, b)))); }\nvoid main() {');
     };
@@ -584,7 +584,7 @@ export class World {
           if (d < uNear) p.y -= 9999.0; gl_Position = projectionMatrix * viewMatrix * vec4(p, 1.0); }`,
       fragmentShader: `varying vec2 u; varying float tint; varying float ang; varying vec3 w; varying float hh; uniform sampler2D tA; uniform sampler2D tN; uniform vec3 uCam; uniform vec3 uSunDir; uniform vec2 uSunXZ; uniform vec3 uSunC; uniform vec3 uAmbS; uniform vec3 uAmbG; uniform vec3 uBackC; uniform float uFog; ${HAZE} ${LAMP}
         void main(){ vec4 a = texture2D(tA, u); vec2 t = u * vec2(${w}.0, ${h}.0); float lod = max(0.0, 0.5 * log2(max(dot(dFdx(t), dFdx(t)), dot(dFdy(t), dFdy(t))))); float al = a.a * (1.0 + lod * 0.30); if (al < 0.5) discard; vec3 alb = a.rgb / max(a.a, 0.12); alb = max(alb, vec3(0.20, 0.23, 0.10) * smoothstep(0.75, 0.35, a.a) * 1.4); alb *= alb; alb *= mix(vec3(0.86, 0.92, 0.80), vec3(1.16, 1.06, 0.88), tint);
-          vec4 nq = texture2D(tN, u); vec3 n = normalize(nq.xyz / max(nq.a, 0.05) * 2.0 - 1.0); float s = sin(ang), c = cos(ang); n = vec3(c * n.x + s * n.z, n.y, -s * n.x + c * n.z); vec3 v = uCam - w; float d = length(v); v /= d; float occ = clamp(dot(alb, vec3(5.0)), 0.0, 1.0); float ndl = max(dot(n, uSunDir), 0.0); float back = pow(max(dot(v, -uSunDir), 0.0), 3.0), thru = pow(clamp(0.5 - dot(n, uSunDir) * 0.5, 0.0, 1.0), 2.0) * 0.40, rim = pow(1.0 - abs(dot(v, n)), 3.0) * (0.24 - 0.20 * dot(v, uSunDir));
+          vec4 nq = texture2D(tN, u); vec3 n = normalize(nq.xyz / max(nq.a, 0.05) * 2.0 - 1.0); float s = sin(ang), c = cos(ang); n = vec3(c * n.x + s * n.z, n.y, -s * n.x + c * n.z); vec3 v = uCam - w; float d = length(v); v /= d; float occ = clamp(dot(alb, vec3(5.0)), 0.0, 1.0); float ndl = max(dot(n, uSunDir), 0.0); float back = pow(max(dot(v, -uSunDir), 0.0), 3.0), thru = pow(clamp(0.5 - dot(n, uSunDir) * 0.5, 0.0, 1.0), 2.0) * 0.40, rim = pow(max(1.0 - abs(dot(v, n)), 0.0), 3.0) * (0.24 - 0.20 * dot(v, uSunDir));
           vec3 col = alb * (uSunC * ndl * mix(0.50, 1.0, occ) + mix(uAmbG, uAmbS, n.y * 0.5 + 0.5) * mix(0.75, 1.12, occ) + uBackC * (0.12 + thru + rim + back * 0.88) * mix(0.6, 1.0, occ)); if (uDark.x > 0.0) col += alb * uLampC * 0.318 * lampLit(w, n) * mix(1.0, 0.35, hh); col *= mix(0.72, 1.0, smoothstep(0.0, 0.35, hh));
           float fa = 1.0 - exp(-pow(d / uFog, 1.15)); gl_FragColor = vec4(mix(col, hazeColor(-v, uSunXZ) * 0.86, fa), 1.0); }`,
     });
@@ -766,9 +766,9 @@ export class World {
           vec2 sh2 = ${outer ? 'vec2(mix(0.45, 1.0, n2), 1.0)' : 'texture2D(uShade, uvm).rg'}; float shd = smoothstep(0.03, 0.97, sh2.x), ao = sh2.y${outer ? '' : ' * (dist < 45.0 ? under(q) : 1.0)'}; shd *= 1.0 - lip * 0.72; reflectedLight.directDiffuse *= shd * mix(1.0, ao, 0.5);
           // in the shade there is still the whole blue sky
           reflectedLight.indirectDiffuse *= mix(vec3(1.06, 1.20, 1.42), vec3(1.0), shd) * (1.0 - litter * 0.28) * ao;
-          { vec3 vv = normalize(vViewPosition); vec3 sv = (viewMatrix * vec4(uSunDir, 0.0)).xyz; float gz = pow(1.0 - max(dot(vv, normal), 0.0), 4.0); float back = pow(max(dot(-vv, sv), 0.0), 2.0); reflectedLight.directDiffuse += diffuseColor.rgb * uBackC * vec3(1.0, 0.93, 1.1) * back * grass * shd * (0.45 + gz) * mix(1.0, 0.55, isG);
+          { vec3 vv = normalize(vViewPosition); vec3 sv = (viewMatrix * vec4(uSunDir, 0.0)).xyz; float gz = pow(max(1.0 - max(dot(vv, normal), 0.0), 0.0), 4.0); float back = pow(max(dot(-vv, sv), 0.0), 2.0); reflectedLight.directDiffuse += diffuseColor.rgb * uBackC * vec3(1.0, 0.93, 1.1) * back * grass * shd * (0.45 + gz) * mix(1.0, 0.55, isG);
             vec3 hv = normalize(vv + sv); reflectedLight.directDiffuse += uSunC * 0.49 * pow(max(dot(normal, hv), 0.0), 26.0) * 0.055 * grass * shd * (0.4 + 2.0 * gz);
-            if (uDark.y > 0.0) { float pud = isP * smoothstep(0.40, 0.62, ns(q * 0.7 + 3.0)) + isG * 0.10 + (1.0 - max(isP, isG)) * 0.05; float fr = 0.05 + 0.95 * pow(1.0 - max(dot(vv, normalize(vNormal)), 0.0), 4.0); reflectedLight.indirectSpecular += (mix(uHzA, uHzB, 0.5) * 0.85 + uLampC * 0.06 * lampLit(vW, vec3(0.0, 1.0, 0.0)) * uDark.x) * fr * clamp(pud + isP * 0.22, 0.0, 1.0); } }`);
+            if (uDark.y > 0.0) { float pud = isP * smoothstep(0.40, 0.62, ns(q * 0.7 + 3.0)) + isG * 0.10 + (1.0 - max(isP, isG)) * 0.05; float fr = 0.05 + 0.95 * pow(max(1.0 - max(dot(vv, normalize(vNormal)), 0.0), 0.0), 4.0); reflectedLight.indirectSpecular += (mix(uHzA, uHzB, 0.5) * 0.85 + uLampC * 0.06 * lampLit(vW, vec3(0.0, 1.0, 0.0)) * uDark.x) * fr * clamp(pud + isP * 0.22, 0.0, 1.0); } }`);
     };
     return m;
   }
@@ -852,7 +852,7 @@ export class World {
         vec2 drops(vec2 p, float t){ vec2 id = floor(p), h = h22(id); float ph = fract(t * 1.1 + h.x * 7.0); vec2 o = fract(p) - 0.5 - (h22(id + floor(t * 1.1 + h.x * 7.0)) - 0.5) * 0.5; float r = length(o); return o / max(r, 0.01) * sin((r - ph * 0.42) * 46.0) * smoothstep(0.07, 0.0, abs(r - ph * 0.42)) * (1.0 - ph); }
         void main(){ vec2 uvm = (w.xz - uBox.xy) * uBox.zw; vec2 ob = max(abs(uvm - 0.5) - 0.5, 0.0) / uBox.zw; float sd = (texture2D(uA, clamp(uvm, 0.001, 0.999)).a - 0.5) * 16.0 - length(ob) * 0.2; float shade = max(ob.x, ob.y) > 0.0 ? 1.0 : texture2D(uShade, uvm).r; if (sd > 1.4) discard; vec3 v = uCam - w; float d = length(v); v /= d; float t = uTime;
           vec2 a = texture2D(tN, w.xz * 0.055 + vec2(t * 0.011, t * 0.006)).xy + texture2D(tN, w.zx * 0.13 - vec2(t * 0.016, -t * 0.009)).xy + texture2D(tN, w.xz * 0.37 + vec2(-t * 0.03, t * 0.021)).xy * 0.7 - 1.35; float rip = 0.36 / (1.0 + d * 0.010); if (uDark.w > 0.0) a += (drops(w.xz * 1.7, t) + drops(w.xz * 2.9 + 4.0, t + 0.4)) * 0.9 * smoothstep(60.0, 8.0, d) * uDark.w; vec3 n = normalize(vec3(a.x * rip, 1.0, a.y * rip));
-          float fr = 0.02 + 0.98 * pow(1.0 - max(dot(v, n), 0.0), 5.0); vec3 r = reflect(-v, n); vec3 sky = mix(hazeColor(r, uSunXZ), uZen, smoothstep(0.02, 0.5, r.y));
+          float fr = 0.02 + 0.98 * pow(max(1.0 - max(dot(v, n), 0.0), 0.0), 5.0); vec3 r = reflect(-v, n); vec3 sky = mix(hazeColor(r, uSunXZ), uZen, smoothstep(0.02, 0.5, r.y));
           vec2 ru = rp.xy / rp.w * 0.5 + 0.5 + n.xz * vec2(0.6, 1.2) * mix(0.15, 0.08, clamp(d / 45.0, 0.0, 1.0)); vec3 rc = mix(sky, texture2D(tR, clamp(ru, 0.002, 0.998)).rgb, uOn) * vec3(0.66, 0.74, 0.84);
           float depth = 1.0 - exp(min(sd, 0.0) * 0.34); vec3 deep = mix(uShal * (0.9 + 0.25 * a.x), uDeep, depth); vec3 c = mix(deep, rc, clamp(fr * 1.12 + 0.035, 0.0, 1.0)); float sp = pow(max(dot(r, uSunDir), 0.0), 700.0) * 22.0 + pow(max(dot(r, uSunDir), 0.0), 90.0) * 0.5; c += uSunC * 0.49 * sp * smoothstep(0.1, 0.9, shade); if (uSurf > 0.0) { float wv = sin(sd * 1.7 + t * 0.9 + a.x * 3.0 + sin(w.z * 0.08) * 1.5); float foam = smoothstep(0.62, 0.98, wv + a.y * 0.5) * smoothstep(-6.5, -0.8, sd) * smoothstep(0.6, -0.4, sd); c = mix(c, (uSunC * 0.36 + uAmbW) * 0.9, clamp(foam, 0.0, 1.0) * 0.75 * uSurf); }
           c = mix(c, vec3(0.42, 0.42, 0.36), smoothstep(-0.35, 0.02, sd + a.x * 0.35) * 0.22 * (1.0 - 0.9 * uDark.x)); if (uDark.x > 0.0) c += deep * uLampC * 0.3 * lampLit(w, vec3(0.0, 1.0, 0.0)); float fa = 1.0 - exp(-pow(d / uFog, 1.15)); c = mix(c, hazeColor(-v, uSunXZ) * 0.86, fa); gl_FragColor = vec4(c, smoothstep(1.4, 0.4, sd)); }`,

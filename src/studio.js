@@ -29,7 +29,7 @@ export class Studio {
       uniforms: { t: { value: null } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
       vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
       fragmentShader: `varying vec2 vUv; uniform sampler2D t; vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
-        void main(){ vec4 c = texture2D(t, vUv); vec3 q = c.a > 0.001 ? c.rgb / c.a : vec3(0.0); gl_FragColor = vec4(pow(aces(q * 0.8), vec3(1.0 / 2.2)), c.a); }`,
+        void main(){ vec4 c = texture2D(t, vUv); vec3 q = c.a > 0.001 ? c.rgb / c.a : vec3(0.0); gl_FragColor = vec4(pow(max(aces(q * 0.8), 0.0), vec3(1.0 / 2.2)), c.a); }`,
     });
     this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.out);
     this.quad.frustumCulled = false;

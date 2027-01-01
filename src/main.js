@@ -58,6 +58,7 @@ import { Board } from './board.js';
 import { Practice } from './practice.js';
 import { Duty } from './duty.js';
 import { League } from './league.js';
+import { Skids } from './skid.js';
 import { RecCenter } from './rec.js';
 import { Afoot } from './foot.js';
 import { Lot, Parked } from './lot.js';
@@ -983,6 +984,7 @@ class Game {
     this.state = 'drive';
     this.hop = false;
     this.sfx.unlock();
+    this.sfx.sheet('skid');
     this.radio.start();
     this.held = null; // back in the bag
     this.clubMesh.visible = false;
@@ -1483,18 +1485,21 @@ class Game {
       g = this.tool = new THREE.Group();
       const steel = new THREE.MeshStandardMaterial({ color: 0xc9ced3, roughness: 0.3, metalness: 0.9, envMap: this.world.env, envMapIntensity: 0.6 }), grip = new THREE.MeshStandardMaterial({ color: 0xdfff00, roughness: 0.5 });
       const add = (geo, m, x, y) => { const e = new THREE.Mesh(geo, m); e.position.set(x, y, 0); e.castShadow = true; g.add(e); };
-      add(new THREE.CylinderGeometry(0.0022, 0.0008, 0.05, 8), steel, -0.007, 0.025);
-      add(new THREE.CylinderGeometry(0.0022, 0.0008, 0.05, 8), steel, 0.007, 0.025);
-      add(new THREE.BoxGeometry(0.021, 0.012, 0.005), steel, 0, 0.055);
-      add(new THREE.CapsuleGeometry(0.0095, 0.045, 4, 10), grip, 0, 0.09);
+      add(new THREE.CylinderGeometry(0.0026, 0.001, 0.056, 8), steel, -0.0078, 0.028);
+      add(new THREE.CylinderGeometry(0.0026, 0.001, 0.056, 8), steel, 0.0078, 0.028);
+      add(new THREE.BoxGeometry(0.023, 0.014, 0.007), steel, 0, 0.061);
+      add(new THREE.CapsuleGeometry(0.0115, 0.082, 4, 12), grip, 0, 0.113);
       this.world.scene.add(g);
     }
     g.visible = on;
     if (!on) return;
-    this.man.root.updateMatrixWorld(true);
-    const p = this.man.B.middle_01_r.getWorldPosition(this.tv || (this.tv = V())), a = this.me.yaw;
-    g.position.set(p.x + Math.sin(a) * 0.035, p.y - 0.105, p.z + Math.cos(a) * 0.035);
-    g.rotation.set(0.28, a, 0, 'YXZ');
+    // through the closed hand, prongs out of the bottom of it
+    const m = this.man, R = m.root, M = V(m.side, 1, 1), d = m.clubDir.clone().multiply(M), tip = m.hands.clone().multiply(M).addScaledVector(d, m.fist + 0.1); // a lefty is posed in a mirror
+    R.updateMatrixWorld(true);
+    const up = d.transformDirection(R.matrixWorld).negate(), x = m.clubFace.clone().multiply(M).transformDirection(R.matrixWorld);
+    x.addScaledVector(up, -x.dot(up)).normalize();
+    g.position.copy(R.localToWorld(tip));
+    g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, up, V().crossVectors(x, up)));
   }
   // a long handle and a wide head, held wherever the hands are
   holdRake(on) {
@@ -1583,7 +1588,7 @@ class Game {
       }
     });
     const down = smoothstep(0, 0.45, f.t) * (1 - smoothstep(end + 0.3, end + 0.75, f.t));
-    this.man.kneel(down, dip, ax, az);
+    this.man.kneel(down, dip, ax, az, 0, mark ? { flat: smoothstep(1.3, 1.5, f.t) } : null);
     this.holdTool(mark && down > 0.35 && f.t < end + 0.45);
     if (f.t > end + 0.05 && !f.done) this.fixed(f);
     if (f.t > end + 0.8) {
@@ -2666,6 +2671,7 @@ class Game {
       if (this.hop) [s.x, s.y] = [s.x * 0.5, v > 0 ? -1 : 1]; // E at speed: brake first
       const hit = this.cart.update(dt, Math.abs(s.y) < 0.1 && Math.abs(s.x) > 0.3 ? 0.25 : s.y, s.x);
       if (hit > 1.2) this.sfx.bump(hit / 6);
+      this.skidStep();
       if (this.hop && Math.abs(this.cart.v) < 1.3) {
         this.hop = false;
         this.getOut(true);
@@ -3040,7 +3046,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk, Fling, Delay, Tenth, Vice, Hours, Judged);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk, Fling, Delay, Tenth, Vice, Hours, Judged, Skids);
 teach(parts.stand, parts.mix, parts.inHand);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
