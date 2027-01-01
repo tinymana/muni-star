@@ -1497,6 +1497,16 @@ export class Human {
     });
   }
 
+  // in a lawn chair. k: how far up the right hand is, with something in it
+  lounge(t, k = 0) {
+    const br = Math.sin(t * 1.5) * 0.004, n = Math.sin(t * 0.37);
+    this.relaxed({
+      px: 0, py: 0.52, pz: -0.06, pyaw: 0, pbend: lerp(-15, -9, k), cyaw: n * 4 * (1 - k), cbend: lerp(4, 9, k), cside: 0,
+      footL: { x: 0.15, z: 0.44, y: 0.0, yaw: 14 }, footR: { x: -0.15, z: 0.4, y: 0.0, yaw: -14 },
+      hands: { l: [0.3, 0.67 + br, 0.12], r: [lerp(-0.3, -0.27, k), lerp(0.67 + br, 1.34, k), lerp(0.12, 0.3, k)] }, look: V(n * 5 * (1 - k), 1.05, 12), curl: lerp(0.45, 0.85, k), pole: [0.75, -0.75, -0.3],
+    });
+  }
+
   // a wave with the right hand
   // hand up beside the head, palm out, and the forearm does the waving
   hello(t, k) {

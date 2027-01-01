@@ -226,7 +226,7 @@ export const Parked = {
     const P = this.lot, C = this.career, id = this.course.id, K = this.cart, e = P.side, guy = GUYS[id];
     this.menus.clear();
     this.dropCrew();
-    this.evening(this.slot === 2 && !this.sky.n && !this.sky.r ? 1 : 0);
+    this.evening(this.sky.n || this.sky.r || !this.career.life ? 0 : this.slot === 2 ? 1 : this.slot === 0 ? -1 : 0);
     this.sfx.line(`ten_${id}`);
     this.round = this.held = this.ball = null;
     this.teed = false;

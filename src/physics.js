@@ -31,13 +31,13 @@ const SOAK = { [S.ROUGH]: { e: 0.13, mu: 0.6 }, [S.FAIRWAY]: { e: 0.23, tf: 0.54
 export const GREEN_DECEL = GREEN_MU * G;
 export const PLUGGED = 0.88; // sand in a thousand little holes
 export const GREENS = (rain, night) => (rain ? 0.85 : 1) * (night ? 0.95 : 1); // how much of their speed the greens keep
-export function setPlace({ g = 1, air = 1 } = {}, stimp = 8.5, rain = 0, night = 0, plug = 0) {
-  env.plug = plug ? 1 : 0;
+export function setPlace({ g = 1, air = 1 } = {}, stimp = 8.5, rain = 0, night = 0, plug = 0, dew = 0, worn = 0) {
+  env.plug = plug ? 1 : worn * 0.32; // a long day of other people's ball marks
   env.gk = g;
   env.g = G * g;
   env.air = KAIR * air * (rain ? 1.05 : 1) * (night ? 1.02 : 1);
   for (const k in SOAK) Object.assign(SURF[k], DRY[k], rain ? SOAK[k] : null);
-  SURF[S.GREEN].mu = (GREEN_MU * 8.5) / (stimp * GREENS(rain, night) * (plug ? PLUGGED : 1));
+  SURF[S.GREEN].mu = (GREEN_MU * 8.5) / (stimp * GREENS(rain, night) * (plug ? PLUGGED : 1) * (1 - 0.2 * dew));
 }
 
 const BUMP = 0.17; // how hard one of those holes can push, in metres a second a second
@@ -559,8 +559,8 @@ export class BallSim {
     let ax = -env.g * grad.x;
     let az = -env.g * grad.z;
     if (env.plug && this.surface === S.GREEN && this.vx * this.vx + this.vz * this.vz > 0.01) {
-      ax += bobble(this.x, this.z, 0) * BUMP * env.gk;
-      az += bobble(this.x, this.z, 57) * BUMP * env.gk;
+      ax += bobble(this.x, this.z, 0) * BUMP * env.gk * env.plug;
+      az += bobble(this.x, this.z, 57) * BUMP * env.gk * env.plug;
     }
     const sp = Math.hypot(this.vx, this.vz);
     const fr = sv.mu * env.g;

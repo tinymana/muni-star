@@ -66,6 +66,9 @@ import { Fling, teach } from './fling.js';
 import { Delay } from './delay.js';
 import { Tenth } from './tenth.js';
 import { Vice } from './vice.js';
+import { Hours } from './hours.js';
+import { Judged } from './judges.js';
+import { Afar } from './afar.js';
 import { Yards } from './yards.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
@@ -235,7 +238,7 @@ class Game {
     const c = this.course;
     if (this.world.theme.space) n = r = 0; // nothing up there to rain, and it is always dark
     this.sky = { n: n ? 1 : 0, r: r ? 1 : 0 };
-    setPlace(c.data.phys, c.data.stimp, this.sky.r, this.sky.n, this.u && this.u.punch);
+    setPlace(c.data.phys, c.data.stimp, this.sky.r, this.sky.n, this.u && this.u.punch, this.dew(), this.hour() === 2 ? 1 : 0);
     this.world.punch(this.u && this.u.punch);
     this.sfx.setSky(this.sky.n, this.sky.r);
     if (this.world.setSky(this.sky.n, this.sky.r, this.eve || 0)) this.repaint();
@@ -481,6 +484,9 @@ class Game {
   lobby() {
     if (this.duty) this.offDuty();
     this.tenthOff();
+    this.dryOff();
+    this.judgesOff();
+    if (this.afar) this.afar.dispose(), (this.afar = null);
     this.evening(0);
     this.career.bonus = 1;
     this.dropCrew();
@@ -733,7 +739,6 @@ class Game {
     this.mode = null;
     this.menus.clear();
     this.dropCrew();
-    this.evening(this.slot === 2 && ['casual', 'skins', 'match', 'open'].includes(mode) && !o.live && !o.ghost && !(o.round && o.round.league) ? 1 : 0);
     if (o.setup) this.setDay(o.setup);
     else this.newDay();
     C.bonus = skyPay(this.sky);
@@ -817,6 +822,8 @@ class Game {
     if (this.temper) this.temper.dispose();
     this.temper = this.ahead ? new Temper(this) : null;
     this.mind = r ? new Manners(this) : null;
+    if (this.afar) this.afar.dispose();
+    this.afar = r && !r.cup && !LITE ? new Afar(this) : null;
     if (this.wild) this.wild.dispose();
     this.wild = r && this.finds && !LITE && r.plan.wild >= 0 ? new Wild(this) : null;
     if (this.rogue) this.rogue.dispose();
@@ -847,7 +854,6 @@ class Game {
     this.sfx.line('start');
     this.menus.clear();
     this.mode = null;
-    this.eve = d.r.slot === 2 && ['casual', 'skins', 'match', 'open'].includes(d.r.mode) && !d.r.gh && !d.r.cup && !d.r.league ? 1 : 0;
     if (d.sky) this.weather(d.sky.n, d.sky.r);
     else this.weather(0, 0);
     this.newDay();
@@ -893,6 +899,8 @@ class Game {
     if (i && !this.round.cup && !this.round.tenth) this.hotHole();
     this.clubHole(i);
     this.viceHole(i);
+    this.hourHole(i);
+    this.judgeHole(i);
     c.setPin(this.pins[i]);
     this.strokes = 0;
     this.hs = { f: null, g: 0, p: 0 };
@@ -1009,6 +1017,7 @@ class Game {
 
   // the watch counts every footfall
   pace() {
+    this.wetFoot();
     const g = this.career.g, r = this.round, far = gait(this.vel / (this.man.root.scale.y || 1)).len * 0.5 * (this.man.root.scale.y || 1);
     g.steps = (g.steps || 0) + 1;
     g.walk = Math.round(((g.walk || 0) + far) * 10) / 10;
@@ -1535,11 +1544,11 @@ class Game {
   // paid by the superintendent
   fixed(f) {
     f.done = true;
-    const L = this.career.scars, g = this.career.g, k = f.s.k;
+    const L = this.career.scars, g = this.career.g, k = f.s.k, v = f.s.o ? 1 : 2; // half for somebody else's
     if (k === 'divot') f.s.ok = 1;
     else L.splice(L.indexOf(f.s), 1);
     g.fixed = (g.fixed || 0) + 1;
-    g.money += 2;
+    g.money += v;
     this.career.know(this.course.id, 0.3);
     this.career.save();
     this.world.scars(L);
@@ -1548,7 +1557,7 @@ class Game {
     if (note && this.career.muni.ch === 3) this.sfx.win(), this.fixUp();
     if (note) return this.say(note, 4600);
     this.sfx.voice('fixed');
-    this.say(g.fixed === 1 ? 'Good as new. The superintendent slips you $2.' : `${k === 'sand' ? 'Smooth as you found it' : 'Good as new'}. $2 from the superintendent, ${g.fixed} jobs done.`);
+    this.say(g.fixed === 1 ? `Good as new. The superintendent slips you $${v}.` : `${k === 'sand' ? 'Smooth as you found it' : 'Good as new'}. $${v} from the superintendent, ${g.fixed} jobs done.`);
   }
   fixStep(dt) {
     const f = this.fixing;
@@ -2093,6 +2102,8 @@ class Game {
     this.action();
     this.card();
     this.puttedOn(this.round.i);
+    const J = this.judges && this.judges.score(s, q.par, f && f.putt ? toFeet(f.d0 || 0) : 0, up);
+    if (J) r.news.push(J);
     if (this.town) this.town.holedOut(s);
     if (this.crew) this.crew.holedOut(s);
     else this.tally();
@@ -2666,7 +2677,7 @@ class Game {
       if (ok) this.doneFor += dt;
       const go = !ok && this.holdT > 2.4 ? W.wait() : null;
       if ($('#act').hidden === !!go) this.action(go, () => W.rush());
-      if (this.holdT > 3.6 && ok && !this.mv && !((this.handing || (W && this.sfx.talking)) && this.holdT < 9) && this.doneFor > (this.round.mode === 'skins' || this.round.kind === 'skins' ? 3.8 : W ? 2 : 0)) this.after();
+      if (this.holdT > 3.6 && ok && !this.mv && !(this.judges && this.judges.busy && this.holdT < 12) && !((this.handing || (W && this.sfx.talking)) && this.holdT < 9) && this.doneFor > (this.round.mode === 'skins' || this.round.kind === 'skins' ? 3.8 : W ? 2 : 0)) this.after();
     }
     // flag comes out for short putts
     if (this.round) this.world.pinFlags[this.round.i].visible = !(golf && this.club.head === 'putter' && this.toPin < 9);
@@ -2674,6 +2685,9 @@ class Game {
     this.flingStep(dt);
     this.tenthStep(dt);
     this.viceStep(dt);
+    this.hourStep(dt);
+    if (this.judges) this.judges.tick(dt);
+    if (this.afar) this.afar.tick(dt);
     if (this.lot) this.lot.tick(dt);
     if (this.duty) this.dutyStep(dt);
     if (this.crew) this.crew.tick(dt);
@@ -2951,6 +2965,14 @@ class Game {
         }
       }
     }
+    // three numbers go up, and you turn round to see them
+    if (st === 'holed' && this.judges && this.judges.busy && this.judges.t > 0.9) {
+      const J = this.judges.view();
+      pos.set(...J.from);
+      look.set(...J.to);
+      fov = lerp(40, 50, T);
+      k = kl = 2.6;
+    }
     // stay out of the ground and out of tree trunks
     const g = Math.max(c.heightAt(pos.x, pos.z), c.waterLevel) + 0.35;
     if (pos.y < g) pos.y = g;
@@ -3010,7 +3032,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk, Fling, Delay, Tenth, Vice);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk, Fling, Delay, Tenth, Vice, Hours, Judged);
 teach(parts.stand, parts.mix, parts.inHand);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.

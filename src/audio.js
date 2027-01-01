@@ -202,6 +202,18 @@ export class Sfx {
     this.afar = { ...this.afar, [n]: g };
     this.sync();
   }
+  // something a mile off. Comes back with how long it lasts, or 0 if there was nothing to play
+  faraway(k, pan = 0, gain = 0.6) {
+    const b = this.buf.afar, m = this.map && this.map.afar && this.map.afar[k];
+    if (!b || !b.getChannelData || !m || !this.ctx) return 0;
+    const s = this.ctx.createBufferSource(), g = this.ctx.createGain(), p = this.ctx.createStereoPanner ? this.ctx.createStereoPanner() : null;
+    s.buffer = b;
+    g.gain.value = gain;
+    if (p) p.pan.value = Math.max(-1, Math.min(1, pan)), s.connect(g).connect(p).connect(this.bed);
+    else s.connect(g).connect(this.bed);
+    s.start(0, m[0], m[1]);
+    return m[1];
+  }
   // the same, down a phone line
   onPhone(who, k) {
     if (!this.ctx) return 0;

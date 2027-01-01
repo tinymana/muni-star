@@ -265,6 +265,7 @@ export class Mate {
     }
     else if (this.mode === 'drive') m.drive(this.cart.steer * m.side);
     else if (this.mode === 'swing') this.swing(dt);
+    else if (this.mode === 'sit') m.lounge(this.t, this.raise || 0);
     else if (this.actQ && this.doing(dt)) { /* in the middle of something */ }
     else if (this.vel > 0.05) m.walk(this.phase, this.vel);
     else if (this.duck > 0) {
@@ -316,7 +317,7 @@ export class Mate {
     if (!on) return void (e.hidden || (e.hidden = true));
     const q = this.tv || (this.tv = V());
     this.man.root.getWorldPosition(q);
-    q.y += (this.mode === 'drive' ? 2.25 : 1.98 * (this.look.height || 1)) + d * 0.012;
+    q.y += (this.mode === 'drive' ? 2.25 : this.mode === 'sit' ? 1.5 : 1.98 * (this.look.height || 1)) + d * 0.012;
     q.project(G.cam);
     const off = q.z > 1 || Math.abs(q.x) > 1.05 || Math.abs(q.y) > 1.05;
     if (e.hidden !== off) e.hidden = off;

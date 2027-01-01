@@ -27,6 +27,14 @@ const mix3 = (a, b, k) => a.map((v, i) => lerp(v, b[i], k)), mul = (a, k) => a.m
 export function under(t, night, rain, late = 0) {
   if (!night && !rain && !late) return t;
   const o = { ...t };
+  if (late < 0 && !night && !rain) {
+    // first light: pale, a little cold, and you cannot see the far end of anything
+    const k = -late, wet = (v) => mix3(v, mul(v, 1).map((x, i) => x * [0.94, 1.02, 1.12][i]), k);
+    return Object.assign(o, {
+      sun: mix3(t.sun, [1, 0.8, 0.62], 0.7 * k), sunI: t.sunI * (1 - 0.38 * k), amb: mix3(t.amb, [0.7, 0.77, 1], 0.6 * k), ambI: t.ambI * (1 - 0.06 * k), hz: [mix3(t.hz[0], [0.6, 0.65, 0.78], 0.75 * k), mix3(t.hz[1], [1.04, 0.82, 0.72], 0.75 * k)],
+      zen: mix3(t.zen, [0.36, 0.48, 0.74], 0.6 * k), fog: lerp(t.fog, Math.min(t.fog, 520), Math.sqrt(k)), back: mul(t.back, 1 - 0.3 * k), rough: wet(t.rough), fair: wet(t.fair), blade: wet(t.blade), dry: t.dry * (1 - 0.3 * k),
+    });
+  }
   if (late && !night && !rain) {
     const d = late > 1;
     return Object.assign(o, {
@@ -59,6 +67,7 @@ export const SKY_PARS = /* glsl */ `uniform vec4 uDark; uniform float uDusk; uni
     float lum = dot(c, vec3(0.3, 0.6, 0.1)), up = smoothstep(0.0, 0.62, el), side = pow(max(dot(normalize(v.xz + vec2(1e-5)), normalize(sun.xz)), 0.0), 2.0);
     vec3 n = mix(haze, uZen, sqrt(up)); float cl = smoothstep(0.5, 1.35, lum);
     n += cl * mix(vec3(0.62, 0.24, 0.20), vec3(0.17, 0.13, 0.24), up) * mix(0.45, 1.25, side);
+    if (uDusk < 0.0) { n = mix(haze, uZen, sqrt(up)) + cl * mix(vec3(0.34, 0.25, 0.22), vec3(0.20, 0.19, 0.22), up) * mix(0.7, 1.2, side); return mix(c, n, 0.9 * min(1.0, -uDusk * 1.6)); }
     return mix(c, n, uDusk > 1.5 ? 1.0 : 0.62); }
   vec3 weatherSky(vec3 c, vec3 v, float el, vec3 haze, vec3 moon, float t){
     float lum = dot(c, vec3(0.3, 0.6, 0.1)), up = smoothstep(0.0, 0.55, el);
@@ -87,7 +96,7 @@ export const Weather = {
     if (this.theme.space) night = rain = 0;
     if (this.theme.space || night || rain) late = 0;
     if (!!this.night === !!night && !!this.wet === !!rain && (this.late || 0) === late) return false;
-    const day = this.dayTheme || (this.dayTheme = this.theme), turned = !!this.night !== !!night || !!this.late !== !!late;
+    const day = this.dayTheme || (this.dayTheme = this.theme), turned = !!this.night !== !!night || Math.sign(this.late || 0) !== Math.sign(late);
     this.late = late;
     dark.uDusk.value = late;
     this.night = night ? 1 : 0;
@@ -97,8 +106,8 @@ export const Weather = {
     if (turned) {
       this.daySun = this.daySun || this.sun.clone();
       // twilight: the same side of town, but nearly on the ground
-      const low = Math.min(Math.asin(this.daySun.y), 0.17);
-      this.aimSun(late ? V3(this.daySun.x, 0, this.daySun.z).normalize().multiplyScalar(Math.cos(low)).setY(Math.sin(low)) : night ? V3(this.daySun.x, 0, this.daySun.z).normalize().multiplyScalar(Math.cos(0.72)).setY(Math.sin(0.72)) : this.daySun);
+      const low = Math.min(Math.asin(this.daySun.y), late < 0 ? 0.24 : 0.17), to = late < 0 ? -1 : 1; // and dawn comes up on the other side of it
+      this.aimSun(late ? V3(this.daySun.x * to, 0, this.daySun.z * to).normalize().multiplyScalar(Math.cos(low)).setY(Math.sin(low)) : night ? V3(this.daySun.x, 0, this.daySun.z).normalize().multiplyScalar(Math.cos(0.72)).setY(Math.sin(0.72)) : this.daySun);
       this.shade.dispose();
       this.bakeShade();
       if (night) this.towers();

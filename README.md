@@ -12,8 +12,10 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Cousin Ricky.** About one day in three there is a guy in the lot with his trunk open. A tour club that really is better until something falls off it, a dozen balls, barely wet, and a mystery bag. One club in five is real.
 - **Throw it.** After a ball in the water, out of bounds, or a hole that got away from you, the club in your hand can go too. It lands somewhere and you walk after it. It can stick in a tree (shake the tree) or go in the lake (a few holes without it, until the kid with the net turns up). You will feel better for one swing.
 - **Lightning delay.** On a wet day the horn can go once a round. Everybody comes in under the porch roof and one of the regulars has cards: twenty one, a few dollars a hand, four hands before it lets up. Not in tournaments, league night or games with friends online.
-- **Twilight looks like twilight.** Take the last tee time and the sun is nearly on the ground, with shadows down the whole fairway.
+- **What time it is matters.** Take the dawn tee time and there is mist, a low cold sun and dew: the greens are slow until about the fourth, your putt draws a dark line across them, and you leave footprints. Twilight is the end of a long day: the sun is nearly on the ground, there are divots, footprints and ball marks that are not yours, and a putt can hop. A ghost brings his own time of day with him.
 - **There is no tenth.** Nobody will tell you about it until they know you. If you hear about it, it is after a twilight nine, off old range mats in the parking lot, over whatever is in the way, to the ninth green. Two regulars, everybody puts money in a hat, low score takes it and a tie leaves it in there for next time. Nothing you do out there counts. Balls come off roofs and cars, and some of the cars have alarms.
+- **Dot, Vito and Stan.** Three lawn chairs and a cooler by the ninth green, at every course. When your last putt drops they hold up numbers. Dot is kind, Vito has his own system, and Stan has never given anybody a ten.
+- **The neighborhood.** Once or twice a round, something a long way off: the high school band, a freight train, motorcycles, coyotes at twilight, a ship in the fog, the quarry still blasting, an airboat, something that was not a frog. Mulligan is under a flight path, and that one you can see.
 - **Cart or walk.** Pick it on the tee sheet. A cart is about a quarter of your green fee. Walk and you save it, your bag goes on your back with your name on it, and it is good for your legs, though older legs lose a little power on the last few holes. "Walk to it" skips the long part. Or buy the rental for $300 in the cart shop, paint it, and never pay for a cart again.
 - **Manners.** Walk away from a divot, a footprint or a ball mark and somebody says something, and the better the course the less it takes. Mulligan lets nearly everything go. The Lagoon and the moon count from the first one, and the marshal has a ticket book. Go back and fix it and all is forgiven. When somebody else is putting first, mark your ball. A clean nine earns you standing.
 - **The rec center.** Your golfer ages a year every six nines, and after 40 the power starts to go. For $3, once between nines, Coach Renfro has a treadmill, a medicine ball and Mrs. Pak. None of it teaches golf: it takes years off your legs, which keeps your power and lets you run further. When your legs turn 65 you get one more nine, a place on the wall, and one thing to teach the next golfer.
@@ -164,6 +166,9 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/delay.js` | The lightning horn and the card game under the porch |
 | `src/tenth.js` | The tenth hole, the hat, and roofs and cars a ball can hit |
 | `src/vice.js` | Beer, smokes, what you are built for, and the regular in the bathroom |
+| `src/hours.js` | Dawn, dew and mist, and a course that has had a long day |
+| `src/judges.js` | The three by the ninth green |
+| `src/afar.js` | What you hear from a long way off, and the little plane |
 | `src/car.js` | The cars, and a trunk that opens |
 | `src/foot.js` | Walking: the bag on your back, tired legs, "Walk to it" |
 | `src/manners.js` | Who minds your divots at each course, what it costs, and marking your ball |
@@ -204,6 +209,7 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/asks.py folder lines.json assets/audio` cuts the favors, as read out by whoever wrote the card, and the dog. Run it after the others.
 - `tools/locker.py folder assets/audio` cuts the locker door. Run it last.
 - `tools/calls.py folder assets/audio [who ...]` cuts the phone calls, Penny and both bosses. The words come from `src/lines.js`.
+- `tools/judges.py folder assets/audio` cuts Dot, Vito and Stan (`src/judges.js`) and the far off sounds (`src/afar.js`).
 - `node tools/clash.mjs src` checks that no two parts of the game use the same method name. Run it after adding a new one.
 - `tools/weather.py folder assets/audio` adds the rain, the crickets and the thunder. Run it after the voices.
 - `tools/horns.py folder assets/audio` trims the four cart horns you can earn.

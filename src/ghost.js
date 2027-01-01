@@ -28,7 +28,7 @@ export function readTape(d, own) {
   const swing = (q) => Array.isArray(q) && q.length === 17 && Number.isInteger(q[0]) && CLUBS[q[0]] && q.slice(0, 16).every((v) => num(v, 4000)) && q.slice(4, 7).every((v) => num(v, 130)) && Array.isArray(q[16]) && q[16].length < 40 && q[16].every((v) => num(v, 1e5)) && q[13] > 0.2 && q[13] < 4;
   if (!t.s.every((H) => Array.isArray(H) && H.length && H.length < 15 && H.every(swing))) return null;
   const sky = Array.isArray(u.sky) ? [u.sky[0] ? 1 : 0, u.sky[1] ? 1 : 0] : [0, 0], n = called(d.name || t.n);
-  return { name: n, own: !!own, c: d.course || t.c, kind: d.kind === 'last' ? 'last' : 'best', me: [...me], tot: sum(me), at: Date.parse(d.at) || +t.at || 0, u: { pins: u.pins.slice(0, 9), wind: u.wind.slice(0, 2), sky, punch: u.punch ? 1 : 0 }, s: t.s, pars: Array.isArray(t.p) && t.p.length === 9 && t.p.every((v) => v > 2 && v < 6) ? t.p : null, kit: { look: neat(k.look), ball: typeof k.ball === 'string' ? k.ball : null, mark: typeof k.mark === 'string' ? k.mark : '', mk: typeof k.mk === 'string' ? k.mk : 'penny', hcp: num(k.hcp, 60) ? k.hcp : null }, won: d.won | 0, lost: d.lost | 0, other: d.other || null };
+  return { slot: [0, 1, 2].includes(t.slot) ? t.slot : 1, name: n, own: !!own, c: d.course || t.c, kind: d.kind === 'last' ? 'last' : 'best', me: [...me], tot: sum(me), at: Date.parse(d.at) || +t.at || 0, u: { pins: u.pins.slice(0, 9), wind: u.wind.slice(0, 2), sky, punch: u.punch ? 1 : 0 }, s: t.s, pars: Array.isArray(t.p) && t.p.length === 9 && t.p.every((v) => v > 2 && v < 6) ? t.p : null, kit: { look: neat(k.look), ball: typeof k.ball === 'string' ? k.ball : null, mark: typeof k.mark === 'string' ? k.mark : '', mk: typeof k.mk === 'string' ? k.mk : 'penny', hcp: num(k.hcp, 60) ? k.hcp : null }, won: d.won | 0, lost: d.lost | 0, other: d.other || null };
 }
 
 // ---------- the golfer you can see through ----------
@@ -328,7 +328,7 @@ export const Tapes = {
   keepTape(tot) {
     const r = this.round, T = r.tape && Array.from(r.tape), C = this.career;
     if (!T || !r.u || T.length !== 9 || r.gimme || r.redo || r.kind === 'scramble' || !T.every((H, i) => H && H.length && H.length <= r.me[i])) return null;
-    const c = this.course.id, K = this.menus.kit(), kit = { look: K.look, ball: K.ball, mark: K.mark, mk: K.mk, hcp: K.hcp }, tape = { v: 1, n: C.g.name, c, me: [...r.me], p: this.course.holes.map((q) => q.par), at: Date.now(), u: r.u, s: T }, all = tapes(), mine = all[c] || (all[c] = {}), d = { tape, kit, tot };
+    const c = this.course.id, K = this.menus.kit(), kit = { look: K.look, ball: K.ball, mark: K.mark, mk: K.mk, hcp: K.hcp }, tape = { v: 1, slot: this.hour(r), n: C.g.name, c, me: [...r.me], p: this.course.holes.map((q) => q.par), at: Date.now(), u: r.u, s: T }, all = tapes(), mine = all[c] || (all[c] = {}), d = { tape, kit, tot };
     mine.last = d;
     if (!mine.best || tot < mine.best.tot) mine.best = d;
     shelve(all);
