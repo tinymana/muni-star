@@ -2087,7 +2087,7 @@ class Game {
         this.tryRecord('putt', ft, false, `${ft} feet`);
       }
     }
-    this.after_(s, q.par, f.putt && !up, toFeet(f.d0 || 0));
+    this.after_(s, q.par, !!(f && f.putt) && !up, toFeet((f && f.d0) || 0));
     if (f && f.at && f.at.surf === S.SAND && !up) this.did('sand');
     if (!r.tenth) this.errHole(s, up, f && f.putt, toFeet((f && f.d0) || 0));
     if (!up) this.teeShot({ d: 0, surf: S.GREEN, yds: Math.round(toYards(f.d0)) });
