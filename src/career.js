@@ -105,9 +105,9 @@ export class Career {
   get g() {
     return this.d.golfer;
   }
-  // which side the swing pad is on: your pick, or whichever way your golfer swings
+  // which side the swing pad is on. Walk with the left, swing with the right, whichever way your golfer stands, unless you pick otherwise
   get thumb() {
-    return this.d.thumb || (this.g && this.g.look.hand) || 'right';
+    return this.d.thumb || 'right';
   }
   get board() {
     return this.boardOf(this.d.course);
