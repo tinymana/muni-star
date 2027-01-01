@@ -13,6 +13,9 @@ const HOUR = 36e5, OPEN = 4, GRACE = 2, FEE = 20, HOUSE = 200, LOW = 100, FIELD 
 const ROTA = ['harbor', 'mulligan', 'quarry', 'coyote', 'lagoon', 'moon', 'mulligan', 'coyote']; // the first one ever, January 6 2027, is at Mulligan
 const FIRST = 2974; // nothing to look back at before this one
 const start = (w) => (w * 168 + 169) * HOUR; // week 0 was the first Wednesday of 1970
+// on hold. While this is false nobody sees it, and old invite links go to the clubhouse. Run db/league.sql on the live database before turning it on
+export const LIVE = false;
+
 export function night(now = Date.now()) {
   // the one that is on, or was on a moment ago, or the next one
   const w0 = Math.floor((now / HOUR - 169) / 168), w = now < start(w0) + (OPEN + GRACE) * HOUR ? w0 : w0 + 1, t0 = start(w);
@@ -81,7 +84,7 @@ export const League = {
   // on the way into the clubhouse
   fetchLeague(el) {
     const C = this.career, now = Date.now(), n = night(now), s = el.querySelector('.stack');
-    if (!s || C.nines < 3) return;
+    if (!LIVE || !s || C.nines < 3) return;
     this.leaguePay(el).catch(() => {});
     if (n.on || n.at - now < 30 * HOUR) {
       const b = h('button', { class: `btn wide${n.on ? ' here' : ''}`, onclick: () => { this.sfx.tick(); this.menus.league(); } }, h('span', {}, h('b', {}, 'League night'), n.on ? ` is on until ${clock(n.till)}` : `, ${day(n.at) === day(now) ? 'tonight' : day(n.at)} at ${clock(n.at)}`));

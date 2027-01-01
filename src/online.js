@@ -1,4 +1,5 @@
 // The online side of the clubhouse: log in, friends, tournaments. Added on to Menus.
+import { LIVE } from './league.js';
 import { h, $, Menus, toPar } from './ui.js';
 import { COURSES, courseInfo } from './course.js';
 import { Offline, Closed, SAY, HOME } from './net.js';
@@ -242,7 +243,7 @@ Object.assign(Menus.prototype, {
 
   // somebody sent you a link
   door() {
-    const q = new URLSearchParams(location.search), g = q.get('g'), cup = q.get('cup'), crew = q.get('crew'), ghost = q.get('ghost'), green = q.get('green'), league = q.get('league');
+    const q = new URLSearchParams(location.search), g = q.get('g'), cup = q.get('cup'), crew = q.get('crew'), ghost = q.get('ghost'), green = q.get('green'), league = LIVE && q.get('league');
     if (!g && !cup && !crew && !ghost && !green && !league) return false;
     history.replaceState(null, '', location.pathname);
     if (g) this.friends(g.slice(0, 5));
