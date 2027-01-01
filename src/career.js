@@ -259,7 +259,7 @@ export class Career {
   // what you are made of, plus whatever a good tip got you this round, plus what the day does to you
   get form() {
     const d = this.g.dna, k = this.lift, n = this.now || {}, easy = this.has('tough') ? 0.5 : 1;
-    const e = this.traits.reduce((a, q) => { const v = q.form ? q.form(n) : 0; return a + (v < 0 ? v * easy : v); }, 0), o = {};
+    const e = this.traits.reduce((a, q) => { const v = q.form ? q.form(n) : 0; return a + (v < 0 ? v * easy : v); }, (n.vice && n.vice.form) || 0), o = {};
     for (const [q] of STATS) o[q] = clamp(d[q] + e + (q === k ? this.liftBy || 5 : 0) - (q === 'power' ? this.fade : 0), 8, 104);
     return o;
   }
@@ -270,6 +270,7 @@ export class Career {
     if (this.rock) M.power *= ROCK; // off the range, and it goes like it
     if (orb === 'coyote') M.rough *= 0.67;
     this.traits.forEach((t) => t.mod && t.mod(M, n, club));
+    if (n.vice) [M.noise, M.strike, M.dev, M.power] = [M.noise * n.vice.noise, M.strike * n.vice.noise, M.dev * n.vice.dev, M.power * n.vice.power];
     return M;
   }
   // how big the hole plays from here
@@ -280,7 +281,7 @@ export class Career {
   // your speed on the greens, from this far away: how much it wanders, and which way it leans
   pace(distM) {
     const T = this.traits;
-    return { sd: T.reduce((a, t) => a * (t.pace ? t.pace(distM) : 1), paceOf(this.form.putting) * ((this.now || {}).c === 'moon' ? SUIT.pace : 1)), k: distM > 1.5 ? T.reduce((a, t) => a * (t.pace0 || 1), 1) : 1 };
+    return { sd: ((this.now || {}).vice ? this.now.vice.pace : 1) * T.reduce((a, t) => a * (t.pace ? t.pace(distM) : 1), paceOf(this.form.putting) * ((this.now || {}).c === 'moon' ? SUIT.pace : 1)), k: distM > 1.5 ? T.reduce((a, t) => a * (t.pace0 || 1), 1) : 1 };
   }
   get side() {
     return this.traits.reduce((a, t) => a + (t.side || 0), 0);

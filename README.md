@@ -32,6 +32,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Steps.** The watch counts every footfall. A golfer strolls, and breaks into a jog if you hold the stick over with a way to go.
 - **The phone.** Once a round, on the middle holes, somebody at home calls your watch and asks where you are. Answer, or let it ring and hear about it on the next hole. Pick who is waiting at home when you make your golfer, or on your golfer's page: wife, girlfriend, husband, boyfriend, Mom, or cart girls only and cart guys only. With those last two nobody ever calls.
 - **Work calls too.** Call in sick and play anyway, and sooner or later your watch says WORK. They can hear birds. One of the three things you can say gets you off the hook, one does not, and how it goes over changes whether you get caught when you go back. Two bosses, recorded.
+- **Beer and smokes.** Every golfer is built for a different amount, settled the day they are born, and nobody tells you how much: you find out. Most are good for one beer, some for two, a few could drink the cart dry. Past that the view leans, the swing goes wide, and the marshal turns your cart down to walking speed. Ask whoever is on the drink cart what else they have. Water and a hot dog bring you back, it all wears off by the hole, and overdoing it follows you into the next nine. Beer and smokes: off, in the clubhouse, takes all of it out of the game for everybody.
 - **Fabrizio** works the drink cart at every course, about one round in three. He sees what is costing you and pours something for it. Tell him you love the shirt and it is a double. Be rude and he sulks until you make it up to him.
 - **Penny.** The drink cart is parked beside the path on two holes a round. Buy something, ask for news, or tip her $10: the first tip lifts one random stat by five points until you sign your card. Two women take turns at every course, Penny and Frankie here, and Fabrizio makes three. With nobody at home the cart comes round three times instead, and you can flirt (pick cart guys and it is Beau and the other men): they open, you pick one of three lines. A few good ones and things get cheaper: a quarter off, then half and a number on a napkin, then nothing at all. It takes longer the older you get, unless you tip well.
 - **Watch faces.** Ten in the pro shop, from a pocket digital to a duck. They all tell you the same thing, and they are yours for good.
@@ -162,6 +163,7 @@ Each course has its own records, divots, stakes (harder courses pay more), light
 | `src/fling.js` | Throwing a club, where it lands, getting it back |
 | `src/delay.js` | The lightning horn and the card game under the porch |
 | `src/tenth.js` | The tenth hole, the hat, and roofs and cars a ball can hit |
+| `src/vice.js` | Beer, smokes, what you are built for, and the regular in the bathroom |
 | `src/car.js` | The cars, and a trunk that opens |
 | `src/foot.js` | Walking: the bag on your back, tired legs, "Walk to it" |
 | `src/manners.js` | Who minds your divots at each course, what it costs, and marking your ball |

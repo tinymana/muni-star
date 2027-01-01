@@ -213,7 +213,7 @@ export class Penny {
     this.open = true;
     G.unchat();
     const off = this.off, kept = off === 1, cost = (b) => Math.max(1, Math.round(b * this.k * (1 - off)));
-    G.chat(this.name, kept ? 'Your money is no good here' : off ? `${off === 0.5 ? 'Half price' : 'A quarter off'}, for you` : `You have $${g.money}${G.career.tab ? `. Your tab is $${G.career.tab}` : ''}`, [...MENU.map(([k, b]) => [k, staffOf(this.id).menu[k], cost(b)]).map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${this.tipOf}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], this.plea(), ['Nothing today', () => { this.says('none'); this.close(); }, 'no']].filter(Boolean), 'penny');
+    G.chat(this.name, kept ? 'Your money is no good here' : off ? `${off === 0.5 ? 'Half price' : 'A quarter off'}, for you` : `You have $${g.money}${G.career.tab ? `. Your tab is $${G.career.tab}` : ''}`, [...MENU.filter(([k]) => k !== 'beer' || !G.career.d.sober).map(([k, b]) => [k, staffOf(this.id).menu[k], cost(b)]).map(([k, t, v]) => [kept ? t : `${t}  $${v}`, () => this.buy(k, kept ? 0 : v)]), [`Tip $${this.tipOf}`, () => this.tip(), this.free ? '' : 'yes'], this.free ? ['Flirt', () => this.flirt(), 'yes'] : ['Any news?', () => this.news()], G.career.seasoned && !G.career.d.sober ? ['What else have you got?', () => { this.close(); G.underCounter(this); }] : null, this.plea(), ['Nothing today', () => { this.says('none'); this.close(); }, 'no']].filter(Boolean), 'penny');
   }
   // the petition goes round the drink cart too
   plea() {
@@ -307,6 +307,7 @@ export class Penny {
       G.jot({ t: 'You wrap that one up and keep it for later.' });
     }
     if (k === 'dog' || k === 'water') G.did(k);
+    G.had(k);
     r.fed = 1; // somebody with nothing left in the tank can keep going now
     if (k === 'dog' && !r.lift && G.career.has('belly')) {
       const up = (r.lift = pick(STATS)[0]);
@@ -369,7 +370,7 @@ export class Penny {
     const G = this.G, g = G.career.g, m = { ...staffOf(this.id).menu, lemon: 'Fabrizio Fizz', dog: 'Frankfurter Fabrizio' };
     this.open = true;
     G.unchat();
-    G.chat('Fabrizio', `You have $${g.money}`, [...MENU.map(([k, b]) => [`${m[k]}  $${Math.round(b * this.k)}`, () => this.buy(k, Math.round(b * this.k))]), ['Nothing today', () => { this.close(); this.says('none'); }, 'no']], 'penny');
+    G.chat('Fabrizio', `You have $${g.money}`, [...MENU.filter(([k]) => k !== 'beer' || !G.career.d.sober).map(([k, b]) => [`${m[k]}  $${Math.round(b * this.k)}`, () => this.buy(k, Math.round(b * this.k))]), ['Nothing today', () => { this.close(); this.says('none'); }, 'no']], 'penny');
   }
   pour(dbl) {
     const G = this.G, C = G.career, r = this.r, k = this.need;

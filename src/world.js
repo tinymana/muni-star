@@ -159,11 +159,12 @@ class Post {
     this.soft = mk({ t: { value: null }, d: { value: new THREE.Vector2() } }, `varying vec2 vUv; uniform sampler2D t; uniform vec2 d; void main(){ float a = 0.0; for (int i = 0; i < 4; i++) a += texture2D(t, vUv + d * (float(i) - 1.5)).r; gl_FragColor = vec4(a * 0.25); }`);
     this.none = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
     this.none.needsUpdate = true;
-    this.final = mk({ ao: { value: this.none }, t: { value: null }, b: { value: null }, b2: { value: null }, asp: { value: 1 }, sun: { value: V3(0, 0, 0) }, time: { value: 0 }, fade: { value: 0 }, exposure: { value: 1 }, lift: { value: 1 }, flare: { value: V3(0.12, 0.074, 0.036) } }, `varying vec2 vUv; uniform sampler2D ao; uniform sampler2D t; uniform sampler2D b; uniform sampler2D b2; uniform float asp; uniform vec3 sun; uniform float time; uniform float fade; uniform float exposure; uniform float lift; uniform vec3 flare;
+    this.final = mk({ ao: { value: this.none }, t: { value: null }, b: { value: null }, b2: { value: null }, asp: { value: 1 }, sun: { value: V3(0, 0, 0) }, time: { value: 0 }, fade: { value: 0 }, exposure: { value: 1 }, lift: { value: 1 }, flare: { value: V3(0.12, 0.074, 0.036) }, high: { value: new THREE.Vector2(0, 0) } }, `varying vec2 vUv; uniform sampler2D ao; uniform sampler2D t; uniform sampler2D b; uniform sampler2D b2; uniform float asp; uniform vec3 sun; uniform float time; uniform float fade; uniform float exposure; uniform float lift; uniform vec3 flare; uniform vec2 high;
       vec3 aces(vec3 x){ return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0); }
       void main(){ vec3 c = texture2D(t, vUv).rgb; c *= mix(vec3(0.22, 0.26, 0.32), vec3(1.0), texture2D(ao, vUv).r); c += texture2D(b, vUv).rgb * 0.13 + texture2D(b2, vUv).rgb * 0.15;
         if (sun.z > 0.0) { vec2 d = (vUv - sun.xy) * vec2(asp, 1.0); c += flare * exp(-dot(d, d) * 4.0) * sun.z; }
         c = aces(c * 0.74 * exposure); float l = dot(c, vec3(0.299, 0.587, 0.114)); c = mix(vec3(l), c, 0.98); c = mix(c, c * vec3(1.03, 1.0, 0.955), 0.8); c += vec3(0.0, 0.006, 0.012) * (1.0 - l) * lift;
+        if (high.x > 0.0) { float g = dot(c, vec3(0.299, 0.587, 0.114)); vec3 w = mix(vec3(g), c, 1.0 + 0.55 * high.x); w *= 1.0 + 0.07 * high.x * sin(vec3(0.0, 2.1, 4.2) + high.y + g * 5.0); c = clamp(w, 0.0, 1.0); }
         vec2 q = vUv - 0.5; c *= 1.0 - dot(q, q) * 0.42; c = pow(c, vec3(1.0 / 2.2)); float n = fract(sin(dot(gl_FragCoord.xy + time, vec2(12.9898, 78.233))) * 43758.5453); c += (n - 0.5) / 160.0; gl_FragColor = vec4(c * (1.0 - fade), 1.0); }`);
   }
   size(w, h) {

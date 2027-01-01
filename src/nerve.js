@@ -32,7 +32,7 @@ export const Nerve = {
   },
   // called when you stand over it
   steel() {
-    const n = this.career.has('ice') ? 0 : this.riding() * (this.career.has('cool') ? 0.5 : 1) * (this.round && this.round.pup && this.round.pup.pet === this.round.i ? 0.6 : 1);
+    const V = this.buzz(), n = Math.max(V ? V.race : 0, (V ? V.calm : 1) * (this.career.has('ice') ? 0 : this.riding() * (this.career.has('cool') ? 0.5 : 1) * (this.round && this.round.pup && this.round.pup.pet === this.round.i ? 0.6 : 1)));
     this.nerve = n < 0.18 ? 0 : n;
     this.beatT = 0.25;
     this.jolt = 0;

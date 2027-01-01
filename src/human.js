@@ -1536,7 +1536,18 @@ export class Human {
       g.position.copy(r.m).multiplyScalar(0.075).addScaledVector(r.palm, -0.042);
       g.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(r.m, r.k, r.palm));
     }
-    for (const n in this.tins) this.tins[n].visible = (k === 'dog') === (n === 'bun' || n === 'dog') && (k === 'dog' || (n === 'can') === (k === 'beer'));
+    const lit = k === 'smoke' || k === 'joint';
+    if (lit && !this.tins.cig) {
+      // held up by the fingertips, on its side
+      const q = (this.tins.cig = new THREE.Group()), bit = (r1, r2, l, c, x, glow) => { const e = new THREE.Mesh(new THREE.CylinderGeometry(r1, r2, l, 10), glow ? new THREE.MeshBasicMaterial({ color: new THREE.Color(3.4, 0.9, 0.15) }) : new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 })); e.rotation.z = Math.PI / 2; e.position.x = x; q.add(e); };
+      bit(0.0042, 0.0042, 0.062, '#f4f1ea', 0.012);
+      bit(0.0043, 0.0043, 0.024, '#c98a4a', -0.031);
+      bit(0.0045, 0.0045, 0.005, '', 0.045, 1);
+      q.position.set(0, 0.03, 0.045);
+      this.can.add(q);
+    }
+    if (this.tins.cig) this.tins.cig.visible = lit;
+    for (const n in this.tins) if (n !== 'cig') this.tins[n].visible = !lit && (k === 'dog') === (n === 'bun' || n === 'dog') && (k === 'dog' || (n === 'can') === (k === 'beer'));
     this.tins.cup.material.color.set(k === 'water' ? '#cfe6ee' : '#f1dc6c');
   }
 

@@ -65,6 +65,7 @@ import { Trunk } from './hot.js';
 import { Fling, teach } from './fling.js';
 import { Delay } from './delay.js';
 import { Tenth } from './tenth.js';
+import { Vice } from './vice.js';
 import { Yards } from './yards.js';
 import { React } from './react.js';
 import { skyPay } from './sky.js';
@@ -891,6 +892,7 @@ class Game {
     if (this.foot) this.trudge(i);
     if (i && !this.round.cup && !this.round.tenth) this.hotHole();
     this.clubHole(i);
+    this.viceHole(i);
     c.setPin(this.pins[i]);
     this.strokes = 0;
     this.hs = { f: null, g: 0, p: 0 };
@@ -1688,7 +1690,7 @@ class Game {
     const r = this.round, C = this.career, L = r ? r.me : [], q = this.hole, T = (C.tot || {}).c || {}, most = Object.keys(T).sort((a, b) => T[b] - T[a])[0];
     C.now = !r ? { shape: this.shape, d: this.toPin, c: this.course.id } : {
       i: r.i, par: q.par, tee: this.lie === S.TEE, d: this.toPin, shape: this.shape, slot: r.slot, night: !!this.sky.n, rain: !!this.sky.r, money: ['match', 'skins', 'open'].includes(r.mode) || !!r.bet,
-      last: L.length ? L.at(-1) - this.course.holes[L.length - 1].par : 0, home: most === this.course.id && T[most] >= 5, c: this.course.id, water: this.wetHole(), fed: !!(r.girl && (r.girl.fed || r.girl.lift)),
+      last: L.length ? L.at(-1) - this.course.holes[L.length - 1].par : 0, home: most === this.course.id && T[most] >= 5, c: this.course.id, water: this.wetHole(), vice: this.buzz(), fed: !!(r.girl && (r.girl.fed || r.girl.lift)),
     };
   }
   // is there water anywhere you could reach on this hole?
@@ -2183,6 +2185,7 @@ class Game {
       this.say(`${far ? `${this.words('cartup')} ` : ''}Hole ${this.hole.n} is next, ${this.hole.name}, par ${this.hole.par}.${this.stakeSay(r.i)}${this.dotSay(r.i)}${this.errSay(r.i)}`, 4800 + this.errSay(r.i).length * 30);
       return;
     }
+    this.viceDone();
     if (r.kind === 'scramble') return this.teamOver();
     if (this.foot) this.career.workOut(0.3); // all nine of them
     const C = this.career, tot = r.me.reduce((a, b) => a + b, 0), pars = this.course.holes.map((q) => q.par), par = pars.reduce((a, b) => a + b, 0);
@@ -2520,7 +2523,7 @@ class Game {
   // the line a putt will take at a good pace, for Green Readers only
   readLine() {
     this.lineDirty = false;
-    const show = this.club.head === 'putter' && this.mode !== 'range' && (this.career.has('reader') || (this.mode === 'green' && this.drill.line));
+    const show = this.club.head === 'putter' && this.mode !== 'range' && (this.career.has('reader') || (this.career.now && this.career.now.vice && this.career.now.vice.line) || (this.mode === 'green' && this.drill.line));
     this.line.visible = show;
     if (!show) return;
     const c = this.course, b = this.ball, run = (p, every) => simulate(c, b, makeLaunch({ club: this.club, power: p, heading: this.aim, puttRange: this.puttMax() }), { x: 0, z: 0 }, { cup: false, every });
@@ -2639,7 +2642,7 @@ class Game {
     if (st !== 'walk') this.breathe(dt);
     if (st === 'walk') this.walkStep(dt);
     else if (st === 'drive') {
-      const s = this.stick.read(), v = this.cart.v;
+      const s = this.governor(this.stick.read()), v = this.cart.v;
       if (this.stuck_) [s.x, s.y] = [0, Math.abs(v) > 0.4 ? -Math.sign(v) : 0]; // the marshal would like a word
       if (this.hop) [s.x, s.y] = [s.x * 0.5, v > 0 ? -1 : 1]; // E at speed: brake first
       const hit = this.cart.update(dt, Math.abs(s.y) < 0.1 && Math.abs(s.x) > 0.3 ? 0.25 : s.y, s.x);
@@ -2670,6 +2673,7 @@ class Game {
     this.markStep(dt);
     this.flingStep(dt);
     this.tenthStep(dt);
+    this.viceStep(dt);
     if (this.lot) this.lot.tick(dt);
     if (this.duty) this.dutyStep(dt);
     if (this.crew) this.crew.tick(dt);
@@ -2972,6 +2976,7 @@ class Game {
     if (cam.position.y < f2) cam.position.y = f2;
     cam.updateProjectionMatrix();
     cam.lookAt(this.look);
+    this.tilted(cam);
   }
 
   // ---------- for automated play-throughs ----------
@@ -3005,7 +3010,7 @@ class Game {
   }
 }
 Object.defineProperties(Game.prototype, Object.getOwnPropertyDescriptors(Phone));
-Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk, Fling, Delay, Tenth);
+Object.assign(Game.prototype, Desk, Routine, Marking, Road, Board, Practice, React, Trouble, Nerve, Bets, Muni, Plans, Wrong, Fuss, Customs, Errands, Kennel, Lockers, Tapes, Duty, League, RecCenter, Afoot, Parked, Trunk, Fling, Delay, Tenth, Vice);
 teach(parts.stand, parts.mix, parts.inHand);
 
 // A phone can refuse 3D for a moment, or refuse the first set of options, so ask more than once.
