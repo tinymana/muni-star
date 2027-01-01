@@ -615,7 +615,10 @@ class Game {
     document.addEventListener('visibilitychange', () => {
       this.last = performance.now();
       if (document.hidden) this.sfx.motor(0, false);
+      else this.sfx.wake();
     });
+    // phones only let sound back in when a finger comes up, not when it goes down
+    for (const k of ['pointerup', 'touchend', 'click', 'keydown']) document.addEventListener(k, () => this.sfx.wake(), { capture: true, passive: true });
     this.r.domElement.addEventListener('webglcontextlost', (e) => {
       e.preventDefault();
       this.r.setAnimationLoop(null);

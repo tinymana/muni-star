@@ -25,10 +25,23 @@ export class Sfx {
     this.scene = 'menu';
   }
 
+  // An iPhone files a game under "ambient", which the silent switch turns off, until a real player such as the cart radio starts.
+  // So say what this is from the first tap. With the sound off in the clubhouse it steps aside for your own music
+  session() {
+    try {
+      if (navigator.audioSession) navigator.audioSession.type = this.muted ? 'ambient' : 'playback';
+    } catch (e) { /* an older phone */ }
+  }
+  // a phone call, a locked screen or another app puts the sound to sleep. Any tap brings it back
+  wake() {
+    if (this.ctx && this.ctx.state !== 'running' && this.ctx.state !== 'closed') this.ctx.resume().catch(() => {});
+  }
+
   // must be called from a tap
   unlock() {
+    this.session();
     if (this.ctx) {
-      if (this.ctx.state !== 'running') this.ctx.resume();
+      this.wake();
       return;
     }
     const AC = window.AudioContext || window.webkitAudioContext;
@@ -84,6 +97,7 @@ export class Sfx {
 
   setMuted(m) {
     this.muted = m;
+    this.session();
     if (this.master) this.master.gain.setTargetAtTime(m ? 0 : 1, this.ctx.currentTime, 0.03);
   }
 
