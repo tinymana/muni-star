@@ -198,7 +198,7 @@ export const Life = {
         out.push([J.luck ? (luck ? 'You closed a house' : 'Showed three houses, sold none') : T.flex ? 'Drove a few hours' : 'Your shift', this.cash(v)]);
         if (wage(L) > was) out.push([`You got a raise. $${wage(L)} a shift now.`, 0]);
       } else if (!T.flex) {
-        const seen = r() < (T.ev && T.ev.boss ? 0.9 : J.eye) * (o ? 1 : 0.5);
+        const seen = r() < Math.min(0.92, (T.ev && T.ev.boss ? 0.9 : J.eye) * (o ? o.eye || 1 : 0.5)); // eye: how the call from work went
         out.push([o ? 'Called in sick' : 'Missed your shift', 0]);
         if (seen) {
           L.bad++;

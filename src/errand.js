@@ -80,13 +80,13 @@ export const Errands = {
     const r = this.round, L = r && r.cup ? [] : this.career.did(kind, this.course.id, n, arg);
     for (const q of L) {
       if (q.f.dog && kind === 'rake' && (q.got === 1 || q.done)) setTimeout(() => this.round && this.watched(), 900);
-      if (q.done) this.tell({ f: q.f, up: q.up });
-      else if (TALLY[kind] && (kind !== 'range' || q.got % 5 === 0)) this.tell({ t: `${q.got} of ${q.want}${kind === 'fix' ? ' fixed' : ` ${TALLY[kind]}`} for ${nick(q.f.from)}.`, f: q.f, n: 1 });
+      if (q.done) this.jot({ f: q.f, up: q.up });
+      else if (TALLY[kind] && (kind !== 'range' || q.got % 5 === 0)) this.jot({ t: `${q.got} of ${q.want}${kind === 'fix' ? ' fixed' : ` ${TALLY[kind]}`} for ${nick(q.f.from)}.`, f: q.f, n: 1 });
     }
     return L;
   },
   // wait for a quiet moment, then say it
-  tell(q) {
+  jot(q) {
     const L = this.told_ || (this.told_ = []);
     // only the newest count matters
     if (q.n) for (let i = L.length - 1; i >= 0; i--) if (L[i].n && L[i].f.id === q.f.id) L.splice(i, 1);
@@ -167,7 +167,7 @@ export const Errands = {
     if (this.sky.n) this.did('night');
     if (this.sky.r) this.did('rain');
     const up = C.know(this.course.id, 2);
-    if (up) this.tell({ up });
+    if (up) this.jot({ up });
   },
 };
 

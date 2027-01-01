@@ -21,6 +21,18 @@ export const MOM = {
   vm: { say: "You didn't pick up. I thought you were in a ditch.", ask: [['I was in a bunker', "I don't know what that is, but I'm worried."], ['I was putting', 'Well, say hello to everyone.'], ['Sorry, Mom', 'Call your sister.']] },
   quiet: { say: 'Hello? Honey? I think I broke it.' },
 };
+// Work, on a day you called in sick. The third thing in each answer is how it goes over: 2 they bought it, 1 hard to say, 0 they did not
+export const BOSS = {
+  how: { say: 'Just checking in. How are you feeling?', ask: [['Cough at them', 'Oh, that sounds awful. Stay in bed.', 2], ['Much better, thanks', "Great. Then I'll see you in twenty minutes.", 0], ["It's my stomach", 'Say no more. Please. Say no more.', 2]] },
+  birds: { say: 'Are those birds?', ask: [['Nature show', 'With wind in it? What kind of TV do you have?', 1], ['What birds?', 'The ones I can hear. Right now. On the phone.', 0], ['The window is open', 'Good. Fresh air. Smart.', 2]] },
+  hum: { say: "What's that humming noise?", ask: [['A golf cart', 'Ha! Good one. Wait.', 0], ["That's me. I'm very sick", "That's disgusting. Take tomorrow too.", 2], ['My humidifier', "My mother has one of those. Hers doesn't beep.", 1]] },
+  fore: { say: 'Did somebody just yell fore?', ask: [["Four. I'm counting sheep", 'Good. Get some sleep. Feel better.', 2], ['My neighbor', 'Your neighbor golfs indoors?', 1], ['Yes', "I'm writing that down.", 0]] },
+  soup: { say: 'I was going to bring you some soup. Are you home?', ask: [['Leave it on the porch', "I'm on your porch.", 0], ["I'm at the doctor", 'Good. Bring me the note.', 1], ["I'm contagious", "Right. The soup's staying here, then.", 2]] },
+  keys: { say: 'Quick question. Where did you leave the keys?', ask: [['Top drawer', 'Got them. You sound pretty good, actually.', 1], ['What keys?', 'Wow. You really are sick.', 2], ['In my golf bag', 'In your what?', 0]] },
+  twin: { say: "My buddy's out at the course. He says there's somebody who looks just like you.", ask: [['Is he any good?', "He says you're three putting.", 0], ['He needs glasses', "That's what I said! He can't putt either.", 2], ['I have that kind of face', "You really don't.", 1]] },
+  vm: { say: "You didn't pick up. I'm sure you were sleeping.", ask: [['I was sleeping', 'With the sprinklers on?', 1], ['I was putting', 'You were what?', 0], ['I was in the bathroom', "That's all I needed to know. Bye.", 2]] },
+  quiet: { say: 'Hello? Is that wind?' },
+};
 // who is on the other end, and whose voice they have
 export const CALLERS = { wife: ['Wife', 'her'], girlfriend: ['Girlfriend', 'her'], husband: ['Husband', 'him'], boyfriend: ['Boyfriend', 'him'], mom: ['Mom', 'mom'], none: ['Cart girls only'], guys: ['Cart guys only'] };
 // in the order your golfer would most likely want them, and all of them for everybody

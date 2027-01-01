@@ -31,6 +31,7 @@ A phone-first 3D golf game set in the city of Mulligan, by Tiny Mana Studios. Op
 - **Divots, ball marks and bunkers** stay the way you leave them until you fix them. Each job pays $2. A ball that rolls into an unfixed divot plays like rough, and one that finds an unraked bunker comes out heavy.
 - **Steps.** The watch counts every footfall. A golfer strolls, and breaks into a jog if you hold the stick over with a way to go.
 - **The phone.** Once a round, on the middle holes, somebody at home calls your watch and asks where you are. Answer, or let it ring and hear about it on the next hole. Pick who is waiting at home when you make your golfer, or on your golfer's page: wife, girlfriend, husband, boyfriend, Mom, or cart girls only and cart guys only. With those last two nobody ever calls.
+- **Work calls too.** Call in sick and play anyway, and sooner or later your watch says WORK. They can hear birds. One of the three things you can say gets you off the hook, one does not, and how it goes over changes whether you get caught when you go back. Two bosses, recorded.
 - **Fabrizio** works the drink cart at every course, about one round in three. He sees what is costing you and pours something for it. Tell him you love the shirt and it is a double. Be rude and he sulks until you make it up to him.
 - **Penny.** The drink cart is parked beside the path on two holes a round. Buy something, ask for news, or tip her $10: the first tip lifts one random stat by five points until you sign your card. Two women take turns at every course, Penny and Frankie here, and Fabrizio makes three. With nobody at home the cart comes round three times instead, and you can flirt (pick cart guys and it is Beau and the other men): they open, you pick one of three lines. A few good ones and things get cheaper: a quarter off, then half and a number on a napkin, then nothing at all. It takes longer the older you get, unless you tip well.
 - **Watch faces.** Ten in the pro shop, from a pocket digital to a duck. They all tell you the same thing, and they are yours for good.
@@ -200,7 +201,8 @@ Python 3 with `bpy numpy scipy pillow numba`.
 - `tools/events.py folder assets/audio` cuts everything heard out on the course: the regulars' extra lines, the marshal, the kid, Beau, the swing calls and the animals. Run it after the ones above.
 - `tools/asks.py folder lines.json assets/audio` cuts the favors, as read out by whoever wrote the card, and the dog. Run it after the others.
 - `tools/locker.py folder assets/audio` cuts the locker door. Run it last.
-- `tools/calls.py folder assets/audio` cuts the phone calls and Penny. The words come from `src/lines.js`.
+- `tools/calls.py folder assets/audio [who ...]` cuts the phone calls, Penny and both bosses. The words come from `src/lines.js`.
+- `node tools/clash.mjs src` checks that no two parts of the game use the same method name. Run it after adding a new one.
 - `tools/weather.py folder assets/audio` adds the rain, the crickets and the thunder. Run it after the voices.
 - `tools/horns.py folder assets/audio` trims the four cart horns you can earn.
 

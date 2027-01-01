@@ -1,10 +1,11 @@
 """Cuts the phone calls into one small file per caller and adds where each line sits to index.json.
-usage: calls.py folder-of-takes assets/audio. Takes are her0.mp3 her1.mp3 ..., lines in the order of src/lines.js with a long pause between."""
+usage: calls.py folder-of-takes assets/audio [who ...]. Takes are her0.mp3 her1.mp3 ..., lines in the order of src/lines.js with a long pause between."""
 import sys, json, subprocess, glob, os, numpy as np
 from scipy.io import wavfile
 src, out = sys.argv[1:3]; root = os.path.dirname(os.path.dirname(os.path.abspath(__file__))); sr = 44100
-js = "import('data:text/javascript;base64,'+require('fs').readFileSync('%s/src/lines.js').toString('base64')).then(m=>{const f=o=>Object.entries(o).flatMap(([k,c])=>[k,...(c.ask||[]).map((q,i)=>k+i)]);console.log(JSON.stringify({her:f(m.PARTNER),him:f(m.PARTNER),mom:f(m.MOM),pen:Object.keys(m.PENNY)}))})" % root
-KEYS = json.loads(subprocess.check_output(['node', '-e', js])); SIZE = dict(her=12, him=12, mom=9, pen=12)
+js = "import('data:text/javascript;base64,'+require('fs').readFileSync('%s/src/lines.js').toString('base64')).then(m=>{const f=o=>Object.entries(o).flatMap(([k,c])=>[k,...(c.ask||[]).map((q,i)=>k+i)]);console.log(JSON.stringify({her:f(m.PARTNER),him:f(m.PARTNER),mom:f(m.MOM),pen:Object.keys(m.PENNY),bossm:f(m.BOSS),bossf:f(m.BOSS)}))})" % root
+KEYS = json.loads(subprocess.check_output(['node', '-e', js])); SIZE = dict(her=12, him=12, mom=9, pen=12, bossm=12, bossf=12)
+if sys.argv[3:]: KEYS = {k: KEYS[k] for k in sys.argv[3:]}
 def env(x, ms=20): k = int(sr*ms/1000); return np.sqrt(np.convolve(x*x, np.ones(k)/k, 'same') + 1e-12)
 def loud(x): e = env(x, 50); return np.sqrt((e[e > e.max()*.15]**2).mean())
 def load(f): subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', f, '-ac', '1', '-ar', str(sr), '/tmp/q.wav'], check=True); return wavfile.read('/tmp/q.wav')[1].astype(np.float32)/32768

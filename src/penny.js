@@ -304,7 +304,7 @@ export class Penny {
     g.snacks = (g.snacks || 0) + 1;
     if (k === 'dog' && C.carrying.some((f) => f.kind === 'drop') && !C.fav.bun) {
       C.fav.bun = 1;
-      G.tell({ t: 'You wrap that one up and keep it for later.' });
+      G.jot({ t: 'You wrap that one up and keep it for later.' });
     }
     if (k === 'dog' || k === 'water') G.did(k);
     r.fed = 1; // somebody with nothing left in the tank can keep going now
